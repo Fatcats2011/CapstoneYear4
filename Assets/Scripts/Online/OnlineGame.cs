@@ -18,7 +18,7 @@ using UnityEngine;
 /// - steals and clashes between players (OnlineSteals);
 /// - where players who fall in the water rise (OnlineRespawns);
 /// - every player's one-shots, and the host's clock's (OnlineCues);
-/// - everyone's colour, hat and readiness;
+/// - everyone's colour, hat, readiness and vote to start;
 /// - the host's game states;
 /// - the host's match clock (MatchClock);
 /// - an open lobby starting by itself (AutoStartClock);
@@ -67,6 +67,68 @@ public class OnlineGame : MonoBehaviour
         }
     }
 
+    /// <summary>Whether the host's lobby is a matchmaking queue (open to anyone), on every machine</summary>
+    public bool InQueue
+    {
+        get
+        {
+            OnlineMatch match = session == null ? null : session.Match;
+            return match != null && session.IsRunning && match.Queue;
+        }
+    }
+
+    /// <summary>How many seats people have taken in the session (CPU drivers aside): two players at one screen take two</summary>
+    public int SeatsTaken
+    {
+        get
+        {
+            int taken = 0;
+            for (int i = 0; i < session.Players.Count; i++) // read every frame: no enumerator to allocate
+            {
+                if (Seated(session.Players[i]))
+                    taken++;
+            }
+            return taken;
+        }
+    }
+
+    /// <summary>How many of the seated players have voted to start (a player who leaves takes their vote with them)</summary>
+    public int Votes
+    {
+        get
+        {
+            int votes = 0;
+            for (int i = 0; i < session.Players.Count; i++)
+            {
+                OnlinePlayer player = session.Players[i];
+                if (Seated(player) && player.Voted)
+                    votes++;
+            }
+            return votes;
+        }
+    }
+
+    /// <summary>
+    /// Whether to nudge the players to vote: nobody new has joined the queue for MatchRules.NUDGE_AFTER and no countdown runs
+    /// </summary>
+    public bool ShowNudge
+    {
+        get
+        {
+            OnlineMatch match = session == null ? null : session.Match;
+            if (match == null || !session.IsRunning)
+                return false;
+
+            return MatchRules.ShowNudge(match.LastArrivalAt, session.Network.ServerTime.Time, AutoStartSet);
+        }
+    }
+
+    // A person in a seat (not a CPU driver, and seated by the host)
+    static bool Seated(OnlinePlayer player)
+    {
+        return player != null && !player.IsBot && player.Seat >= 0 && player.Seat < Constants.MAX_PLAYERS;
+    }
+
     /// <summary>Player select's colours and hats</summary>
     public CustomizationSelector Choices { get { return choices; } }
 
@@ -104,7 +166,6 @@ public class OnlineGame : MonoBehaviour
     double readiedFor;       // the automatic start this machine's players were readied for
     double graceFor;         // host: the automatic start whose grace ran out (other machines' players made ready, or already counting down)
     double forcedFor;        // host: the automatic start other machines' players were made ready for
-    readonly HashSet<ulong> seatedMachines = new HashSet<ulong>();
     readonly List<OnlinePlayer> botsToSeat = new List<OnlinePlayer>(); // host: CPU drivers spawned, until their seat is free here
     readonly HashSet<OnlinePlayer> seatedBots = new HashSet<OnlinePlayer>(); // host: CPU drivers with a scooter here
 
@@ -299,6 +360,9 @@ public class OnlineGame : MonoBehaviour
         // also stops a countdown that's running. Removing the others then starts none
         if (players != null && GameManager.Instance != null && GameManager.Instance.MainState == GameState.PlayerSelect)
             players.UnreadyLocalPlayers();
+        // A vote to start belongs to the session it was cast in
+        if (players != null)
+            ClearLocalVotes(players);
         foreach (RemotePlayer remote in remotes.Values)
         {
             if (players != null)
@@ -343,7 +407,7 @@ public class OnlineGame : MonoBehaviour
             return;
         }
 
-        // Host: a machine's first seat in this session restarts an open lobby's automatic start (AutoStartClock)
+        // Host: a machine's first seat in this session is an arrival, which puts off the nudge to vote (AutoStartClock)
         if (session.Network != null && session.Network.IsServer)
             autoStartClock.Seated(session.MachineOf(player.OwnerClientId), session.Network.ServerTime.Time);
 
@@ -370,8 +434,14 @@ public class OnlineGame : MonoBehaviour
         if (MachineGone(OwnersInSession(), player.OwnerClientId))
             sceneFlow.MachineLeft(player.OwnerClientId);
 
+        // One of this machine's players lost their seat: their vote goes with it
         if (localPlayers.Remove(player) && PlayerInstantiate.Instance != null)
+        {
+            PlayerSlot slot = player.Seat >= 0 && player.Seat < Constants.MAX_PLAYERS ? PlayerInstantiate.Instance.Roster[player.Seat] : null;
+            if (slot != null && slot.IsLocal)
+                ClearVote(slot);
             PlayerInstantiate.Instance.LoseSeat(player.Seat);
+        }
         waiting.Remove(player);
         botsToSeat.Remove(player);
         if (seatedBots.Remove(player) && PlayerInstantiate.Instance != null)
@@ -514,6 +584,10 @@ public class OnlineGame : MonoBehaviour
         }
         else if (!wasInMenus && menus && session.Match != null && session.Match.IsServer)
             session.RemoveBots(); // back in the lobby: the seats are people's again
+
+        // Every machine, as the match starts: this machine's players' votes to start are spent, so a rematch starts unvoted
+        if (wasInMenus && !menus && PlayerInstantiate.Instance != null)
+            ClearLocalVotes(PlayerInstantiate.Instance);
         wasInMenus = menus;
 
         // The match starts: a player here without a seat can't follow it (the host never counted them)
@@ -605,8 +679,8 @@ public class OnlineGame : MonoBehaviour
             return;
 
         AskForSeats(players);
-        // Before seating: a machine's first seat moves the automatic start first, so only a machine already seen joins a
-        // start that was forced (SeatWaitingPlayers)
+        // Before seating: the automatic start counts every seat first, so a seat that loses the vote never sits down
+        // ready for a start that's no longer set (SeatWaitingPlayers)
         AutoStart(players);
         SeatWaitingPlayers(players);
         SeatHostBots(players);
@@ -615,10 +689,11 @@ public class OnlineGame : MonoBehaviour
         ShareOrFollowClock();
     }
 
-    // An open lobby (Fill) starts by itself AUTO_START after a machine last sat down for the first time, with at least
-    // two machines in it (AutoStartClock). The host shares when (0 = it doesn't); then every machine readies its own
-    // players as A does, and FORCE_GRACE later the host makes every other machine's player ready, so Dispatch's all-ready
-    // start runs. A seat taken after that sits down ready (SeatWaitingPlayers)
+    // An open lobby (Fill) is a matchmaking queue: it starts by itself AUTO_START after it filled up or a vote to start
+    // passed (AutoStartClock, MatchRules.QueueCounting). The host shares when (0 = it doesn't), whether the lobby is a
+    // queue, and when a machine last joined it (the nudge to vote). Then every machine readies its own players as A does,
+    // and FORCE_GRACE later the host makes every other machine's player ready, so Dispatch's all-ready start runs. A seat
+    // taken after that sits down ready (SeatWaitingPlayers). Being made ready never touches a player's vote
     void AutoStart(PlayerInstantiate players)
     {
         OnlineMatch match = session.Match;
@@ -631,8 +706,10 @@ public class OnlineGame : MonoBehaviour
         if (match.IsServer)
         {
             // Leaving player select (the match starting) stops it
-            double at = autoStartClock.StartAt(inPlayerSelect && Filling(), MachinesSeated(), 0, now);
+            bool filling = Filling();
+            double at = autoStartClock.StartAt(inPlayerSelect && filling, SeatsTaken, Votes, now);
             match.SetAutoStart(at);
+            match.SetQueue(filling, autoStartClock.LastArrivalAt);
 
             // Once per start: a countdown already running (everyone ready) is left alone, so a player backing out of it still can
             if (at != 0 && now >= at + MatchRules.FORCE_GRACE && graceFor != at)
@@ -679,15 +756,6 @@ public class OnlineGame : MonoBehaviour
         return play != null && play.Session == session && play.Lobby != null && play.Lobby.Filling;
     }
 
-    // How many machines have a player in the session
-    int MachinesSeated()
-    {
-        seatedMachines.Clear();
-        foreach (OnlinePlayer player in session.Players)
-            seatedMachines.Add(player.OwnerClientId);
-        return seatedMachines.Count;
-    }
-
     // Host: other machines' players were made ready for the automatic start that's still set. Their own not-ready, sent
     // before they heard of it, mustn't undo that
     bool ForcedReady()
@@ -697,8 +765,8 @@ public class OnlineGame : MonoBehaviour
     }
 
     // Other machines' players take their seats here once they're free (this machine's player may be moving out of one).
-    // Host: a seat taken once the automatic start has made the others ready (a machine already seen: its seat asked
-    // again, or the machine back in) joins that start, ready as it sits, and the countdown runs on. Neither can stop it
+    // Host: a seat taken once the automatic start has made the others ready (a 4th player, another seat asked for, or a
+    // machine back in) joins that start, ready as it sits, and the countdown runs on. None of them can stop it
     void SeatWaitingPlayers(PlayerInstantiate players)
     {
         for (int i = waiting.Count - 1; i >= 0; i--)
@@ -821,7 +889,21 @@ public class OnlineGame : MonoBehaviour
         return 0;
     }
 
-    // This machine's players' colour, hat, readiness and name go to every machine
+    // This machine's players' votes to start are taken back (ShareLocalChoices sends that on)
+    static void ClearLocalVotes(PlayerInstantiate players)
+    {
+        foreach (PlayerSlot slot in players.Roster.LocalPlayers)
+            ClearVote(slot);
+    }
+
+    static void ClearVote(PlayerSlot local)
+    {
+        MenuInteractions menu = local.Input.GetComponent<PlayerUIHandler>().menuInteractions;
+        if (menu != null)
+            menu.ClearVote();
+    }
+
+    // This machine's players' colour, hat, readiness, vote and name go to every machine
     void ShareLocalChoices(PlayerInstantiate players)
     {
         // Asked of Steam once per session, not every frame
@@ -844,6 +926,7 @@ public class OnlineGame : MonoBehaviour
             CustomizationSelector picked = handler.customizationSelector;
             localPlayer.Share(picked.ColourIndex, picked.HatIndex, players.IsReady(slot.Index));
             localPlayer.ShareCustomizing(handler.menuInteractions != null && handler.menuInteractions.DispatchCustomizing);
+            localPlayer.ShareVote(handler.menuInteractions != null && handler.menuInteractions.Voted);
             localPlayer.ShareName(myName);
             localPlayer.ShareSteamId(myId);
         }
@@ -882,7 +965,7 @@ public class OnlineGame : MonoBehaviour
             }
 
             // A player made ready for the automatic start stays ready while it's set, whatever their machine sent before it
-            // heard. Once it isn't (a new machine seated, Fill off), their own readiness counts again. From the match
+            // heard. Once it isn't (the vote lost, Fill off), their own readiness counts again. From the match
             // starting until player select, readiness stays as it was
             if (shown.Forced && !ForcedReady() && InPlayerSelect())
                 shown.Forced = false;

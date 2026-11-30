@@ -15,6 +15,7 @@ public class OnlinePlayer : NetworkBehaviour
     readonly NetworkVariable<int> colour = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     readonly NetworkVariable<int> hat = new NetworkVariable<int>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     readonly NetworkVariable<bool> ready = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+    readonly NetworkVariable<bool> voted = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     readonly NetworkVariable<bool> customizing = new NetworkVariable<bool>(false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     readonly NetworkVariable<FixedString32Bytes> displayName = new NetworkVariable<FixedString32Bytes>(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
     readonly NetworkVariable<ulong> steamId = new NetworkVariable<ulong>(0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
@@ -34,6 +35,12 @@ public class OnlinePlayer : NetworkBehaviour
 
     /// <summary>Whether they're ready in player select</summary>
     public bool Ready { get { return ready.Value; } }
+
+    /// <summary>
+    /// Whether they voted to start an open lobby (the matchmaking queue). Not the same as Ready: a passed vote starts the
+    /// countdown, and its end makes everyone ready (OnlineGame)
+    /// </summary>
+    public bool Voted { get { return voted.Value; } }
 
     /// <summary>
     /// Whether they have Dispatch's customize pop-up open (X). Every machine shows their colour and hat as they scroll,
@@ -90,6 +97,15 @@ public class OnlinePlayer : NetworkBehaviour
             hat.Value = chosenHat;
         if (ready.Value != isReady)
             ready.Value = isReady;
+    }
+
+    /// <summary>
+    /// This machine's player: shares their vote to start (only a change goes out). Does nothing for another machine's player
+    /// </summary>
+    public void ShareVote(bool on)
+    {
+        if (IsOwner && voted.Value != on)
+            voted.Value = on;
     }
 
     /// <summary>

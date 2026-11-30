@@ -363,14 +363,44 @@ public class MenuInteractions : MonoBehaviour
     }
 
     ///<summary>
-    /// Online: readies this player as A in Dispatch does (closing the sliders), when an open lobby starts by itself
+    /// Online: readies this player when an open lobby starts by itself, closing the sliders if they're open. It readies
+    /// directly rather than as A, so it never touches their vote to start
     ///</summary>
     public void ReadyAsA()
     {
-        // An open lobby starting by itself readies the host: MATCH RULES, if it's up, closes first rather than taking the A
+        if (readiedUp)
+            return;
+
+        // An open lobby starting by itself readies the host: MATCH RULES, if it's up, closes first
         if (hostPlayer && RulesPanel.Showing != null)
             RulesPanel.Showing.Close();
-        PlayerReadyButton(true);
+        if (dispatchMenu.Open)
+        {
+            dispatchMenu.Reset();
+            RefreshDispatchSliders();
+        }
+        PlayerReady(true);
+    }
+
+    ///<summary>
+    /// Online: whether this player has voted to start the matchmaking queue (OnlineGame shares it). Separate from ready
+    ///</summary>
+    public bool Voted { get; private set; }
+
+    ///<summary>
+    /// Online: votes to start the queue, or takes the vote back
+    ///</summary>
+    public void ToggleVote()
+    {
+        Voted = !Voted;
+    }
+
+    ///<summary>
+    /// The vote is taken back: this player left their seat, the match started, or the session ended
+    ///</summary>
+    public void ClearVote()
+    {
+        Voted = false;
     }
 
     ///<summary>
@@ -572,6 +602,8 @@ public class MenuInteractions : MonoBehaviour
         // Despawn
         if (readiedUp == false)
         {
+            ClearVote(); // their vote leaves with them
+
             // Online, this machine's menu player's B leaves the match (the host's ends it for everyone) and goes back to the
             // title screen. Another player here leaves player select, as offline, and gives their seat back
             if (GameAuthority.IsOnline && hostPlayer)

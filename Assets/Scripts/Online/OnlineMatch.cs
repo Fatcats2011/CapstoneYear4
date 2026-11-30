@@ -11,7 +11,8 @@ using UnityEngine;
 /// - The scene flow's messages (IMatchLink). The host asks every client to load a match scene, show it, or go back to
 ///   the menu, and each client says when it has a scene loaded (OnlineSceneFlow).
 /// - The host's match clock (MatchClock).
-/// - When the host's open lobby starts by itself (MatchRules.AutoStartRemaining).
+/// - When the host's open lobby starts by itself (MatchRules.AutoStartRemaining), whether it's a queue, and when a
+///   machine last joined it (the nudge to vote).
 /// - The host's order changes, clients' drop requests and the golden order's value (OnlineOrders).
 /// - Clients' tutorial reports and cutout requests (OnlineTutorial).
 /// - Steals, clashes and respawn points: clients' requests and the host's answers (OnlineSteals, OnlineRespawns).
@@ -26,6 +27,8 @@ public class OnlineMatch : NetworkBehaviour, IMatchLink
     readonly NetworkVariable<bool> clockStarted = new NetworkVariable<bool>(false);
     readonly NetworkVariable<bool> finalOrder = new NetworkVariable<bool>(false);
     readonly NetworkVariable<double> autoStartAt = new NetworkVariable<double>(0);
+    readonly NetworkVariable<bool> queue = new NetworkVariable<bool>(false);
+    readonly NetworkVariable<double> lastArrivalAt = new NetworkVariable<double>(0);
     readonly NetworkVariable<int> goldenValue = new NetworkVariable<int>((int)Constants.OrderValue.Golden);
     readonly NetworkVariable<int> rules = new NetworkVariable<int>(HouseRules.Normal.Pack());
     // A timed mode's state (ModeSnapshot); clients show it when the version moves on (OnlineModes)
@@ -47,6 +50,15 @@ public class OnlineMatch : NetworkBehaviour, IMatchLink
     /// send anything: read it only through MatchRules.AutoStartRemaining
     /// </summary>
     public double AutoStartAt { get { return autoStartAt.Value; } }
+
+    /// <summary>Whether the host's lobby is open to anyone: a matchmaking queue, where players vote to start</summary>
+    public bool Queue { get { return queue.Value; } }
+
+    /// <summary>
+    /// When a machine last sat down for the first time on the host, in Netcode's server time (0 = nobody yet), for the
+    /// nudge to vote (MatchRules.ShowNudge)
+    /// </summary>
+    public double LastArrivalAt { get { return lastArrivalAt.Value; } }
 
     /// <summary>Whether the host's waves have started</summary>
     public bool ClockStarted { get { return clockStarted.Value; } }
@@ -248,6 +260,21 @@ public class OnlineMatch : NetworkBehaviour, IMatchLink
     {
         if (IsServer && !autoStartAt.Value.Equals(at))
             autoStartAt.Value = at;
+    }
+
+    /// <summary>
+    /// Host: shares whether its lobby is a queue (open to anyone) and when a machine last sat down for the first time
+    /// (only a change goes out). Does nothing on a client
+    /// </summary>
+    internal void SetQueue(bool on, double lastArrival)
+    {
+        if (!IsServer)
+            return;
+
+        if (queue.Value != on)
+            queue.Value = on;
+        if (!lastArrivalAt.Value.Equals(lastArrival))
+            lastArrivalAt.Value = lastArrival;
     }
 
     /// <summary>Host: asks every client to load a match scene. Does nothing on a client</summary>

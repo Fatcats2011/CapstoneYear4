@@ -413,9 +413,25 @@ namespace DoA.Tests
             yield return null;
         }
 
+        // The host's own player's menu (seat 0)
+        static MenuInteractions HostMenu()
+        {
+            return PlayerInstantiate.Instance.Roster[0].Input.GetComponent<PlayerUIHandler>().menuInteractions;
+        }
+
+        // The host's player votes with its own menu (shared as its ready is) and the other machine's player votes from there
+        static IEnumerator BothVote()
+        {
+            HostMenu().ToggleVote();
+            PlayerInSeat(joiner, 1).ShareVote(true);
+            float deadline = Time.realtimeSinceStartup + WAIT;
+            while (OnlineGame.Playing.Votes < 2 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.AreEqual(2, OnlineGame.Playing.Votes, "both votes counted on the host");
+        }
+
         [UnityTest]
-        [Ignore("Matchmaking queue: rewritten in Task 3")]
-        public IEnumerator AutoStart_FillingWithTwo_StartsUnready()
+        public IEnumerator AutoStart_BothVote_StartsUnready_AndTheVotesClear()
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
@@ -424,6 +440,7 @@ namespace DoA.Tests
             yield return HostOnDispatch(true);
             yield return JoinTheHost();
             LoadRecorder loads = new LoadRecorder(joiner.Match);
+            yield return BothVote();
 
             // The host readies its own player at the deadline, the other machine's FORCE_GRACE later, then Dispatch counts
             // down in game time (SLACK more for the load request to travel and for the editor's slow frames)
@@ -440,6 +457,14 @@ namespace DoA.Tests
             Assert.IsFalse(PlayerInSeat(OnlinePlay.Instance.Session, 1).Ready, "though that machine never readied");
             Assert.AreEqual(0.0, OnlinePlay.Instance.Session.Match.AutoStartAt, "the match starting ends the count");
 
+            // The match started: the host's vote is spent, here and on every machine, so a rematch starts unvoted
+            Assert.IsFalse(HostMenu().Voted, "the host's player's vote cleared");
+            OnlinePlayer hostsPlayer = PlayerInSeat(OnlinePlay.Instance.Session, 0);
+            deadline = Time.realtimeSinceStartup + WAIT;
+            while (hostsPlayer.Voted && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsFalse(hostsPlayer.Voted, "and shared");
+
             // The host is loading a match scene: leaving now isn't what this test checks
             log.Dispose();
             Assert.IsEmpty(log.Problems, "Errors:\n\n" + string.Join("\n\n", log.Problems));
@@ -447,7 +472,6 @@ namespace DoA.Tests
         }
 
         [UnityTest]
-        [Ignore("Matchmaking queue: rewritten in Task 3")]
         public IEnumerator AutoStart_ForcedSeat_HoldsWhileSet_ThenFollowsItsOwnReady()
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
@@ -456,6 +480,7 @@ namespace DoA.Tests
             LogCollector log = new LogCollector();
             yield return HostOnDispatch(true);
             yield return JoinTheHost();
+            yield return BothVote();
             OnlinePlayer theirs = PlayerInSeat(joiner, 1);
             OnlinePlayer onHost = PlayerInSeat(OnlinePlay.Instance.Session, 1);
             Assert.IsTrue(theirs.IsOwner, "the other machine's own player");
@@ -497,11 +522,10 @@ namespace DoA.Tests
             Assert.IsEmpty(log.Problems, "Errors:\n\n" + string.Join("\n\n", log.Problems));
         }
 
-        // R2: a seat taken once the host has forced the start (a machine already seen: here it asks for another seat, as a
-        // modified game could; over Steam a machine leaving and coming back is the same) joins that start. It sits down
-        // ready, the countdown runs on, and the match starts
+        // R2: a seat taken once the host has forced the start (here the other machine asks for another seat, as a modified
+        // game could; over Steam a new machine, or one leaving and coming back, is the same) joins that start. It sits
+        // down ready, the countdown runs on, and the match starts
         [UnityTest]
-        [Ignore("Matchmaking queue: rewritten in Task 3")]
         public IEnumerator AutoStart_SeatAfterTheForce_JoinsTheStart()
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
@@ -510,6 +534,7 @@ namespace DoA.Tests
             LogCollector log = new LogCollector();
             yield return HostOnDispatch(true, PORT_SEAT_AFTER_FORCE);
             yield return JoinTheHost(PORT_SEAT_AFTER_FORCE);
+            yield return BothVote();
 
             // FORCE_GRACE after the deadline the host makes the other machine's player ready: Dispatch counts down
             float deadline = Time.realtimeSinceStartup + (float)(AUTO_START + MatchRules.FORCE_GRACE) + SLACK;
@@ -528,7 +553,7 @@ namespace DoA.Tests
             Assert.IsNotNull(PlayerInstantiate.Instance.Roster[2], "seated on the host during the countdown");
             Assert.IsTrue(PlayerInstantiate.Instance.IsReady(2), "ready as it sits: it joins the start the host forced");
             Assert.AreSame(forcedCountdown, PlayerInstantiate.Instance.readyUpCountdown, "the countdown runs on");
-            Assert.AreEqual(start, OnlinePlay.Instance.Session.Match.AutoStartAt, "a machine already seen doesn't move the start");
+            Assert.AreEqual(start, OnlinePlay.Instance.Session.Match.AutoStartAt, "a new seat doesn't move the start (2 votes of 3 still pass)");
 
             deadline = Time.realtimeSinceStartup + COUNTDOWN + SLACK;
             while (State() == GameState.PlayerSelect && Time.realtimeSinceStartup < deadline)
@@ -539,6 +564,183 @@ namespace DoA.Tests
             log.Dispose();
             Assert.IsEmpty(log.Problems, "Errors:\n\n" + string.Join("\n\n", log.Problems));
             yield return LeaveBoth();
+        }
+
+        [UnityTest]
+        public IEnumerator Queue_OpenLobby_ClientSeesQueueTrue()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            LogCollector log = new LogCollector();
+            yield return HostOnDispatch(false);
+            yield return JoinTheHost();
+
+            yield return WaitSeconds(0.5f);
+            Assert.IsFalse(joiner.Match.Queue, "friends only: not a queue");
+            Assert.IsFalse(OnlineGame.Playing.InQueue, "nor on the host");
+
+            OnlinePlay.Instance.Lobby.SetFill(true);
+            float deadline = Time.realtimeSinceStartup + WAIT;
+            while (!joiner.Match.Queue && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsTrue(joiner.Match.Queue, "open to anyone: the client sees a queue");
+            Assert.IsTrue(OnlineGame.Playing.InQueue, "and so does the host");
+
+            OnlinePlay.Instance.Lobby.SetFill(false);
+            deadline = Time.realtimeSinceStartup + WAIT;
+            while (joiner.Match.Queue && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsFalse(joiner.Match.Queue, "friends only again");
+
+            log.MachinesLeave(); // Windows may report a leaving machine's closed port: see LogCollector.CLOSED_PORT
+            yield return LeaveBoth();
+            log.Dispose();
+            Assert.IsEmpty(log.Problems, "Errors:\n\n" + string.Join("\n\n", log.Problems));
+        }
+
+        [UnityTest]
+        public IEnumerator Vote_ClientVotes_HostCountsOne()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            LogCollector log = new LogCollector();
+            yield return HostOnDispatch(true);
+            yield return JoinTheHost();
+            Assert.AreEqual(2, OnlineGame.Playing.SeatsTaken, "two seats taken");
+            Assert.AreEqual(0, OnlineGame.Playing.Votes, "nobody has voted");
+
+            PlayerInSeat(joiner, 1).ShareVote(true);
+            float deadline = Time.realtimeSinceStartup + WAIT;
+            while (OnlineGame.Playing.Votes < 1 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.AreEqual(1, OnlineGame.Playing.Votes, "the client's vote counts on the host");
+            yield return WaitSeconds(0.5f);
+            Assert.AreEqual(0.0, OnlinePlay.Instance.Session.Match.AutoStartAt, "1 vote of 2 isn't a majority");
+
+            // The vote taken back
+            PlayerInSeat(joiner, 1).ShareVote(false);
+            deadline = Time.realtimeSinceStartup + WAIT;
+            while (OnlineGame.Playing.Votes > 0 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.AreEqual(0, OnlineGame.Playing.Votes, "taken back");
+
+            log.MachinesLeave(); // Windows may report a leaving machine's closed port: see LogCollector.CLOSED_PORT
+            yield return LeaveBoth();
+            log.Dispose();
+            Assert.IsEmpty(log.Problems, "Errors:\n\n" + string.Join("\n\n", log.Problems));
+        }
+
+        [UnityTest]
+        public IEnumerator TwoSeats_BothVote_AutoStartSet()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            MatchRules.AutoStartSecondsOverride = 0; // the real AUTO_START (after entering Play Mode, which runs SetUp again)
+            LogAssert.ignoreFailingMessages = true;
+            LogCollector log = new LogCollector();
+            yield return HostOnDispatch(true);
+            yield return JoinTheHost();
+            yield return BothVote();
+
+            float deadline = Time.realtimeSinceStartup + WAIT;
+            while (!(OnlineGame.Playing.AutoStartSet && joiner.Match.AutoStartAt != 0) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsTrue(OnlineGame.Playing.AutoStartSet, "the host set a start");
+            Assert.AreEqual(MatchRules.AUTO_START, OnlineGame.Playing.AutoStartRemaining, 2.0, "a full countdown on the host");
+            Assert.AreEqual(MatchRules.AUTO_START, MatchRules.AutoStartRemaining(joiner.Match.AutoStartAt, joiner.Network.ServerTime.Time),
+                2.0, "and on the other machine");
+            Assert.IsFalse(OnlineGame.Playing.ShowNudge, "no nudge while it counts");
+
+            log.MachinesLeave(); // Windows may report a leaving machine's closed port: see LogCollector.CLOSED_PORT
+            yield return LeaveBoth();
+            log.Dispose();
+            Assert.IsEmpty(log.Problems, "Errors:\n\n" + string.Join("\n\n", log.Problems));
+        }
+
+        [UnityTest]
+        public IEnumerator TwoSeats_NoVotes_NoAutoStart()
+        {
+            // The old rule started two machines AUTO_START after the last one sat down: wait well past that, its grace and
+            // Dispatch's countdown
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            LogCollector log = new LogCollector();
+            yield return HostOnDispatch(true);
+            yield return JoinTheHost();
+
+            yield return WaitSeconds((float)(AUTO_START + MatchRules.FORCE_GRACE) + COUNTDOWN + SLACK);
+            Assert.AreEqual(0.0, OnlinePlay.Instance.Session.Match.AutoStartAt, "no start set without votes");
+            Assert.AreEqual(GameState.PlayerSelect, State(), "still on Dispatch");
+            Assert.IsFalse(PlayerInstantiate.Instance.IsReady(0), "the host's player wasn't readied");
+            Assert.IsFalse(PlayerInstantiate.Instance.IsReady(1), "nor the other machine's");
+
+            log.MachinesLeave(); // Windows may report a leaving machine's closed port: see LogCollector.CLOSED_PORT
+            yield return LeaveBoth();
+            log.Dispose();
+            Assert.IsEmpty(log.Problems, "Errors:\n\n" + string.Join("\n\n", log.Problems));
+        }
+
+        [UnityTest]
+        public IEnumerator CountdownEnds_ForcesReady_NotVote()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            LogCollector log = new LogCollector();
+            yield return HostOnDispatch(true);
+            yield return JoinTheHost();
+            yield return BothVote();
+
+            // At the start the host readies its own player, FORCE_GRACE later the other machine's: Dispatch counts down
+            float deadline = Time.realtimeSinceStartup + (float)(AUTO_START + MatchRules.FORCE_GRACE) + SLACK;
+            while (!CountingDown() && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsTrue(CountingDown(), "counting down");
+            Assert.IsTrue(PlayerInstantiate.Instance.IsReady(0), "the host's player made ready");
+            Assert.IsTrue(PlayerInstantiate.Instance.IsReady(1), "and the other machine's");
+            Assert.IsTrue(HostMenu().Voted, "the host's vote untouched by being made ready");
+            Assert.IsTrue(PlayerInSeat(OnlinePlay.Instance.Session, 0).Voted, "as shared");
+            Assert.IsTrue(PlayerInSeat(OnlinePlay.Instance.Session, 1).Voted, "the other machine's vote untouched");
+
+            // The host is about to load a match scene: leaving now isn't what this test checks
+            log.Dispose();
+            Assert.IsEmpty(log.Problems, "Errors:\n\n" + string.Join("\n\n", log.Problems));
+            yield return LeaveBoth();
+        }
+
+        [UnityTest]
+        public IEnumerator LastArrival_SharedToClient()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            LogCollector log = new LogCollector();
+            yield return HostOnDispatch(true);
+            // The host's own seat may read as nobody yet (it sits down as hosting starts, at server time 0): harmless, since a
+            // lone host can't pass a vote. The client's arrival is what counts
+            OnlineMatch hostMatch = OnlinePlay.Instance.Session.Match;
+            yield return WaitSeconds(0.5f);
+            double hostArrived = hostMatch.LastArrivalAt;
+
+            double beforeJoin = OnlinePlay.Instance.Session.Network.ServerTime.Time;
+            float deadline;
+            yield return JoinTheHost();
+            deadline = Time.realtimeSinceStartup + WAIT;
+            while (!(hostMatch.LastArrivalAt > hostArrived && joiner.Match.LastArrivalAt == hostMatch.LastArrivalAt)
+                && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.Greater(hostMatch.LastArrivalAt, hostArrived, "the client's first seat moved it on");
+            Assert.GreaterOrEqual(hostMatch.LastArrivalAt, beforeJoin, "to when they sat down");
+            Assert.AreEqual(hostMatch.LastArrivalAt, joiner.Match.LastArrivalAt, "the client has the host's value");
+            Assert.IsFalse(OnlineGame.Playing.ShowNudge, "someone just arrived: no nudge");
+
+            log.MachinesLeave(); // Windows may report a leaving machine's closed port: see LogCollector.CLOSED_PORT
+            yield return LeaveBoth();
+            log.Dispose();
+            Assert.IsEmpty(log.Problems, "Errors:\n\n" + string.Join("\n\n", log.Problems));
         }
 
         [UnityTest]
