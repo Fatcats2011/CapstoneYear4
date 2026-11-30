@@ -631,7 +631,7 @@ public class OnlineGame : MonoBehaviour
         if (match.IsServer)
         {
             // Leaving player select (the match starting) stops it
-            double at = autoStartClock.StartAt(inPlayerSelect && Filling(), MachinesSeated(), now);
+            double at = autoStartClock.StartAt(inPlayerSelect && Filling(), MachinesSeated(), 0, now);
             match.SetAutoStart(at);
 
             // Once per start: a countdown already running (everyone ready) is left alone, so a player backing out of it still can

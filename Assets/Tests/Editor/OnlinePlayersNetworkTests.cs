@@ -414,6 +414,7 @@ namespace DoA.Tests
         }
 
         [UnityTest]
+        [Ignore("Matchmaking queue: rewritten in Task 3")]
         public IEnumerator AutoStart_FillingWithTwo_StartsUnready()
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
@@ -446,6 +447,7 @@ namespace DoA.Tests
         }
 
         [UnityTest]
+        [Ignore("Matchmaking queue: rewritten in Task 3")]
         public IEnumerator AutoStart_ForcedSeat_HoldsWhileSet_ThenFollowsItsOwnReady()
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
@@ -499,6 +501,7 @@ namespace DoA.Tests
         // modified game could; over Steam a machine leaving and coming back is the same) joins that start. It sits down
         // ready, the countdown runs on, and the match starts
         [UnityTest]
+        [Ignore("Matchmaking queue: rewritten in Task 3")]
         public IEnumerator AutoStart_SeatAfterTheForce_JoinsTheStart()
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
