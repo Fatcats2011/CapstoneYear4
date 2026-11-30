@@ -6,11 +6,13 @@ public enum DispatchButton { South, East, West, North, Pad, LeftShoulder, RightS
 /// <summary>
 /// What a Dispatch button press does
 /// </summary>
-public enum DispatchAction { None, OpenSliders, CloseSliders, Scroll, Ready, CloseAndReady, Unready, Leave, Invite, Find, Fill, CancelFind }
+public enum DispatchAction { None, OpenSliders, CloseSliders, Scroll, Ready, CloseAndReady, Unready, Leave, Invite, Find, CancelFind, Vote, Unvote, StopLooking }
 
 /// <summary>
 /// Dispatch's button rules: X opens the customization sliders, which stay closed until then. While they are open, the d-pad
-/// scrolls them and B closes them before it does anything else. Pure logic: MenuInteractions does what Press returns
+/// scrolls them and B closes them before it does anything else. In an open lobby (the matchmaking queue) A votes to start
+/// or takes the vote back, leaving the sliders as they are, and the left shoulder stops the looking for players; a friends
+/// only lobby readies on A. The right shoulder does nothing. Pure logic: MenuInteractions does what Press returns
 /// </summary>
 public class DispatchMenu
 {
@@ -20,9 +22,11 @@ public class DispatchMenu
     public bool Open { get; private set; }
 
     /// <summary>
-    /// What a press does for a player who is (not) ready, while a search for a match is (not) running. Updates Open
+    /// What a press does for a player who is (not) ready, while a search for a match is (not) running, in an open lobby
+    /// (the queue) or not, and who has (not) voted to start. Updates Open. X opens or closes the sliders whatever the vote,
+    /// and only readying blocks it
     /// </summary>
-    public DispatchAction Press(DispatchButton button, bool readied, bool searching = false)
+    public DispatchAction Press(DispatchButton button, bool readied, bool searching = false, bool queue = false, bool voted = false)
     {
         switch (button)
         {
@@ -54,6 +58,9 @@ public class DispatchMenu
             case DispatchButton.South:
                 if (readied)
                     return DispatchAction.None;
+                // A vote leaves the sliders open: the player can keep customizing while they wait
+                if (queue || searching)
+                    return voted ? DispatchAction.Unvote : DispatchAction.Vote;
                 if (Open)
                 {
                     Open = false;
@@ -65,10 +72,9 @@ public class DispatchMenu
                 return DispatchAction.Invite;
 
             case DispatchButton.LeftShoulder:
-                return !Open && !readied ? DispatchAction.Find : DispatchAction.None;
-
-            case DispatchButton.RightShoulder:
-                return Open ? DispatchAction.None : DispatchAction.Fill;
+                if (searching || queue)
+                    return DispatchAction.StopLooking;
+                return readied ? DispatchAction.None : DispatchAction.Find;
         }
         return DispatchAction.None;
     }

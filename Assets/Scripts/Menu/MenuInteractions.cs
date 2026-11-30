@@ -213,7 +213,6 @@ public class MenuInteractions : MonoBehaviour
         uiHandler.NorthFaceEvent.AddListener(PlayOnline);
         uiHandler.WestFaceEvent.AddListener(PlayerCustomize);
         uiHandler.LeftShoulderEvent.AddListener(FindMatchButton);
-        uiHandler.RightShoulderEvent.AddListener(FillButton);
         uiHandler.StartPadEvent.AddListener(ToggleRules);
 
         uiHandler.DownPadEvent.AddListener(CustomizationScrollDownButton);
@@ -249,7 +248,25 @@ public class MenuInteractions : MonoBehaviour
     }
 
     ///<summary>
-    /// X in player select: online, opens or closes the sliders
+    /// Whether this machine's lobby is an open one, the matchmaking queue (online only)
+    ///</summary>
+    private static bool InQueue()
+    {
+        OnlineGame game = OnlineGame.Playing;
+        return game != null && game.InQueue;
+    }
+
+    ///<summary>
+    /// Whether a search for a match is running on this machine
+    ///</summary>
+    private static bool Searching()
+    {
+        OnlinePlay play = OnlinePlay.Instance;
+        return play != null && play.Match != null && play.Match.Searching;
+    }
+
+    ///<summary>
+    /// X in player select: online, opens or closes the sliders, also while voting or looking for players
     ///</summary>
     private void PlayerCustomize(bool button)
     {
@@ -258,7 +275,7 @@ public class MenuInteractions : MonoBehaviour
         if (!GameAuthority.IsOnline)
             return;
 
-        DispatchAction action = dispatchMenu.Press(DispatchButton.West, readiedUp);
+        DispatchAction action = dispatchMenu.Press(DispatchButton.West, readiedUp, Searching(), InQueue(), Voted);
         if (action == DispatchAction.None)
             return;
 
@@ -281,7 +298,9 @@ public class MenuInteractions : MonoBehaviour
     }
 
     ///<summary>
-    /// Left shoulder in player select, online: looks for a match for the host's lobby (Matchmaker.Find)
+    /// Left shoulder in player select, online: looks for a match for the host's lobby (Matchmaker.Find), or stops looking
+    /// for players while searching or in the queue (the host closes the lobby to anyone again). A client's press then does
+    /// nothing (no action, no sound)
     ///</summary>
     private void FindMatchButton(bool button)
     {
@@ -290,37 +309,21 @@ public class MenuInteractions : MonoBehaviour
         if (!GameAuthority.IsOnline)
             return;
 
-        if (dispatchMenu.Press(DispatchButton.LeftShoulder, readiedUp) != DispatchAction.Find)
-            return;
-
         OnlinePlay play = OnlinePlay.Instance;
-        if (play == null || play.Match == null)
-            return;
-
-        if (play.Match.Find())
-            PlayDispatchSound(true);
-    }
-
-    ///<summary>
-    /// Right shoulder in player select, online: the host opens the lobby to anyone or back to friends only. A client gets
-    /// nothing (no action, no sound)
-    ///</summary>
-    private void FillButton(bool button)
-    {
-        if (RulesTake(null))
-            return;
-        if (!GameAuthority.IsOnline)
-            return;
-
-        if (dispatchMenu.Press(DispatchButton.RightShoulder, readiedUp) != DispatchAction.Fill)
-            return;
-
-        OnlinePlay play = OnlinePlay.Instance;
-        if (play == null || play.Lobby == null || !play.Lobby.IsHost)
-            return;
-
-        play.Lobby.SetFill(!play.Lobby.Filling);
-        PlayDispatchSound(true);
+        switch (dispatchMenu.Press(DispatchButton.LeftShoulder, readiedUp, Searching(), InQueue(), Voted))
+        {
+            case DispatchAction.Find:
+                if (play != null && play.Match != null && play.Match.Find())
+                    PlayDispatchSound(true);
+                break;
+            case DispatchAction.StopLooking:
+                if (play == null || play.Match == null || play.Lobby == null || !play.Lobby.IsHost)
+                    break;
+                play.Match.Cancel();
+                play.Lobby.SetFill(false);
+                PlayDispatchSound(false);
+                break;
+        }
     }
 
     private void PlayDispatchSound(bool enter)
@@ -335,7 +338,9 @@ public class MenuInteractions : MonoBehaviour
     }
 
     ///<summary>
-    /// A in player select. Online, it also closes the sliders it readies from. During a lobby switch it does nothing
+    /// A in player select. Online in the queue (or searching) it votes to start, or takes the vote back, with the sliders
+    /// left as they are; in a friends only lobby it readies, closing the sliders it readies from. During a lobby switch it
+    /// does nothing
     ///</summary>
     private void PlayerReadyButton(bool button)
     {
@@ -350,8 +355,13 @@ public class MenuInteractions : MonoBehaviour
             return;
         }
 
-        switch (dispatchMenu.Press(DispatchButton.South, readiedUp))
+        switch (dispatchMenu.Press(DispatchButton.South, readiedUp, Searching(), InQueue(), Voted))
         {
+            case DispatchAction.Vote:
+            case DispatchAction.Unvote:
+                ToggleVote();
+                PlayDispatchSound(true);
+                break;
             case DispatchAction.CloseAndReady:
                 RefreshDispatchSliders();
                 PlayerReady(button);
@@ -429,8 +439,7 @@ public class MenuInteractions : MonoBehaviour
             return;
         }
 
-        bool searching = play != null && play.Match != null && play.Match.Searching;
-        switch (dispatchMenu.Press(DispatchButton.East, readiedUp, searching))
+        switch (dispatchMenu.Press(DispatchButton.East, readiedUp, Searching(), InQueue(), Voted))
         {
             case DispatchAction.CancelFind:
                 play.Match.Cancel();

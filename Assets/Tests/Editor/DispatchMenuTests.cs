@@ -42,24 +42,31 @@ namespace DoA.Tests
         }
 
         [Test]
-        public void LeftShoulder_NothingWhenReadyOrOpen()
+        public void LeftShoulder_NothingWhenReady()
         {
-            DispatchMenu menu = new DispatchMenu();
-            Assert.AreEqual(DispatchAction.None, menu.Press(DispatchButton.LeftShoulder, true), "ready");
-
-            menu.Press(DispatchButton.West, false);
-            Assert.AreEqual(DispatchAction.None, menu.Press(DispatchButton.LeftShoulder, false), "sliders open");
+            Assert.AreEqual(DispatchAction.None, new DispatchMenu().Press(DispatchButton.LeftShoulder, true));
         }
 
-        [Test]
-        public void RightShoulder_FillWhenClosed()
-        {
-            DispatchMenu menu = new DispatchMenu();
-            Assert.AreEqual(DispatchAction.Fill, menu.Press(DispatchButton.RightShoulder, false), "idle");
-            Assert.AreEqual(DispatchAction.Fill, menu.Press(DispatchButton.RightShoulder, true), "ready");
+        [Test] public void LeftShoulder_SlidersOpen_Finds() { var m = new DispatchMenu(); m.Press(DispatchButton.West, false); Assert.AreEqual(DispatchAction.Find, m.Press(DispatchButton.LeftShoulder, false)); }
+        [Test] public void LeftShoulder_Searching_SlidersOpen_Stops() { var m = new DispatchMenu(); m.Press(DispatchButton.West, false); Assert.AreEqual(DispatchAction.StopLooking, m.Press(DispatchButton.LeftShoulder, false, true)); }
+        [Test] public void LeftShoulder_InQueue_Stops() => Assert.AreEqual(DispatchAction.StopLooking, new DispatchMenu().Press(DispatchButton.LeftShoulder, false, false, true));
+        [Test] public void RightShoulder_DoesNothing() => Assert.AreEqual(DispatchAction.None, new DispatchMenu().Press(DispatchButton.RightShoulder, false));
+        [Test] public void RightShoulder_SlidersOpen_DoesNothing() { var m = new DispatchMenu(); m.Press(DispatchButton.West, false); Assert.AreEqual(DispatchAction.None, m.Press(DispatchButton.RightShoulder, false)); }
 
-            menu.Press(DispatchButton.West, false);
-            Assert.AreEqual(DispatchAction.None, menu.Press(DispatchButton.RightShoulder, false), "sliders open");
+        [Test] public void South_InQueue_Votes() => Assert.AreEqual(DispatchAction.Vote, new DispatchMenu().Press(DispatchButton.South, false, false, true, false));
+        [Test] public void South_InQueue_Voted_Unvotes() => Assert.AreEqual(DispatchAction.Unvote, new DispatchMenu().Press(DispatchButton.South, false, false, true, true));
+        [Test] public void South_InQueue_Voted_IsNoneNotUnvote() => Assert.AreEqual(DispatchAction.None, new DispatchMenu().Press(DispatchButton.South, true, false, true, true));
+        [Test] public void South_InQueue_SlidersOpen_StayOpen() { var m = new DispatchMenu(); m.Press(DispatchButton.West, false, false, true); Assert.AreEqual(DispatchAction.Vote, m.Press(DispatchButton.South, false, false, true)); Assert.IsTrue(m.Open); }
+        [Test] public void South_Searching_Votes() => Assert.AreEqual(DispatchAction.Vote, new DispatchMenu().Press(DispatchButton.South, false, true));
+        [Test] public void South_FriendsOnly_StillReadies() => Assert.AreEqual(DispatchAction.Ready, new DispatchMenu().Press(DispatchButton.South, false));
+        [Test] public void West_Voted_StillOpensSliders() => Assert.AreEqual(DispatchAction.OpenSliders, new DispatchMenu().Press(DispatchButton.West, false, false, true, true));
+        [Test] public void West_Searching_OpensSliders() => Assert.AreEqual(DispatchAction.OpenSliders, new DispatchMenu().Press(DispatchButton.West, false, true));
+        [Test] public void East_InQueue_ClosesSlidersThenLeaves()
+        {
+            var m = new DispatchMenu();
+            m.Press(DispatchButton.West, false, false, true);
+            Assert.AreEqual(DispatchAction.CloseSliders, m.Press(DispatchButton.East, false, false, true, true));
+            Assert.AreEqual(DispatchAction.Leave, m.Press(DispatchButton.East, false, false, true, true));
         }
 
         [Test]

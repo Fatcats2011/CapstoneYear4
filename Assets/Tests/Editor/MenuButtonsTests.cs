@@ -476,7 +476,7 @@ namespace DoA.Tests
         }
 
         [Test]
-        public void Online_RightShoulder_OnTheHost_OpensTheLobby_ThenClosesItAgain()
+        public void Online_RightShoulder_OnTheHost_DoesNothing()
         {
             try
             {
@@ -484,10 +484,8 @@ namespace DoA.Tests
                 Assert.IsFalse(lobby.Filling);
 
                 ui.RightShoulderEvent.Invoke(true);
-                Assert.IsTrue(lobby.Filling, "R1 opens it to anyone");
 
-                ui.RightShoulderEvent.Invoke(true);
-                Assert.IsFalse(lobby.Filling, "and back to friends only");
+                Assert.IsFalse(lobby.Filling, "Fill is not a control any more");
             }
             finally
             {
