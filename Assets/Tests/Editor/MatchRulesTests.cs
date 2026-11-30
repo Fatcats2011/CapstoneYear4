@@ -149,10 +149,31 @@ namespace DoA.Tests
         [Test]
         public void StatusLine_Copy()
         {
-            Assert.AreEqual("LOOKING FOR A MATCH…", MatchRules.StatusLine(true, true, 10));
-            Assert.AreEqual("OPEN TO ANYONE · STARTS IN 30", MatchRules.StatusLine(true, false, 29.2f));
-            Assert.AreEqual("OPEN TO ANYONE", MatchRules.StatusLine(true, false, 0));
-            Assert.AreEqual("FRIENDS ONLY", MatchRules.StatusLine(false, false, 0));
+            Assert.AreEqual("LOOKING FOR A MATCH…", MatchRules.StatusLine(true, true, 10, 2, false));
+            Assert.AreEqual("FRIENDS ONLY", MatchRules.StatusLine(false, false, 0, 2, false));
+        }
+
+        [Test] public void StatusLine_Filling_ShowsSeats() => Assert.AreEqual("LOOKING FOR PLAYERS · 2/4", MatchRules.StatusLine(true, false, 0, 2, false));
+        [Test] public void StatusLine_Counting_ShowsStartsIn() => Assert.AreEqual("STARTS IN 45", MatchRules.StatusLine(true, false, 44.2f, 3, false));
+        [Test] public void StatusLine_Nudge() => Assert.AreEqual("NOBODY NEW FOR A WHILE · VOTE TO START", MatchRules.StatusLine(true, false, 0, 2, true));
+
+        [Test] public void VotePassed_OneSeat_False() => Assert.IsFalse(MatchRules.VotePassed(1, 1));
+        [Test] public void VotePassed_TwoOfTwo_True() => Assert.IsTrue(MatchRules.VotePassed(2, 2));
+        [Test] public void VotePassed_OneOfTwo_False() => Assert.IsFalse(MatchRules.VotePassed(1, 2));
+        [Test] public void VotePassed_TwoOfThree_True() => Assert.IsTrue(MatchRules.VotePassed(2, 3));
+        [Test] public void VotePassed_TwoOfFour_False() => Assert.IsFalse(MatchRules.VotePassed(2, 4));
+        [Test] public void QueueCounting_FullLobby_NoVotes_True() => Assert.IsTrue(MatchRules.QueueCounting(4, 0));
+        [Test] public void QueueCounting_ThreeSeats_OneVote_False() => Assert.IsFalse(MatchRules.QueueCounting(3, 1));
+        [Test] public void ShowNudge_After120s_True() => Assert.IsTrue(MatchRules.ShowNudge(10, 130, false));
+        [Test] public void ShowNudge_Before120s_False() => Assert.IsFalse(MatchRules.ShowNudge(10, 129.9, false));
+        [Test] public void ShowNudge_WhileCounting_False() => Assert.IsFalse(MatchRules.ShowNudge(10, 500, true));
+        [Test] public void ShowNudge_NoArrival_False() => Assert.IsFalse(MatchRules.ShowNudge(0, 500, false));
+        [Test] public void VotePrompt_NotVoted() => Assert.AreEqual("VOTE START 1/3", MatchRules.VotePrompt(false, 1, 3));
+        [Test] public void VotePrompt_Voted() => Assert.AreEqual("UNVOTE 2/3", MatchRules.VotePrompt(true, 2, 3));
+        [Test] public void FindPrompt_Copy()
+        {
+            Assert.AreEqual("FIND PLAYERS", MatchRules.FindPrompt(false));
+            Assert.AreEqual("STOP LOOKING", MatchRules.FindPrompt(true));
         }
 
         [Test]

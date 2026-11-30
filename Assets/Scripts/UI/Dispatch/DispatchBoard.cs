@@ -247,7 +247,7 @@ public class DispatchBoard : MonoBehaviour
         statusSearching = searching;
         statusSeconds = seconds;
         StatusBuilds++;
-        string line = MatchRules.StatusLine(filling, searching, remaining);
+        string line = MatchRules.StatusLine(filling, searching, remaining, seatsTaken: 0, nudge: false);
         if (line == statusShown)
             return;
 

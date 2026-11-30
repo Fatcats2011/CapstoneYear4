@@ -297,7 +297,7 @@ namespace DoA.Tests
             Set(board, "matchmakingLine", line);
 
             board.ShowMatchmaking(true, false, 29.2f);
-            Assert.AreEqual("OPEN TO ANYONE · STARTS IN 30", line.text);
+            Assert.AreEqual("STARTS IN 30", line.text);
             Assert.AreEqual(1, board.StatusBuilds);
 
             board.ShowMatchmaking(true, false, 29.5f); // 30 is the ceiling of all three
@@ -305,14 +305,14 @@ namespace DoA.Tests
             Assert.AreEqual(1, board.StatusBuilds, "the same second builds nothing");
 
             board.ShowMatchmaking(true, false, 28.9f);
-            Assert.AreEqual("OPEN TO ANYONE · STARTS IN 29", line.text, "the next second updates it");
+            Assert.AreEqual("STARTS IN 29", line.text, "the next second updates it");
             Assert.AreEqual(2, board.StatusBuilds);
 
             board.ShowMatchmaking(false, false, 28.9f);
             Assert.AreEqual(MatchRules.FRIENDS_ONLY, line.text, "filling changes it");
 
             board.ShowMatchmaking(false, true, 28.9f);
-            Assert.AreEqual(MatchRules.StatusLine(false, true, 0), line.text, "searching changes it");
+            Assert.AreEqual(MatchRules.StatusLine(false, true, 0, 0, false), line.text, "searching changes it");
 
             Reflect.Invoke(board, "SetShowing", false);
             board.ShowMatchmaking(false, true, 28.9f);

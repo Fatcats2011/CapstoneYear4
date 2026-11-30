@@ -33,6 +33,8 @@ public static class MatchRules
     public const double RESEARCH = 15.0;
     public const double AUTO_START = 60.0;
     public const double FORCE_GRACE = 5.0;
+    /// <summary>How long nobody new may sit down before the status line nudges the players to vote to start</summary>
+    public const double NUDGE_AFTER = 120.0;
 
     /// <summary>Tests: how long an open lobby waits before it starts by itself, instead of AUTO_START (0 = AUTO_START)</summary>
     internal static double AutoStartSecondsOverride;
@@ -215,9 +217,10 @@ public static class MatchRules
     }
 
     /// <summary>
-    /// The lobby's status line: searching, open to anyone (with the seconds to an automatic start), or friends only
+    /// The lobby's status line: searching, friends only, the seconds to the start, the nudge to vote, or how many seats
+    /// are taken
     /// </summary>
-    public static string StatusLine(bool filling, bool searching, float autoStartRemaining)
+    public static string StatusLine(bool filling, bool searching, float autoStartRemaining, int seatsTaken, bool nudge)
     {
         if (searching)
             return SEARCHING;
@@ -225,7 +228,47 @@ public static class MatchRules
             return FRIENDS_ONLY;
         if (autoStartRemaining > 0)
             return Loc.Get("matchmaking.startsin", ((int)System.Math.Ceiling(autoStartRemaining)).ToString(CultureInfo.InvariantCulture));
-        return OPEN_TO_ANYONE;
+        if (nudge)
+            return Loc.Get("matchmaking.nudge");
+        return Loc.Get("matchmaking.looking", seatsTaken.ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// Whether a vote to start has passed: at least two seats taken and more than half of them voting
+    /// </summary>
+    public static bool VotePassed(int votes, int seatsTaken)
+    {
+        return seatsTaken >= 2 && votes * 2 > seatsTaken;
+    }
+
+    /// <summary>
+    /// Whether a queue lobby's start countdown runs: the lobby is full, or the vote to start has passed
+    /// </summary>
+    public static bool QueueCounting(int seatsTaken, int votes)
+    {
+        return seatsTaken >= Constants.MAX_PLAYERS || VotePassed(votes, seatsTaken);
+    }
+
+    /// <summary>
+    /// Whether to nudge the players to vote: nobody new has sat down for NUDGE_AFTER seconds and no countdown runs.
+    /// lastArrivalAt is when the latest machine took its first seat (0 = none yet)
+    /// </summary>
+    public static bool ShowNudge(double lastArrivalAt, double now, bool counting)
+    {
+        return !counting && lastArrivalAt != 0 && now - lastArrivalAt >= NUDGE_AFTER;
+    }
+
+    /// <summary>The Find prompt: what pressing it does, so stop when already looking</summary>
+    public static string FindPrompt(bool looking)
+    {
+        return Loc.Get(looking ? "matchmaking.stoplooking" : "matchmaking.findplayers");
+    }
+
+    /// <summary>The vote prompt: what pressing it does, with the votes so far out of the seats taken</summary>
+    public static string VotePrompt(bool voted, int votes, int seatsTaken)
+    {
+        return Loc.Get(voted ? "matchmaking.unvote" : "matchmaking.vote",
+            votes.ToString(CultureInfo.InvariantCulture), seatsTaken.ToString(CultureInfo.InvariantCulture));
     }
 
     /// <summary>
