@@ -11,6 +11,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = os.path.normpath(os.path.join(os.path.dirname(__file__), ".."))
 OUT = os.path.join(ROOT, "Assets", "Sprites", "UI", "Buttons")
 BANGERS = os.path.join(ROOT, "Assets", "Plugins", "TextMesh Pro", "Examples & Extras", "Fonts", "Bangers.ttf")
+# Bold and upright like MenUI_Buttons.png's Xbox letters (Windows' Arial Black): Bangers' slant made L1 hard to read
+BLOCK = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "ariblk.ttf")
 SS = 4          # supersampling
 SIZE = 256      # a face button's sprite
 
@@ -86,8 +88,8 @@ def triangle():
     save(down(img), "PS_Triangle")
 
 
-def text_on(d, box, label, size, colour):
-    font = ImageFont.truetype(BANGERS, size * SS)
+def text_on(d, box, label, size, colour, face=BANGERS):
+    font = ImageFont.truetype(face, size * SS)
     l, t, r, b = d.textbbox((0, 0), label, font=font)
     x = (box[0] + box[2]) / 2 - (r - l) / 2 - l
     y = (box[1] + box[3]) / 2 - (b - t) / 2 - t
@@ -102,7 +104,7 @@ def shoulder(name, label):
     pad = 20 * SS
     d.rounded_rectangle((pad, 50 * SS, w * SS - pad, h * SS - 50 * SS), radius=70 * SS, fill=SLIME_EDGE)
     d.rounded_rectangle((pad + 14 * SS, 64 * SS, w * SS - pad - 14 * SS, h * SS - 64 * SS), radius=56 * SS, fill=SLIME)
-    text_on(d, (0, 0, w * SS, h * SS), label, 120, WHITE)
+    text_on(d, (0, 0, w * SS, h * SS), label, 104, WHITE, BLOCK)
     save(down(img), name)
 
 
@@ -154,6 +156,11 @@ def _write(path, text):
 
 
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["shoulders"]:  # only L1 / R1
+        shoulder("PS_L1", "L1")
+        shoulder("PS_R1", "R1")
+        sys.exit()
     cross()
     circle()
     square()

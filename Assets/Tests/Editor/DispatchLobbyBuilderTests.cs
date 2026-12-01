@@ -314,8 +314,8 @@ namespace DoA.Tests
             objects.Keep(board.transform.root.gameObject);
 
             ButtonGlyph[] glyphs = board.GetComponentsInChildren<ButtonGlyph>(true);
-            Assert.AreEqual(5 + Constants.MAX_PLAYERS, glyphs.Length,
-                "clock in, customize, invite, leave, find players and each ticket's F (the customize card builds its own done)");
+            Assert.AreEqual(5, glyphs.Length,
+                "clock in, customize, invite, leave and find players (the board builds each seat's FIND, and the customize card its own done)");
             foreach (ButtonGlyph glyph in glyphs)
             {
                 Assert.IsNotNull(glyph.playStation, glyph.name);
@@ -323,9 +323,9 @@ namespace DoA.Tests
             }
         }
 
-        // The user's sketch: F / LB under HIRING on each empty ticket, at the prompts' button size
+        // F / LB moved off the tickets: the board floats it over each empty podium instead
         [Test]
-        public void EmptyTicket_HasFindGlyph()
+        public void EmptyTicket_HasNoFindGlyph()
         {
             DispatchBoard board = DispatchLobbyBuilder.BuildBoard();
             objects.Keep(board.transform.root.gameObject);
@@ -334,13 +334,8 @@ namespace DoA.Tests
             for (int i = 0; i < Constants.MAX_PLAYERS; i++)
             {
                 SerializedObject t = new SerializedObject(so.FindProperty("tickets").GetArrayElementAtIndex(i).objectReferenceValue);
-                GameObject hint = (GameObject)t.FindProperty("findHint").objectReferenceValue;
                 GameObject hiring = (GameObject)t.FindProperty("hiring").objectReferenceValue;
-                Assert.IsNotNull(hint, "ticket " + i);
-                Assert.AreSame(hiring.transform, hint.transform.parent, "under HIRING, so only an empty seat shows it");
-                Assert.AreEqual("Key_F", hint.GetComponent<ButtonGlyph>().keyboard.name);
-                Assert.AreEqual(new Vector2(56, 56), ((RectTransform)hint.transform).sizeDelta);
-                Assert.IsFalse(hint.activeSelf, "the board shows it on the host");
+                Assert.IsNull(hiring.GetComponentInChildren<ButtonGlyph>(true), "ticket " + i);
             }
         }
 

@@ -331,45 +331,82 @@ namespace DoA.Tests
             Assert.AreEqual("Key_F", glyph.keyboard.name);
         }
 
-        // Empty tickets show F / LB under HIRING only while the host isn't looking yet: pressing it starts looking
+        // The user's sketch: a large F / LB with FIND over each empty podium, only while the host isn't looking yet
         [Test]
-        public void FindHints_HostNotLooking_OnEveryTicket()
+        public void SeatFinds_HostNotLooking_OverFreeSeatsOnly()
         {
-            GameObject[] hints = new GameObject[seats.Length];
-            for (int i = 0; i < seats.Length; i++)
+            TicketState[] states = Seated((0, "Ann", false, true));
+
+            board.ShowFindHints(true, states);
+
+            for (int i = 0; i < Constants.MAX_PLAYERS; i++)
             {
-                hints[i] = objects.NewGameObject("Find Hint");
-                hints[i].SetActive(false);
-                Set(seats[i].View, "findHint", hints[i]);
+                Transform find = board.transform.Find(DispatchBoard.SEAT_FIND + " " + (i + 1));
+                Assert.IsNotNull(find, "seat " + i);
+                Assert.AreEqual(i != 0, find.gameObject.activeSelf, i == 0 ? "a taken seat shows none" : "a free seat shows it");
+                ButtonGlyph glyph = find.GetComponentInChildren<ButtonGlyph>(true);
+                Assert.AreEqual("Key_F", glyph.keyboard.name);
+                Assert.AreEqual(new Vector2(DispatchBoard.SEAT_FIND_SIZE, DispatchBoard.SEAT_FIND_SIZE),
+                    ((RectTransform)glyph.transform).sizeDelta, "bigger than the prompts' 56");
+                Assert.AreEqual("FIND PLAYERS", find.GetComponentInChildren<TMP_Text>(true).text);
+                Assert.AreEqual(DispatchBoard.SEAT_FIND_KEY, glyph.keyboardScale, "the F key a bit smaller than LB");
             }
 
-            board.ShowFindHints(true);
-            foreach (GameObject hint in hints)
-                Assert.IsTrue(hint.activeSelf, "host, not looking");
-
-            board.ShowFindHints(false);
-            foreach (GameObject hint in hints)
-                Assert.IsFalse(hint.activeSelf, "a client, or already looking");
-        }
-
-        // An old scene's ticket without one builds it under HIRING the first time it shows
-        [Test]
-        public void FindHint_MissingFromTheScene_BuiltUnderHiring()
-        {
-            seats[0].View.ShowFindHint(true);
-
-            ButtonGlyph glyph = seats[0].Hiring.GetComponentInChildren<ButtonGlyph>(true);
-            Assert.IsNotNull(glyph);
-            Assert.IsTrue(glyph.gameObject.activeSelf);
-            Assert.AreEqual("Key_F", glyph.keyboard.name);
+            board.ShowFindHints(false, states);
+            for (int i = 0; i < Constants.MAX_PLAYERS; i++)
+                Assert.IsFalse(board.transform.Find(DispatchBoard.SEAT_FIND + " " + (i + 1)).gameObject.activeSelf,
+                    "a client, already looking, or no room");
         }
 
         [Test]
-        public void FindHint_Hidden_NothingBuilt()
+        public void SeatFinds_Hidden_NothingBuilt()
         {
-            seats[0].View.ShowFindHint(false);
+            board.ShowFindHints(false, Seated());
 
-            Assert.IsNull(seats[0].Hiring.GetComponentInChildren<ButtonGlyph>(true));
+            Assert.IsNull(board.transform.Find(DispatchBoard.SEAT_FIND + " 1"));
+        }
+
+        [Test]
+        public void SeatFinds_SeatTaken_ItsFindHides()
+        {
+            board.ShowFindHints(true, Seated());
+            board.ShowFindHints(true, Seated((2, "Cy", false, false)));
+
+            Assert.IsFalse(board.transform.Find(DispatchBoard.SEAT_FIND + " 3").gameObject.activeSelf);
+            Assert.IsTrue(board.transform.Find(DispatchBoard.SEAT_FIND + " 2").gameObject.activeSelf);
+        }
+
+        // Each FIND floats above its seat as the room's camera sees it, not on the seat itself
+        [Test]
+        public void PlaceSeatFinds_AboveEachSeat()
+        {
+            Camera cam = objects.Add<Camera>();
+            cam.transform.position = Vector3.zero;
+            cam.transform.rotation = Quaternion.identity;
+            GameObject[] room = new GameObject[2];
+            for (int i = 0; i < room.Length; i++)
+            {
+                room[i] = objects.NewGameObject("Seat");
+                room[i].transform.position = new Vector3(i * 2 - 1, -1, 10);
+            }
+            RectTransform area = objects.NewGameObject("Area").AddComponent<RectTransform>();
+            area.sizeDelta = new Vector2(1920, 1080);
+            GameObject[] finds = new GameObject[2];
+            for (int i = 0; i < finds.Length; i++)
+            {
+                finds[i] = objects.NewGameObject("Find");
+                finds[i].AddComponent<RectTransform>().SetParent(area, false);
+            }
+
+            DispatchBoard.PlaceSeatFinds(cam, room, finds);
+
+            for (int i = 0; i < finds.Length; i++)
+            {
+                Vector2 seat = DispatchRules.ViewportToCanvas(cam.WorldToViewportPoint(room[i].transform.position), area.rect.size);
+                Vector2 placed = ((RectTransform)finds[i].transform).anchoredPosition;
+                Assert.AreEqual(seat.x, placed.x, 1f, "centred over its seat");
+                Assert.Greater(placed.y, seat.y + 10, "above its seat, where a ghost sits");
+            }
         }
 
         [Test]

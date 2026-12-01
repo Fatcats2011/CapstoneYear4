@@ -565,7 +565,6 @@ public static class DispatchLobbyBuilder
         Image blank = Picture("Blank", hiring, "Ticket_Hiring");
         Stretch(blank.rectTransform);
         Label("Words", hiring, font, 44, Color.white, TicketView.HIRING);
-        GameObject findHint = TicketView.BuildFindHint(hiring); // F / LB: looks for players (the board shows it on the host)
         hiring.gameObject.SetActive(false);
 
         SerializedObject so = new SerializedObject(view);
@@ -581,7 +580,6 @@ public static class DispatchLobbyBuilder
         so.FindProperty("stamp").objectReferenceValue = stamp.gameObject;
         so.FindProperty("gettingReady").objectReferenceValue = gettingReady.gameObject;
         so.FindProperty("mineMarker").objectReferenceValue = mine.gameObject;
-        so.FindProperty("findHint").objectReferenceValue = findHint;
         so.FindProperty("highlight").objectReferenceValue = animator;
         so.ApplyModifiedPropertiesWithoutUndo();
         return view;

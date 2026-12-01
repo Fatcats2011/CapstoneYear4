@@ -33,6 +33,22 @@ public class DispatchBoard : MonoBehaviour
     /// <summary>How far below its anchor (canvas units) a profile picture's top edge hangs</summary>
     public const float AVATAR_DROP = 14f;
 
+    /// <summary>How far above its seat a free seat's FIND PLAYERS sits (where a seated ghost would be), as a share of the
+    /// gap between two seats</summary>
+    public const float SEAT_FIND_RISE = 0.3f;
+
+    /// <summary>The F / LB button's size (canvas units) over a free seat</summary>
+    public const float SEAT_FIND_SIZE = 146f;
+
+    /// <summary>The keyboard's F key there, next to a pad's LB (the key art reads bigger)</summary>
+    public const float SEAT_FIND_KEY = 0.72f;
+
+    /// <summary>The size of the words FIND PLAYERS under it</summary>
+    public const float SEAT_FIND_WORD = 44f;
+
+    /// <summary>The name of each seat's FIND (then its seat number)</summary>
+    public const string SEAT_FIND = "Seat Find";
+
     /// <summary>The Find prompt's name in the prompt row</summary>
     public const string FIND_PROMPT = "Find Prompt";
 
@@ -56,7 +72,8 @@ public class DispatchBoard : MonoBehaviour
     int statusSeconds, statusSeats;
     GameObject rulesPrompt; // Start: MATCH RULES, at the end of the prompt row (host only), built the first time it shows
     int findPromptState = -1; // the Find prompt as last set: 0 hidden, 1 FIND PLAYERS, 2 STOP LOOKING (-1: not yet)
-    int findHintsState = -1; // the tickets' F as last set: 0 hidden, 1 shown (-1: not yet)
+    int findHintsState = -1; // the seats' FIND as last set: a bit per free seat showing it (-1: not yet)
+    GameObject[] seatFinds; // by seat: F / LB and FIND over its podium, built the first time one shows
     TMP_Text clockInLabel; // the A / Space prompt's word, found in the prompt row
     bool clockInLookedUp; // clockInLabel has been looked for (once)
     const string CLOCK_IN_LABEL = "Prompts/" + CLOCK_IN_PROMPT + "/Label";
@@ -129,7 +146,7 @@ public class DispatchBoard : MonoBehaviour
             bool host = play != null && play.Lobby != null && play.Lobby.IsHost;
             bool looking = (play != null && play.Match != null && play.Match.Searching) || (host && play.Lobby.Filling);
             ShowFindPrompt(host, looking);
-            ShowFindHints(host && !looking);
+            ShowFindHints(host && !looking && room != null && room.RoomCamera != null, buffer);
             ShowRulesPrompt(host);
             bool voting = game != null && game.Voting; // CLOCK IN again once the queue's start has passed
             ShowClockIn(voting, voting && LocalVoted(), game == null ? 0 : game.Votes, game == null ? 0 : game.SeatsTaken);
@@ -218,20 +235,118 @@ public class DispatchBoard : MonoBehaviour
     }
 
     /// <summary>
-    /// F / LB under every free ticket's HIRING: shown while this machine hosts and isn't looking for players yet (pressing
-    /// it starts). Set only when it changes
+    /// F / LB with FIND, large, over every free seat's podium: shown while this machine hosts and isn't looking for
+    /// players yet (pressing it starts), and the room is up to place it. Built the first time one shows; set only when
+    /// it changes
     /// </summary>
-    internal void ShowFindHints(bool shown)
+    internal void ShowFindHints(bool shown, TicketState[] states)
     {
-        int state = shown ? 1 : 0;
-        if (state == findHintsState || tickets == null)
+        int state = 0;
+        if (shown && states != null)
+        {
+            for (int i = 0; i < states.Length && i < Constants.MAX_PLAYERS; i++)
+            {
+                if (!states[i].Taken)
+                    state |= 1 << i;
+            }
+        }
+        if (state == findHintsState)
             return;
 
-        findHintsState = state;
-        foreach (TicketView ticket in tickets)
+        if (seatFinds == null)
         {
-            if (ticket != null)
-                ticket.ShowFindHint(shown);
+            if (state == 0)
+                return;
+            seatFinds = BuildSeatFinds();
+            if (seatFinds == null)
+                return;
+            // Over its seat before it's first drawn
+            DispatchRoom room = DispatchRoom.Current;
+            if (room != null && room.RoomCamera != null)
+                PlaceSeatFinds(room.RoomCamera, room.Seats, seatFinds);
+        }
+
+        findHintsState = state;
+        for (int i = 0; i < seatFinds.Length; i++)
+        {
+            bool on = (state & (1 << i)) != 0;
+            if (seatFinds[i] != null && seatFinds[i].activeSelf != on)
+                seatFinds[i].SetActive(on);
+        }
+    }
+
+    // Each seat's F / LB (SEAT_FIND_SIZE) with FIND under it, hidden, with the tickets (behind the banner and the
+    // prompts); null when the button art is missing
+    GameObject[] BuildSeatFinds()
+    {
+        ButtonArtSet.Glyph art = ButtonPrompt.Art(ButtonPrompt.LEFT_SHOULDER);
+        if (art.xbox == null)
+            return null;
+
+        Transform area = tickets != null && tickets.Length > 0 && tickets[0] != null ? tickets[0].transform.parent : null;
+        if (area == null)
+            area = root != null ? root.transform : transform;
+
+        GameObject[] finds = new GameObject[Constants.MAX_PLAYERS];
+        for (int i = 0; i < finds.Length; i++)
+        {
+            GameObject find = new GameObject(SEAT_FIND + " " + (i + 1), typeof(RectTransform));
+            find.layer = area.gameObject.layer;
+            find.transform.SetParent(area, false);
+            RectTransform rect = (RectTransform)find.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(SEAT_FIND_SIZE, SEAT_FIND_SIZE);
+
+            Image button = ButtonPrompt.Button(find.transform, art, SEAT_FIND_SIZE);
+            ButtonGlyph glyph = button.GetComponent<ButtonGlyph>();
+            glyph.keyboardScale = SEAT_FIND_KEY;
+            glyph.Show(LastDevice.Current);
+
+            TextMeshProUGUI word = new GameObject("Label", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
+            word.gameObject.layer = find.layer;
+            word.transform.SetParent(find.transform, false);
+            if (readyLine != null)
+                word.font = readyLine.font;
+            word.fontSize = SEAT_FIND_WORD;
+            word.color = Color.white;
+            word.alignment = TextAlignmentOptions.Center;
+            word.enableWordWrapping = false;
+            word.raycastTarget = false;
+            word.text = MatchRules.FindPrompt(false);
+            RectTransform under = word.rectTransform;
+            under.anchorMin = under.anchorMax = new Vector2(0.5f, 0);
+            under.pivot = new Vector2(0.5f, 1);
+            under.sizeDelta = new Vector2(SEAT_FIND_SIZE * 3, SEAT_FIND_WORD * 1.2f);
+            under.anchoredPosition = Vector2.zero;
+
+            find.SetActive(false);
+            finds[i] = find;
+        }
+        return finds;
+    }
+
+    /// <summary>
+    /// Puts each seat's FIND (centre-anchored in its parent) SEAT_FIND_RISE of the gap between seats above its seat, as
+    /// the camera sees it. A seat that's missing or behind the camera leaves its FIND where it is
+    /// </summary>
+    internal static void PlaceSeatFinds(Camera cam, GameObject[] seats, GameObject[] finds)
+    {
+        if (seats == null || seats.Length < 2 || seats[0] == null || seats[1] == null)
+            return;
+
+        Vector3 rise = Vector3.up * Vector3.Distance(seats[0].transform.position, seats[1].transform.position) * SEAT_FIND_RISE;
+        for (int i = 0; i < finds.Length && i < seats.Length; i++)
+        {
+            RectTransform rect = finds[i] == null ? null : finds[i].transform as RectTransform;
+            RectTransform area = rect == null ? null : rect.parent as RectTransform;
+            if (area == null || seats[i] == null)
+                continue;
+
+            Vector3 viewport = cam.WorldToViewportPoint(seats[i].transform.position + rise);
+            if (!DispatchRules.InView(viewport))
+                continue;
+
+            rect.anchoredPosition = DispatchRules.ViewportToCanvas(viewport, area.rect.size);
         }
     }
 
@@ -528,6 +643,8 @@ public class DispatchBoard : MonoBehaviour
                 ticketRects[i] = tickets[i] == null ? null : tickets[i].transform as RectTransform;
         }
         PlaceTickets(room.RoomCamera, room.TicketAnchors, ticketRects);
+        if (seatFinds != null)
+            PlaceSeatFinds(room.RoomCamera, room.Seats, seatFinds);
         if (avatarFrames != null)
             PlaceAvatars(room.RoomCamera, room.AvatarAnchors, avatarFrames);
     }

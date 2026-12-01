@@ -4,8 +4,9 @@ using UnityEngine.UI;
 
 /// <summary>
 /// One seat's ticket on the Dispatch board: a held seat shows the player's company, name, colour and hat with a ready
-/// stamp (or "getting ready", or "wants to start" once they voted in a matchmaking queue), a free seat shows "hiring",
-/// with F / LB under it while the host can start looking for players. The scene wires the fields. See docs/online.md
+/// stamp (or "getting ready", or "wants to start" once they voted in a matchmaking queue), a free seat shows "hiring"
+/// (the board puts F / LB with FIND over its podium while the host can start looking for players). The scene wires the
+/// fields. See docs/online.md
 /// </summary>
 public class TicketView : MonoBehaviour
 {
@@ -13,9 +14,6 @@ public class TicketView : MonoBehaviour
     public static string GETTING_READY => Loc.Get("dispatch.gettingready");
     public static string HIRING => Loc.Get("dispatch.hiring");
     public static string VOTED => Loc.Get("dispatch.voted");
-
-    /// <summary>The name of the F / LB button under HIRING</summary>
-    public const string FIND_HINT = "Find Hint";
 
     static readonly int FlashTrigger = Animator.StringToHash("Flash");
 
@@ -34,8 +32,6 @@ public class TicketView : MonoBehaviour
     [SerializeField] GameObject stamp;
     [SerializeField] GameObject gettingReady;
     [SerializeField] GameObject mineMarker;
-    [Tooltip("F / LB under HIRING (pressing it looks for players); built under hiring the first time it shows when missing")]
-    [SerializeField] GameObject findHint;
 
     [Header("Other")]
     [SerializeField] Animator highlight; // trigger "Flash"; may be missing
@@ -78,39 +74,6 @@ public class TicketView : MonoBehaviour
         SetText(hatName, hat == null ? "" : NameOr(hat.displayName, hat.name));
         if (hatIcon != null)
             hatIcon.sprite = hat == null ? null : hat.hatIcon;
-    }
-
-    /// <summary>
-    /// F / LB under HIRING, shown or hidden (it only shows on a free seat, with HIRING). An older scene's ticket without
-    /// one builds it the first time it shows
-    /// </summary>
-    public void ShowFindHint(bool shown)
-    {
-        if (findHint == null)
-        {
-            if (!shown || hiring == null)
-                return;
-            findHint = BuildFindHint(hiring.transform);
-            if (findHint == null)
-                return;
-        }
-        if (findHint.activeSelf != shown)
-            findHint.SetActive(shown);
-    }
-
-    /// <summary>F / LB (the prompts' button size) under HIRING's word, hidden; null when the button art is missing</summary>
-    public static GameObject BuildFindHint(Transform hiring)
-    {
-        Image button = ButtonPrompt.Button(hiring, ButtonPrompt.Art(ButtonPrompt.LEFT_SHOULDER), 56);
-        if (button == null)
-            return null;
-
-        button.name = FIND_HINT;
-        RectTransform rect = button.rectTransform;
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = new Vector2(0, -64);
-        button.gameObject.SetActive(false);
-        return button.gameObject;
     }
 
     /// <summary>The ticket changed: it lights up for a moment</summary>

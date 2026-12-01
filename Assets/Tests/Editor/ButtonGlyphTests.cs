@@ -53,6 +53,32 @@ namespace DoA.Tests
             }
         }
 
+        // A prompt can show the keyboard's key smaller than a pad's button (Dispatch's FIND PLAYERS on a podium)
+        [Test]
+        public void Show_KeyboardScale_OnlyForTheKeyboard()
+        {
+            GameObject go = objects.NewGameObject("Glyph");
+            go.AddComponent<Image>();
+            ButtonGlyph glyph = go.AddComponent<ButtonGlyph>();
+            glyph.xbox = xbox;
+            glyph.keyboard = keyboard;
+            glyph.keyboardScale = 0.85f;
+            Keyboard keys = InputSystem.AddDevice<Keyboard>();
+            Gamepad pad = InputSystem.AddDevice<Gamepad>();
+            try
+            {
+                glyph.Show(keys);
+                Assert.AreEqual(0.85f, go.transform.localScale.x, 1e-5f);
+                glyph.Show(pad);
+                Assert.AreEqual(1f, go.transform.localScale.x, 1e-5f);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keys);
+                InputSystem.RemoveDevice(pad);
+            }
+        }
+
         [Test]
         public void StyleFor_PlayStationPads_ShowPlayStation()
         {

@@ -118,6 +118,8 @@ public class ButtonGlyph : MonoBehaviour
     [SerializeField] internal Sprite playStation;
     [SerializeField] internal Sprite nintendo;
     [SerializeField] internal Sprite keyboard;
+    [Tooltip("How big the keyboard's key shows next to a pad's button (1 = the same)")]
+    [SerializeField] internal float keyboardScale = 1f;
 
     Image image;
     PlayerInput player;
@@ -180,6 +182,9 @@ public class ButtonGlyph : MonoBehaviour
         Image shownOn = Image;
         Shown = GlyphRules.StyleFor(device);
         shownOn.sprite = GlyphRules.Pick(Shown, xbox, playStation, nintendo, keyboard);
+        float scale = Shown == GlyphStyle.Keyboard ? keyboardScale : 1f;
+        if (transform.localScale.x != scale)
+            transform.localScale = new Vector3(scale, scale, 1);
 
         // A prompt laid out by its button's width (a LayoutElement): a wide key pushes the word along, a round button
         // leaves no gap

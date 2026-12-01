@@ -473,11 +473,11 @@ Nothing to set up: the emotes are added when players join. Play a couch match wi
 ## 16s. Matchmaking queue: rebuild the Dispatch board (2 minutes, main editor)
 
 - **Setup:** run **Tools → Dead on Arrival → Dispatch → Build Board In Menu Scene → Replace**. Save the scene.
-  - It puts FIND PLAYERS (F / LB) in the bottom prompt row and F / LB under each HIRING ticket, and removes the old RB "OPEN TO ANYONE" label.
+  - It puts FIND PLAYERS (F / LB) in the bottom prompt row and removes the old RB "OPEN TO ANYONE" label.
   - Until you do, the game builds both itself when the board shows, so nothing is missing.
-- **Check, on Dispatch as host:** the row reads CLOCK IN · CUSTOMIZE · INVITE · LEAVE · FIND PLAYERS · MATCH RULES, all the same size. Each empty ticket shows F (LB on a pad) under HIRING….
+- **Check, on Dispatch as host:** the row reads CLOCK IN · CUSTOMIZE · INVITE · LEAVE · FIND PLAYERS · MATCH RULES, all the same size. On each empty podium, where a ghost would stand, sits a large F (LB on a pad) with FIND PLAYERS under it. If it sits too high or low, tell me: it's one number (`SEAT_FIND_RISE`).
 - **Playtest** (two PCs on Steam, plus a third PC for the 4-seat and late-arrival steps; same build):
-  - **Look:** A presses F (LB). A is alone, so it searches first: the line reads `LOOKING FOR A MATCH…` for up to about 10 s. With nothing found, A's lobby opens: the line reads `LOOKING FOR PLAYERS · 1/4`, the prompt reads STOP LOOKING, and the F glyph under HIRING… is gone. A pressing A (Space) during the search does nothing.
+  - **Look:** A presses F (LB). A is alone, so it searches first: the line reads `LOOKING FOR A MATCH…` for up to about 10 s. With nothing found, A's lobby opens: the line reads `LOOKING FOR PLAYERS · 1/4`, the prompt reads STOP LOOKING, and the FIND PLAYERS on the empty podiums is gone. A pressing A (Space) during the search does nothing.
   - **Join:** wait until A reads `LOOKING FOR PLAYERS`, then B presses F. B reads `LOOKING FOR A MATCH…`, then lands in A's Dispatch. Both read `2/4`. (If B presses while A is still searching, both may open their own lobbies; they merge within about 15 s.)
   - **Vote:** both press A (Space). The ready line reads `2 / 2 VOTED`, tickets read WANTS TO START, the A prompt reads UNVOTE 2/2 and the line `STARTS IN 60`, counting down.
   - **Customize** during the count: X opens the sliders and a vote doesn't close them. The new look shows on the other PC.
