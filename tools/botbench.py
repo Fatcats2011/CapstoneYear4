@@ -52,7 +52,7 @@ def collect(made, run, ok, out):
     kept = 0
     for path in made:
         if not all_bots(path):
-            print('run %d: left %s where it is (not provably the bench's: a person seat, or no samples)' % (run, os.path.basename(path)), flush=True)
+            print('run %d: left %s where it is (not provably the bench: a person seat, or no samples)' % (run, os.path.basename(path)), flush=True)
             continue
         name = 'match-run%d-%s' % (run, os.path.basename(path)[len('match-'):])
         if ok:
