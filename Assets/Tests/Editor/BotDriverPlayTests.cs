@@ -111,6 +111,73 @@ namespace DoA.Tests
             Assert.IsNotNull(handler.GetBestOrder(), "it picked up an order (drove " + travelled.ToString("0") + " m, came within " + closest.ToString("0.0") + " m of its target, target height " + (bot.Target != null ? (bot.Target.Value.y - last.y).ToString("0.0") : "-") + ") " + orders + " TRACE " + trace);
         }
 
+        // A stand-in driver that does nothing but hold the sticks and press drift when told: the spike for bots drifting
+        class HeldDrive : IDriveInput
+        {
+            public float Steer { get; set; }
+            public float Accelerate { get; set; }
+            public float Brake => 0f;
+            public float CameraX => 0f;
+            public float CameraY => 0f;
+            public bool LookBehind => false;
+#pragma warning disable 67
+            public event System.Action<bool> DriftButton;
+            public event System.Action<bool> BoostButton;
+            public event System.Action<Vector2> EmotePad;
+#pragma warning restore 67
+            public void Drift(bool pressed) => DriftButton?.Invoke(pressed);
+        }
+
+        [UnityTest]
+        public IEnumerator ABot_HoldingDrift_DriftsThroughATurn()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            float deadline = Time.realtimeSinceStartup + 60;
+            while (State() != GameState.Menu && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            TestPlayers.Add();
+            deadline = Time.realtimeSinceStartup + 10;
+            while (PlayerInstantiate.Instance.PlayerCount < 1 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            GameManager.Instance.SetGameState(GameState.PlayerSelect);
+            SceneFlow.Current.Rematch();
+            deadline = Time.realtimeSinceStartup + LOADING;
+            while (State() != GameState.Begin && State() != GameState.MainLoop && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsTrue(State() == GameState.Begin || State() == GameState.MainLoop, "in the match");
+
+            BallDriving scooter = PlayerInstantiate.Instance.Roster[0].Player.GetComponentInChildren<BallDriving>();
+            HeldDrive stick = new HeldDrive { Steer = 1f, Accelerate = 1f };
+            scooter.DriveInput = stick;
+
+            // Full right at full throttle until it's moving (the countdown holds it), and a second more
+            Rigidbody ball = scooter.Sphere.GetComponent<Rigidbody>();
+            deadline = Time.realtimeSinceStartup + 30f;
+            while (ball.velocity.magnitude < 8f && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            float until = Time.realtimeSinceStartup + 1f;
+            while (Time.realtimeSinceStartup < until)
+                yield return null;
+            Assert.IsFalse(scooter.Drifting, "not drifting before the button");
+            string trace = "state " + State() + " speed at the press " + ball.velocity.magnitude.ToString("0.0") + " grounded " + scooter.Flags.Grounded + " boosting " + scooter.Flags.Boosting + " |";
+            stick.Drift(true);
+            until = Time.realtimeSinceStartup + 1f;
+            bool drifted = false;
+            while (Time.realtimeSinceStartup < until && !drifted)
+            {
+                drifted = scooter.Drifting;
+                trace += " " + ball.velocity.magnitude.ToString("0.0") + (scooter.Flags.Grounded ? "g" : "a") + (scooter.Flags.Boosting ? "b" : "");
+                yield return null;
+            }
+            Assert.IsTrue(drifted, "drifting within a second of the button: " + trace);
+            stick.Drift(false);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(scooter.Drifting, "not drifting after the button is let go");
+        }
+
         const float WATCH = 1.5f; // a bot chooses afresh every half second: three choices
 
         // Gives a player a free order to carry; false with none free

@@ -85,8 +85,39 @@ def read(path, totals):
     return mode, {seat: (kinds[seat], score) for seat, score in scores.items()}
 
 
+# The user's own driving (20 matches, Nov 14-25), and what bots should reach: docs/superpowers/specs/2026-12-01-bot-driving-and-presence-design.md
+# (name, value from the totals, format, the user's number, the target as text and a test of it, or None)
+USER = [
+    ("deliveries per minute", lambda t, m: t["delivered"] / m, "%.2f", 1.51, ">= 1.0", lambda v: v >= 1.0),
+    ("falls per minute", lambda t, m: t["fell"] / m, "%.2f", 0.29, "<= 0.4", lambda v: v <= 0.4),
+    ("speed, gentle (m/s)", lambda t, m: t["gentle_speed"] / max(t["gentle_time"], 1e-6), "%.1f", 27.3, "within 20%", lambda v: abs(v - 27.3) <= 0.2 * 27.3),
+    ("speed, sharp (m/s)", lambda t, m: t["sharp_speed"] / max(t["sharp_time"], 1e-6), "%.1f", 24.9, "within 20%", lambda v: abs(v - 24.9) <= 0.2 * 24.9),
+    ("% braking", lambda t, m: 100.0 * t["braking"] / max(t["seconds"], 1e-6), "%.0f", 1, "<= 4", lambda v: v <= 4),
+    ("% drifting", lambda t, m: 100.0 * t["drifting"] / max(t["seconds"], 1e-6), "%.0f", 15, ">= 8", lambda v: v >= 8),
+    ("boosts per minute", lambda t, m: t["boosts"] / m, "%.1f", 2.0, "<= 3.5", lambda v: v <= 3.5),
+    ("% full throttle", lambda t, m: 100.0 * t["full_throttle"] / max(t["seconds"], 1e-6), "%.0f", 78, "", None),
+]
+
+
+def bots_only(totals):
+    bot = totals.get("bot")
+    if bot is None:
+        print("No bot-driven seats in these matches")
+        return
+    minutes = max(bot["seconds"] / 60.0, 1e-6)
+    print()
+    print("%-24s%10s%10s%14s  %s" % ("bots only", "bots", "user", "target", ""))
+    for name, value, form, user, target, test in USER:
+        v = value(bot, minutes)
+        verdict = "" if test is None else ("ok" if test(v) else "MISS")
+        print("%-24s%10s%10s%14s  %s" % (name, form % v, form % user, target, verdict))
+    print("%.1f minutes driven by bots" % minutes)
+
+
 def main():
-    where = sys.argv[1] if len(sys.argv) > 1 else DEFAULT
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    only = "--bots-only" in sys.argv[1:]
+    where = args[0] if args else DEFAULT
     paths = files(where)
     if not paths:
         print("No matches in " + where)
@@ -96,6 +127,9 @@ def main():
         mode, seats = read(path, totals)
         print(os.path.basename(path), mode, ", ".join("seat %d %s $%d" % (s, k, v) for s, (k, v) in sorted(seats.items())))
 
+    if only:
+        bots_only(totals)
+        return
     kinds = sorted(totals)
     print()
     print("%-28s" % "" + "".join("%12s" % k for k in kinds))
