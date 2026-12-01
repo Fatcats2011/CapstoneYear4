@@ -1,7 +1,9 @@
 """The bot bench: plays all-bot Standard matches on the main map and reports how the bots drove, to tune them against.
 
-    python tools/botbench.py <label> [--runs N] [--no-build]
+    python tools/botbench.py <label> [--runs N] [--no-build] [--planner 0|1] [--strength S]
 
+--planner 0 drives the bots by the old steering block instead of the look-ahead planner (default 1); --strength sets every
+bot's planner strength, 0 to 1 (default 1, what the game uses). Both reach the game as -botplanner / -botstrength.
 Builds the private capture copy (tools/trailer/build.py; --no-build reuses the last build), launches the `botbench` take of
 tools/trailer/takes.json N times (default 3, about 5 minutes each with loading), and moves each run's match CSV into
 ../BotBench/<label>/. Then prints tools/analyse_matches.py's bot column against the user's numbers. Every seat is a bot:
@@ -68,18 +70,48 @@ def collect(made, run, ok, out):
     return kept
 
 
-def main():
-    args = sys.argv[1:]
-    runs = 3
-    if '--runs' in args:
-        at = args.index('--runs')
-        runs = int(args[at + 1])
-        del args[at:at + 2]
+def take_options(planner, strength):
+    """The botbench take's options with the bot switches set (record.py passes each key as -key value)"""
+    sys.path.insert(0, os.path.join(HERE, 'trailer'))
+    import record
+    options = dict(record.TAKES[TAKE])
+    options['botplanner'] = planner
+    options['botstrength'] = strength
+    return options
+
+
+def parse(argv):
+    """Reads the command line: (label, runs, build, planner, strength); exits with the usage on a bad one"""
+    args = list(argv)
+    runs, planner, strength = 3, 1, 1.0
+    try:
+        if '--runs' in args:
+            at = args.index('--runs')
+            runs = int(args[at + 1])
+            del args[at:at + 2]
+        if '--planner' in args:
+            at = args.index('--planner')
+            planner = int(args[at + 1])
+            del args[at:at + 2]
+            if planner not in (0, 1):
+                raise ValueError
+        if '--strength' in args:
+            at = args.index('--strength')
+            strength = float(args[at + 1])
+            del args[at:at + 2]
+            if not 0.0 <= strength <= 1.0:
+                raise ValueError
+    except (IndexError, ValueError):
+        sys.exit(__doc__)
     build = '--no-build' not in args
     args = [a for a in args if a != '--no-build']
     if len(args) != 1 or args[0].startswith('-'):
         sys.exit(__doc__)
-    label = args[0]
+    return args[0], runs, build, planner, strength
+
+
+def main():
+    label, runs, build, planner, strength = parse(sys.argv[1:])
     out = os.path.join(BENCH, label)
     os.makedirs(out, exist_ok=True)
 
@@ -93,12 +125,14 @@ def main():
     os.environ['DOA_TRAILER_OUT'] = scratch
     sys.path.insert(0, os.path.join(HERE, 'trailer'))
     import record
+    options = take_options(planner, strength)
+    print('bots: planner %d, strength %g' % (planner, strength), flush=True)
 
     kept = 0
     try:
         for run in range(1, runs + 1):
             before = matches()
-            ok = record.record(TAKE, record.TAKES[TAKE])
+            ok = record.record(TAKE, options)
             made = sorted(matches() - before)
             if not ok:
                 print('run %d: the take did not finish cleanly' % run, flush=True)

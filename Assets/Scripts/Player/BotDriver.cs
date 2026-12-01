@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.AI;
+using Debug = UnityEngine.Debug;
 
 /// <summary>
 /// A CPU driver for one scooter (bots phase G1): it drives as a pad would (IDriveInput), towards what its personality
@@ -111,6 +115,58 @@ public class BotDriver : MonoBehaviour, IDriveInput
     float steer, accelerate, brake;
     float boostHeld = -1f;
 
+    /// <summary>The command-line switches the bot bench passes (tools/botbench.py): -botplanner 0|1, -botstrength 0..1</summary>
+    public const string PLANNER_SWITCH = "-botplanner", STRENGTH_SWITCH = "-botstrength";
+
+    /// <summary>
+    /// Whether bots drive by the look-ahead planner (BotPlanner); false: the old steering and pedal block. Kept until the
+    /// playtest accepts the planner. Set at start-up from -botplanner, default on
+    /// </summary>
+    public static bool UsePlanner = PlannerSwitch(Environment.GetCommandLineArgs(), true);
+
+    /// <summary>The planner's strength, 0 to 1 (BotPlanner.Plan): every bot drives at 1 in the game (bots never ease off);
+    /// lower only for tests and the bench, from -botstrength</summary>
+    public static float Strength = StrengthSwitch(Environment.GetCommandLineArgs(), 1f);
+
+    /// <summary>The planner's cost, in the profiler</summary>
+    static readonly ProfilerMarker PlanMarker = new ProfilerMarker("BotDriver.Plan");
+    /// <summary>The frame some bot last planned in: no two bots plan in the same frame</summary>
+    static int plannedFrame = -1;
+    /// <summary>Bend speed tables kept for the tunings in play (a package held changes the recharge, the golden order the
+    /// force), so bots with different tunings do not rebuild one shared table in turn (about 15 ms each)</summary>
+    const int BEND_TABLES = 4;
+    static readonly BotBends[] bendTables = new BotBends[BEND_TABLES];
+    static int nextBendTable;
+
+    readonly BotPlanner planner = new BotPlanner();
+    Func<Vector3, Vector3, RoadHit> roadCheck; // made once: the planner calls it about 150 times a plan
+    bool plannerStarted;
+    float sincePlan;
+    bool replanNow;
+    bool sawDrift;                    // the game has started the drift since the button went down
+    bool planBoost;                   // the plan asks for the horn this frame
+    float wheelieUntil;               // when the last horn boost's wheelie ends (Time.time), for the model's state
+    bool roadSampled;                 // the last road check's start, put on the NavMesh: the first check of every plan starts
+    Vector3 roadFrom;                 // at the scooter, so it is looked up once a plan
+    NavMeshHit roadStart;
+
+    /// <summary>Whether the planner drove this frame (on the ground, or holding its last inputs in the air); tests</summary>
+    internal bool PlannerDriving { get; private set; }
+    /// <summary>Whether this frame it held its last stick and throttle in the air; tests</summary>
+    internal bool PlannerInAir { get; private set; }
+    /// <summary>The frame it last planned in, how many plans it has made and how many found nothing, the state the last one
+    /// started from, and the time all its plans took (Stopwatch ticks); tests</summary>
+    internal int PlanFrame { get; private set; } = -1;
+    internal int Plans { get; private set; }
+    internal int FailedPlans { get; private set; }
+    internal ScooterState PlannedFrom { get; private set; }
+    internal long PlanTicks { get; private set; }
+    internal int PlanRoadChecks { get; private set; }
+    /// <summary>Whether it holds the drift button down now; tests</summary>
+    internal bool HoldsDrift => driftHeld;
+    /// <summary>A road check in place of the NavMesh one (tests: every plan ruled out); null for the real one</summary>
+    internal Func<Vector3, Vector3, RoadHit> RoadForTests;
+
     /// <summary>Whether it boosts at all (tests, and a bot level that never does)</summary>
     internal bool UsesBoost = true;
     float sinceBoost = BOOST_EVERY;
@@ -209,6 +265,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
     {
         if (driving == null)
             return;
+        bool plannedBefore = PlannerDriving;
+        PlannerDriving = PlannerInAir = false;
 
         if (OnlyInRound && !InRound())
         {
@@ -230,6 +288,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
             backedFor = backRest = 0f;
             sinceUpset = BotLine.REJOIN_SECONDS;
             hasLastPosition = false;
+            planner.Drop();
+            plannerStarted = false;
             ReleaseBoost(Time.deltaTime);
             ReleaseDrift();
             return;
@@ -308,7 +368,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         nearest = BotLine.Nearest(line, position, nearest);
         // Along its racing line: a point ahead on it, further the faster it goes and the better it drives
         bool onLine = corner >= 0 && !last && nearest >= 0;
-        Aim = onLine ? LineAim(position, BotLine.LookDistance(speed, Skill)) : Target.Value;
+        Aim = onLine ? LineAim(position, BotLine.LookDistance(speed, DriveSkill)) : Target.Value;
         if (profile.Dodges && handler != null && handler.HeldCount > 0)
             Aim += Vector3.ClampMagnitude(BotTactics.Dodge(position, Aim, BoostingRivals()) - Aim, DODGE_MOST);
 
@@ -350,14 +410,12 @@ public class BotDriver : MonoBehaviour, IDriveInput
         }
         lateral = BotLine.Offset(lateral, wanted, dt);
 
-        // As fast as the line's bends ahead allow for its skill, and no faster than an edge or its target allow
-        float bendSpeed = BotLine.BendSpeed(line, nearest, BotSkill.CornerSpeed(Skill));
-        float limit = Mathf.Min(bendSpeed, TargetLimit(position));
-        if (edgeAhead)
-            limit = Mathf.Min(limit, water ? WATER_SPEED : WALL_SPEED);
+        // Worked out only where they are used (the old block and its cruise boost), not on the planner's frames
+        float bendSpeed = float.NaN;
 
         Vector3 toAim = Aim - position;
         float bearing = BotBrain.Bearing(driving.transform.forward, toAim);
+        bool planned = false;
         if (stuck.Tick(position, dt))
         {
             // Backing out: reverse with the wheel the other way
@@ -375,8 +433,18 @@ public class BotDriver : MonoBehaviour, IDriveInput
             accelerate = 0f;
             brake = 1f;
         }
+        // The look-ahead planner drives along its line; off the road, without a usable line, or with every plan ruled out,
+        // the block below (the edge code and all) drives this frame
+        else if (UsePlanner && onLine && !jumping && PlanDrive(position, plannedBefore, dt))
+            planned = true;
         else
         {
+            // As fast as the line's bends ahead allow for its skill, and no faster than an edge or its target allow
+            bendSpeed = BotLine.BendSpeed(line, nearest, BotSkill.CornerSpeed(DriveSkill));
+            float limit = Mathf.Min(bendSpeed, TargetLimit(position));
+            if (edgeAhead)
+                limit = Mathf.Min(limit, water ? WATER_SPEED : WALL_SPEED);
+
             steer = BotBrain.Steer(driving.transform.forward, toAim);
             BotBrain.Pedals(speed, limit, bearing, out accelerate, out brake);
             // Mid-boost the brake barely bites and wastes the boost: it only lifts, unless water is ahead (bench,
@@ -390,7 +458,13 @@ public class BotDriver : MonoBehaviour, IDriveInput
             }
         }
 
-        Drift(onLine && !jumping && !edgeAhead, speed, bearing, dt);
+        // The planner works the drift button itself
+        if (!planned)
+            Drift(onLine && !jumping && !edgeAhead, speed, bearing, dt);
+        // Whether the game has started the drift since the button went down (a drift the game drops is told from a press
+        // still waiting for one)
+        sawDrift = driftHeld && (sawDrift || driving.Drifting);
+        PlannerDriving = planned;
 
         // Chasing: a boost into the victim when close and lined up, whenever it can (the game's boost rules still apply)
         bool hit = false;
@@ -401,21 +475,29 @@ public class BotDriver : MonoBehaviour, IDriveInput
         }
         sinceBoost += dt;
         // Its own boosts: lined up on a clear straight with no bend to slow for, not mid-drift, and fewer when it's weaker
+        // The planner's own horn boost stands in for it on its frames
         bool cruise = false;
         // In a game mode it keeps its personality's own spacing (a fleeing crown holder must not get easier to catch)
-        float boostEvery = ModeMatch.Current != null ? profile.BoostEvery : BotSkill.BoostEvery(profile.BoostEvery, Skill);
-        if (sinceBoost >= boostEvery && !driftHeld)
+        float boostEvery = ModeMatch.Current != null ? profile.BoostEvery : BotSkill.BoostEvery(profile.BoostEvery, DriveSkill);
+        if (!planned && sinceBoost >= boostEvery && !driftHeld)
         {
+            if (float.IsNaN(bendSpeed))
+                bendSpeed = BotLine.BendSpeed(line, nearest, BotSkill.CornerSpeed(DriveSkill));
             float straight = StraightAhead(position, toAim, onLine && !edgeAhead);
             cruise = BotBrain.Boosts(bearing, straight) && BotBrain.BoostClear(straight, bendSpeed, speed) && !WaterAhead(position, BOOST_WATER_CLEAR);
         }
         if (UsesBoost && boostHeld < 0f && !stuck.Reversing && !(edgeAhead && water)
-            && (hit || (jumping && Mathf.Abs(bearing) <= JUMP_BOOST_ANGLE && speed >= JUMP_BOOST_SPEED) || cruise))
+            && (hit || (jumping && Mathf.Abs(bearing) <= JUMP_BOOST_ANGLE && speed >= JUMP_BOOST_SPEED) || cruise || (planned && planBoost)))
         {
             boostHeld = 0f;
             sinceBoost = 0f;
             if (hit)
+            {
                 Stats.Tried();
+                // A boost the plan did not ask for: the next plan starts afresh from where it takes the scooter
+                planner.Drop();
+                replanNow = true;
+            }
             BoostButton?.Invoke(true);
         }
         ReleaseBoost(dt);
@@ -533,6 +615,198 @@ public class BotDriver : MonoBehaviour, IDriveInput
     void Upset()
     {
         sinceUpset = 0f;
+        // The planner's carried plan no longer fits where it is: a fresh one at once
+        planner.Drop();
+        replanNow = true;
+    }
+
+    /// <summary>How well the old block drives: the score-gap skill, or with the planner on (bots never ease off) the best of it</summary>
+    float DriveSkill => UsePlanner ? BotSkill.HIGH : Skill;
+
+    // The planner's turn (the caller has ruled out backing out, backing round and a jump, and has a line): plans every
+    // ReplanEvery (at once after an upset), one bot a frame, and plays the chosen plan's inputs back in between. In the air
+    // it holds its last stick and throttle and leaves the buttons as they are. False when the old block should drive this
+    // frame: off the road, no plan yet, or every plan ruled out
+    bool PlanDrive(Vector3 position, bool plannedBefore, float dt)
+    {
+        sincePlan += dt;
+        planBoost = false;
+        if (!driving.Grounded)
+        {
+            PlannerInAir = plannedBefore;
+            return plannedBefore;
+        }
+        if (!ScooterAgent(out int agent) || !NavMesh.SamplePosition(position, out NavMeshHit _, EDGE_SNAP, Filter(agent)))
+            return false;
+
+        // The game dropped the drift (too slow, the throttle lifted, a knock): let the button up, or the next press would
+        // only be a hold, and plan afresh from not drifting
+        if (driftHeld && sawDrift && !driving.Drifting)
+        {
+            driftHeld = false;
+            sawDrift = false;
+            DriftButton?.Invoke(false);
+            planner.Drop();
+            replanNow = true;
+        }
+
+        float every = planner.ReplanEvery(Strength);
+        if (!plannerStarted)
+        {
+            // Bots by seat plan a quarter of the gap apart
+            plannerStarted = true;
+            sincePlan = every - Mathf.Max(0, OrderSync.SeatOf(handler)) * every / 4f;
+            replanNow = false;
+        }
+        if ((replanNow || sincePlan >= every) && plannedFrame != Time.frameCount)
+            Plan();
+        if (!planner.HasPlan)
+            return false;
+
+        ScooterInput input = planner.Input(sincePlan);
+        steer = input.Steer;
+        accelerate = input.Accelerate;
+        brake = 0f; // the model's brake is unfitted: the planner never brakes
+        if (input.Drift != driftHeld)
+        {
+            driftHeld = input.Drift;
+            if (driftHeld)
+                driftSide = Mathf.Sign(input.Steer);
+            DriftButton?.Invoke(driftHeld);
+        }
+        planBoost = input.Boost;
+        return true;
+    }
+
+    // One plan from the scooter as it is now
+    void Plan()
+    {
+        plannedFrame = Time.frameCount;
+        PlanFrame = plannedFrame;
+        sincePlan = 0f;
+        replanNow = false;
+        if (roadCheck == null)
+            roadCheck = Road;
+        roadSampled = false;
+
+        ScooterTuning tuning = driving.Tuning();
+        BotBends bends = BendsFor(tuning);
+        ScooterState now = ModelState(tuning);
+        long started = Stopwatch.GetTimestamp();
+        bool found;
+        using (PlanMarker.Auto())
+            found = planner.Plan(now, tuning, ScooterFit.Default, line, nearest, lateral, bends, RoadForTests ?? roadCheck, Strength, RoadHeight());
+        PlanTicks += Stopwatch.GetTimestamp() - started;
+        PlanRoadChecks += planner.RoadChecks;
+        Plans++;
+        PlannedFrom = now;
+        if (!found)
+            FailedPlans++;
+    }
+
+    // The scooter as the model (ScooterModel) sees it: where the ball is and how it moves, the heading, the drift and the boost
+    ScooterState ModelState(in ScooterTuning tuning)
+    {
+        Vector3 at = driving.Sphere != null ? driving.Sphere.transform.position : driving.transform.position;
+        Vector3 velocity = Velocity();
+        bool drifting = driving.Drifting;
+        ScooterState s = new ScooterState
+        {
+            Position = new Vector2(at.x, at.z),
+            Velocity = new Vector2(velocity.x, velocity.z),
+            Heading = driving.transform.eulerAngles.y,
+            ModelYaw = driving.ModelYaw,
+            DriftSide = drifting ? driving.DriftDirection : 0,
+            DriftPoints = drifting ? driving.DriftPoints : 0f,
+            DriftHeld = driftHeld,
+            // pressed and not yet drifting: the game keeps the press until the stick picks a side
+            DriftWanted = driftHeld && !drifting && !sawDrift,
+        };
+
+        // The horn: its time left while it runs, then the end-wheelie (the model's WheelieLeft outlasts the boost by the
+        // wheelie's two tweens), then the recharge. The game's own timer is the recharge's elapsed time
+        float wheelieAfter = Mathf.Max(0f, 2f * BallDriving.WHEELIE_TIME - tuning.BoostDuration);
+        if (driving.Boosting)
+        {
+            s.BoostLeft = driving.BoostElapsedTime;
+            s.WheelieLeft = s.BoostLeft + wheelieAfter;
+            wheelieUntil = Time.time + s.WheelieLeft;
+        }
+        else if (!driving.BoostReady)
+        {
+            s.WheelieLeft = Mathf.Max(0f, wheelieUntil - Time.time);
+            // not ready yet however the timer reads: at least a step left, so the plan does not count on the horn
+            s.BoostRechargeLeft = s.WheelieLeft > 0f ? tuning.BoostRecharge
+                : Mathf.Max(BotPlanner.STEP, driving.BoostTimerMaxTime - driving.BoostElapsedTime);
+        }
+        return s;
+    }
+
+    // The height the planner's road checks are made at: the ball's
+    float RoadHeight()
+    {
+        return driving.Sphere != null ? driving.Sphere.transform.position.y : driving.transform.position.y;
+    }
+
+    // The planner's road check, by the same NavMesh ray and water test as EdgeAhead: road all the way is clear; an edge with
+    // no ground past it is water (or a drop); any other edge is a wall. A start off the road counts as a wall: the plan has
+    // left the road already, past a wall it was charged for
+    RoadHit Road(Vector3 from, Vector3 to)
+    {
+        if (!ScooterAgent(out int agent))
+            return RoadHit.Clear;
+        NavMeshQueryFilter filter = Filter(agent);
+        if (!roadSampled || from != roadFrom)
+        {
+            roadFrom = from;
+            roadSampled = NavMesh.SamplePosition(from, out roadStart, EDGE_SNAP, filter);
+            if (!roadSampled)
+                return RoadHit.Wall;
+        }
+        if (!NavMesh.Raycast(roadStart.position, to, out NavMeshHit edge, filter))
+            return RoadHit.Clear;
+        return WaterPast(edge) ? RoadHit.Water : RoadHit.Wall;
+    }
+
+    // The bend speed table for this tuning, built when none kept fits
+    static BotBends BendsFor(in ScooterTuning tuning)
+    {
+        for (int i = 0; i < BEND_TABLES; i++)
+            if (bendTables[i] != null && bendTables[i].Matches(tuning))
+                return bendTables[i];
+        BotBends made = new BotBends(tuning, ScooterFit.Default);
+        bendTables[nextBendTable] = made;
+        nextBendTable = (nextBendTable + 1) % BEND_TABLES;
+        return made;
+    }
+
+    /// <summary>-botplanner's value: 0 turns the planner off, anything else on; the fallback without it</summary>
+    internal static bool PlannerSwitch(string[] args, bool fallback)
+    {
+        string value = SwitchValue(args, PLANNER_SWITCH);
+        if (value == null || !int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int on))
+            return fallback;
+        return on != 0;
+    }
+
+    /// <summary>-botstrength's value, clamped to 0..1 (read the same on any language setting); the fallback without it</summary>
+    internal static float StrengthSwitch(string[] args, float fallback)
+    {
+        string value = SwitchValue(args, STRENGTH_SWITCH);
+        if (value == null || !float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float strength))
+            return fallback;
+        return Mathf.Clamp01(strength);
+    }
+
+    // The word after a switch on the command line, else null
+    static string SwitchValue(string[] args, string name)
+    {
+        if (args == null)
+            return null;
+        for (int i = 0; i < args.Length - 1; i++)
+            if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
+                return args[i + 1];
+        return null;
     }
 
     // Holds the drift button through a sharp bend on its line and lets go on the exit, for the drift boost. It starts only
@@ -737,7 +1011,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
 
     // Whether the road's edge here gives on to water or a drop: no ground to drive on just past it, by the scooter's own
     // idea of ground (BallDriving.GroundCheck). A wall stands on ground, so it isn't one
-    static bool WaterPast(NavMeshHit edge)
+    internal static bool WaterPast(NavMeshHit edge)
     {
         return NoGround(edge.position - edge.normal * DROP_NEAR) || NoGround(edge.position - edge.normal * DROP_FAR);
     }
@@ -903,7 +1177,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         offLine = false;
     }
 
-    static bool ScooterAgent(out int id)
+    internal static bool ScooterAgent(out int id)
     {
         if (!agentLooked)
         {

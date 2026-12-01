@@ -1,5 +1,7 @@
 using System.Collections;
+using System.Collections.Generic;
 using NUnit.Framework;
+using UnityEngine.AI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -23,8 +25,12 @@ namespace DoA.Tests
         public IEnumerator TearDown()
         {
             HouseRules.Playing = HouseRules.Normal;
+            BotDriver.UsePlanner = true;
+            BotDriver.Strength = 1f;
             if (Application.isPlaying)
                 yield return new ExitPlayMode();
+            BotDriver.UsePlanner = true;
+            BotDriver.Strength = 1f;
 
             EditorSceneManager.playModeStartScene = null;
             TestPlayers.RemoveAll();
@@ -405,6 +411,403 @@ namespace DoA.Tests
             Assert.GreaterOrEqual(widest, 1.5f, "it steers wide of the rival: " + trace);
             Assert.That(widestAt, Is.InRange(0f, 4f), "within 4 s of moving: " + trace);
             Assert.GreaterOrEqual(passedAt, 0f, "it got past the rival: " + trace);
+        }
+
+        // ---- The look-ahead planner (BotPlanner) driving the real scooter ----
+
+        // Into a match with this many local players (1 or 2), the quick way, waiting for the first orders. The test enters
+        // Play Mode first itself: only a test's own body may yield EnterPlayMode
+        static IEnumerator IntoMatch(int players)
+        {
+            LogAssert.ignoreFailingMessages = true;
+            float deadline = Time.realtimeSinceStartup + 60;
+            while (State() != GameState.Menu && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            TestPlayers.Add();
+            deadline = Time.realtimeSinceStartup + 10;
+            while (PlayerInstantiate.Instance.PlayerCount < 1 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            GameManager.Instance.SetGameState(GameState.PlayerSelect);
+            if (players > 1)
+            {
+                TestPlayers.Add();
+                deadline = Time.realtimeSinceStartup + 10;
+                while (PlayerInstantiate.Instance.PlayerCount < 2 && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.AreEqual(2, PlayerInstantiate.Instance.PlayerCount, "two players in");
+            }
+            SceneFlow.Current.Rematch();
+            deadline = Time.realtimeSinceStartup + LOADING;
+            while (State() != GameState.Begin && State() != GameState.MainLoop && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsTrue(State() == GameState.Begin || State() == GameState.MainLoop, "in the match");
+            deadline = Time.realtimeSinceStartup + 10;
+            while (OrderManager.Instance.ActiveOrders.Count == 0 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+        }
+
+        static BotDriver BotOn(int seat)
+        {
+            BallDriving scooter = ScooterIn(seat);
+            BotDriver bot = scooter.gameObject.AddComponent<BotDriver>();
+            bot.Drive(scooter);
+            return bot;
+        }
+
+        static Rigidbody Ball(BallDriving scooter) => scooter.Sphere.GetComponent<Rigidbody>();
+
+        static float FlatSpeed(Rigidbody ball) => new Vector2(ball.velocity.x, ball.velocity.z).magnitude;
+
+        // Waits until the planner drives on the ground at some speed (the countdown holds the scooter at first)
+        static IEnumerator UntilPlannerDrives(BotDriver bot, BallDriving scooter, float seconds)
+        {
+            float deadline = Time.realtimeSinceStartup + seconds;
+            while (!(bot.PlannerDriving && !bot.PlannerInAir && scooter.Grounded && FlatSpeed(Ball(scooter)) > 8f)
+                   && Time.realtimeSinceStartup < deadline)
+                yield return null;
+        }
+
+        // The model's steady speed at full throttle on a straight, with the scooter's live tuning: its top speed driving
+        static float ModelTopSpeed(BallDriving scooter)
+        {
+            ScooterTuning tuning = scooter.Tuning();
+            ScooterState s = default;
+            ScooterInput flatOut = new ScooterInput { Accelerate = 1f };
+            for (int i = 0; i < 1000; i++)
+                ScooterModel.Step(ref s, flatOut, tuning, ScooterFit.Default, ScooterModel.SUBSTEP);
+            return s.Velocity.magnitude;
+        }
+
+        // The most the line turns (degrees) from the nearest point over the next metres
+        static float LineTurnAhead(BotDriver bot, float metres)
+        {
+            IReadOnlyList<Vector3> line = bot.Line;
+            int from = bot.LineNearest;
+            if (from < 0 || from >= line.Count - 1)
+                return 180f;
+            Vector3 first = line[from + 1] - line[from];
+            first.y = 0f;
+            float run = 0f, most = 0f;
+            for (int i = from; i < line.Count - 1 && run < metres; i++)
+            {
+                Vector3 segment = line[i + 1] - line[i];
+                segment.y = 0f;
+                if (segment.sqrMagnitude < 1e-6f)
+                    continue;
+                most = Mathf.Max(most, Vector3.Angle(first, segment));
+                run += segment.magnitude;
+            }
+            return run >= metres ? most : 180f; // the line ends sooner: not a straight to judge
+        }
+
+        [Test]
+        public void CommandLine_SetsPlannerAndStrength()
+        {
+            Assert.IsFalse(BotDriver.PlannerSwitch(new[] { "game.exe", "-botplanner", "0" }, true));
+            Assert.IsTrue(BotDriver.PlannerSwitch(new[] { "game.exe", "-BotPlanner", "1" }, false));
+            Assert.IsTrue(BotDriver.PlannerSwitch(new[] { "game.exe" }, true), "without the switch, the fallback");
+            Assert.IsTrue(BotDriver.PlannerSwitch(new[] { "game.exe", "-botplanner" }, true), "no value: the fallback");
+            Assert.AreEqual(0.5f, BotDriver.StrengthSwitch(new[] { "game.exe", "-botstrength", "0.5" }, 1f));
+            Assert.AreEqual(1f, BotDriver.StrengthSwitch(new[] { "game.exe", "-botstrength", "3" }, 1f), "clamped to 1");
+            Assert.AreEqual(1f, BotDriver.StrengthSwitch(new[] { "game.exe", "-botstrength", "0,5" }, 1f), "a comma is not read as a decimal point");
+            Assert.AreEqual(1f, BotDriver.StrengthSwitch(new[] { "game.exe" }, 1f));
+        }
+
+        // Along a straight of its line, below the top speed, the planner holds the throttle down and never brakes, and the
+        // scooter gets up to (near) the model's top speed
+        [UnityTest]
+        public IEnumerator Planner_OnAStraight_ReachesTopSpeedHeldFlatOut()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            yield return IntoMatch(1);
+            BotDriver bot = BotOn(0);
+            BallDriving scooter = ScooterIn(0);
+            Rigidbody ball = Ball(scooter);
+            float top = ModelTopSpeed(scooter);
+            yield return UntilPlannerDrives(bot, scooter, 30f);
+            Assert.IsTrue(bot.PlannerDriving, "the planner drives");
+
+            int planned = 0, straight = 0, flatOut = 0, braked = 0, frames = 0;
+            float fastest = 0f;
+            string lifts = "";
+            float deadline = Time.realtimeSinceStartup + 45f;
+            while (Time.realtimeSinceStartup < deadline && !(straight >= 60 && fastest >= 0.85f * top))
+            {
+                yield return null;
+                frames++;
+                if (!bot.PlannerDriving || bot.PlannerInAir || !scooter.Grounded || bot.LineNearest < 0 || bot.LineNearest >= bot.Line.Count - 1)
+                    continue;
+                planned++;
+                IDriveInput input = bot;
+                if (input.Brake > 0f)
+                    braked++;
+                float speed = FlatSpeed(ball);
+                if (!scooter.Boosting)
+                    fastest = Mathf.Max(fastest, speed);
+                // a straight: the line turns under 12 degrees over the next 40 m, the scooter faces along it, no drift
+                Vector3 along = bot.Line[bot.LineNearest + 1] - bot.Line[bot.LineNearest];
+                along.y = 0f;
+                Vector3 facing = scooter.transform.forward;
+                facing.y = 0f;
+                if (LineTurnAhead(bot, 40f) < 12f && Vector3.Angle(along, facing) < 20f && !scooter.Drifting && !bot.HoldsDrift
+                    && speed < 0.85f * top)
+                {
+                    straight++;
+                    if (input.Accelerate >= 1f)
+                        flatOut++;
+                    else if (lifts.Length < 400)
+                        lifts += "[" + speed.ToString("0.0") + " m/s gas " + input.Accelerate.ToString("0.00") + "] ";
+                }
+            }
+            string trace = "top " + top.ToString("0.0") + " m/s, fastest " + fastest.ToString("0.0") + ", " + planned + " planner frames of "
+                + frames + ", " + straight + " on straights, " + flatOut + " flat out, " + braked + " braking; lifts " + lifts;
+            Debug.Log("Planner on straights: " + trace);
+            Assert.AreEqual(0, braked, "the planner never brakes: " + trace);
+            Assert.GreaterOrEqual(straight, 30, "it drove some straights: " + trace);
+            Assert.AreEqual(straight, flatOut, "flat out on every straight frame: " + trace);
+            Assert.GreaterOrEqual(fastest, 0.85f * top, "up to (near) the top speed: " + trace);
+        }
+
+        // Records the frames the drift button changed in
+        class DriftWatch
+        {
+            public int ReleasedAt = -1, Releases;
+            public void On(bool down)
+            {
+                if (!down)
+                {
+                    ReleasedAt = Time.frameCount;
+                    Releases++;
+                }
+            }
+        }
+
+        // Mid-drift the scooter is slowed under 6 m/s: the game drops the drift, and the bot lets the button up within two
+        // frames (or its next press would only be a hold) and plans afresh from not drifting
+        [UnityTest]
+        public IEnumerator Planner_GameDroppedDrift_ReleasesButton()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            yield return IntoMatch(1);
+            BotDriver bot = BotOn(0);
+            BallDriving scooter = ScooterIn(0);
+            Rigidbody ball = Ball(scooter);
+            DriftWatch watch = new DriftWatch();
+            bot.DriftButton += watch.On;
+
+            float deadline = Time.realtimeSinceStartup + 60f;
+            while (!(bot.PlannerDriving && bot.HoldsDrift && scooter.Drifting && FlatSpeed(ball) > 10f) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsTrue(bot.PlannerDriving && bot.HoldsDrift && scooter.Drifting, "the planner drifts within a minute (" + bot.Plans + " plans)");
+
+            int releasesBefore = watch.Releases;
+            int dropped = -1;
+            for (int i = 0; i < 10 && dropped < 0; i++)
+            {
+                Vector3 v = ball.velocity;
+                ball.velocity = new Vector3(v.x, 0f, v.z).normalized * 3f + Vector3.up * v.y;
+                yield return null;
+                if (!scooter.Drifting)
+                    dropped = Time.frameCount;
+            }
+            Assert.GreaterOrEqual(dropped, 0, "the game dropped the drift");
+            yield return null;
+            yield return null;
+            Assert.Greater(watch.Releases, releasesBefore, "the drift button went up");
+            Assert.LessOrEqual(watch.ReleasedAt - dropped, 2, "within two frames of the drop (dropped in frame " + dropped + ", released in " + watch.ReleasedAt + ")");
+
+            // The plan made in the frame the button went up (after it went up) or the first one after
+            deadline = Time.realtimeSinceStartup + 2f;
+            while (bot.PlanFrame < watch.ReleasedAt && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.GreaterOrEqual(bot.PlanFrame, watch.ReleasedAt, "it planned again");
+            Assert.AreEqual(0, bot.PlannedFrom.DriftSide, "the next plan starts from not drifting");
+            Assert.IsFalse(bot.PlannedFrom.DriftHeld, "and with the button up");
+        }
+
+        // Thrown into the air, it holds the stick and throttle it last had and leaves the buttons alone
+        [UnityTest]
+        public IEnumerator Planner_InTheAir_HoldsItsLastStickAndThrottle()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            yield return IntoMatch(1);
+            BotDriver bot = BotOn(0);
+            BallDriving scooter = ScooterIn(0);
+            Rigidbody ball = Ball(scooter);
+            yield return UntilPlannerDrives(bot, scooter, 30f);
+            Assert.IsTrue(bot.PlannerDriving, "the planner drives");
+
+            // A take-off: a little up and rising fast (lifted further in one frame, it would be off the road before the
+            // game's ground check, a frame later, saw it leave)
+            ball.position += Vector3.up * 1f;
+            ball.velocity = new Vector3(ball.velocity.x, 9f, ball.velocity.z);
+            IDriveInput input = bot;
+            float lastSteer = input.Steer, lastGas = input.Accelerate;
+            bool lastDrift = bot.HoldsDrift;
+            int air = 0;
+            string changes = "";
+            float deadline = Time.realtimeSinceStartup + 4f;
+            bool landed = false;
+            string frames = "";
+            while (Time.realtimeSinceStartup < deadline && !landed)
+            {
+                yield return null;
+                if (frames.Length < 1500)
+                    frames += "[y " + ball.position.y.ToString("0.0") + (scooter.Grounded ? " ground" : " air") + (bot.PlannerDriving ? " planner" : " old") + (bot.PlannerInAir ? " held" : "") + "] ";
+                if (bot.PlannerInAir)
+                {
+                    air++;
+                    Assert.IsTrue(bot.PlannerDriving, "the planner's frame");
+                    if (input.Steer != lastSteer || input.Accelerate != lastGas || bot.HoldsDrift != lastDrift)
+                        changes += "[steer " + lastSteer + " to " + input.Steer + ", gas " + lastGas + " to " + input.Accelerate + ", drift " + lastDrift + " to " + bot.HoldsDrift + "] ";
+                    Assert.AreEqual(0f, input.Brake, "no brake in the air");
+                }
+                else if (air > 0)
+                    landed = true;
+                lastSteer = input.Steer;
+                lastGas = input.Accelerate;
+                lastDrift = bot.HoldsDrift;
+            }
+            Assert.GreaterOrEqual(air, 5, "it was in the air for some frames: " + frames);
+            Assert.AreEqual("", changes, "nothing changed in the air");
+        }
+
+        // Every plan ruled out (here by a road check that calls everything water: on the real map no spot could be found
+        // that rules out every plan for certain, see the Task 6 report): the planner does not drive that frame, the old
+        // block (edge code and all) does until the next try, which waits ReplanEvery rather than coming every frame, and
+        // with plans to be had again the planner drives again
+        [UnityTest]
+        public IEnumerator Planner_AllPlansRuledOut_EdgeCodeTakesOver()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            yield return IntoMatch(1);
+            BotDriver bot = BotOn(0);
+            BallDriving scooter = ScooterIn(0);
+            yield return UntilPlannerDrives(bot, scooter, 30f);
+            Assert.IsTrue(bot.PlannerDriving, "the planner drives");
+
+            bot.RoadForTests = AllWater;
+            int failedBefore = bot.FailedPlans;
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (bot.FailedPlans == failedBefore && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.Greater(bot.FailedPlans, failedBefore, "a plan found nothing");
+            Assert.IsFalse(bot.PlannerDriving, "the planner did not drive that frame");
+
+            // Until the next try the old block drives; the tries come ReplanEvery apart
+            List<float> tries = new List<float> { Time.time };
+            int failed = bot.FailedPlans;
+            bool plannerDrove = false;
+            int frames = 0;
+            for (float until = Time.time + 1f; Time.time < until; frames++)
+            {
+                yield return null;
+                plannerDrove |= bot.PlannerDriving;
+                if (bot.FailedPlans != failed)
+                {
+                    failed = bot.FailedPlans;
+                    tries.Add(Time.time);
+                }
+            }
+            Assert.IsFalse(plannerDrove, "the old block drove while every plan was ruled out");
+            // ReplanEvery apart, and at once after an upset (the old block can run it off its line): not every frame
+            string gaps = "";
+            for (int i = 1; i < tries.Count; i++)
+                gaps += (tries[i] - tries[i - 1]).ToString("0.000") + " ";
+            Assert.GreaterOrEqual(tries.Count, 3, "it kept trying");
+            Assert.LessOrEqual(tries.Count, 1f / BotPlanner.REPLAN_FAST + 5f, "a try every ReplanEvery, not every frame (" + frames + " frames; gaps " + gaps + ")");
+
+            bot.RoadForTests = null;
+            deadline = Time.realtimeSinceStartup + 5f;
+            while (!bot.PlannerDriving && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsTrue(bot.PlannerDriving, "with plans to be had, the planner drives again");
+        }
+
+        static RoadHit AllWater(Vector3 from, Vector3 to) => RoadHit.Water;
+
+        // With the switch off, the old block drives
+        [UnityTest]
+        public IEnumerator Planner_Off_OldBlockDrives()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            yield return IntoMatch(1);
+            BotDriver.UsePlanner = false;
+            BotDriver bot = BotOn(0);
+            BallDriving scooter = ScooterIn(0);
+            Vector3 last = scooter.transform.position;
+            float travelled = 0f;
+            bool planner = false;
+            float deadline = Time.realtimeSinceStartup + 12f;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+                planner |= bot.PlannerDriving;
+                travelled += Vector3.Distance(last, scooter.transform.position);
+                last = scooter.transform.position;
+            }
+            Assert.IsFalse(planner, "the planner never drove");
+            Assert.AreEqual(0, bot.Plans, "nor planned");
+            Assert.Greater(travelled, 20f, "the old block drove it");
+        }
+
+        // Two bots, both by the planner: never in the same frame
+        [UnityTest]
+        public IEnumerator Planner_TwoBots_NeverPlanInTheSameFrame()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            yield return IntoMatch(2);
+            BotDriver first = BotOn(0);
+            BotDriver second = BotOn(1);
+            HashSet<int> firstFrames = new HashSet<int>(), secondFrames = new HashSet<int>();
+            float deadline = Time.realtimeSinceStartup + 15f;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+                if (first.PlanFrame >= 0)
+                    firstFrames.Add(first.PlanFrame);
+                if (second.PlanFrame >= 0)
+                    secondFrames.Add(second.PlanFrame);
+            }
+            Assert.Greater(firstFrames.Count, 20, "the first bot planned (" + first.Plans + " plans)");
+            Assert.Greater(secondFrames.Count, 20, "the second bot planned (" + second.Plans + " plans)");
+            int shared = 0;
+            foreach (int frame in firstFrames)
+                if (secondFrames.Contains(frame))
+                    shared++;
+            Assert.AreEqual(0, shared, "frames both planned in, of " + firstFrames.Count + " and " + secondFrames.Count);
+        }
+
+        // What a plan costs with the real NavMesh road checks: at most 3 ms a call (one every 0.1 s: 0.3 ms a frame a bot)
+        [UnityTest]
+        public IEnumerator Planner_PlanCost_WithinBudget()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            yield return IntoMatch(1);
+            BotDriver bot = BotOn(0);
+            BallDriving scooter = ScooterIn(0);
+            yield return UntilPlannerDrives(bot, scooter, 30f);
+            // the first plans warm up: count from here
+            long ticks = bot.PlanTicks;
+            int plans = bot.Plans, checks = bot.PlanRoadChecks;
+            float deadline = Time.realtimeSinceStartup + 20f;
+            while (Time.realtimeSinceStartup < deadline)
+                yield return null;
+            plans = bot.Plans - plans;
+            Assert.Greater(plans, 50, "it planned");
+            double milliseconds = (bot.PlanTicks - ticks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / plans;
+            float roadChecks = (float)(bot.PlanRoadChecks - checks) / plans;
+            string cost = "BotDriver plan with the NavMesh road check: " + milliseconds.ToString("0.000") + " ms a call over " + plans
+                + " plans, " + roadChecks.ToString("0") + " road checks a plan, " + (bot.FailedPlans) + " found nothing";
+            Debug.Log(cost);
+            Assert.LessOrEqual(milliseconds, 3.0, cost);
         }
     }
 }

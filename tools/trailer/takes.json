@@ -1,5 +1,5 @@
 {
-  "botbench": { "seats": 1, "mode": "Standard", "length": "Short", "golden": 0, "seconds": 300, "width": 1280, "height": 720, "recordmatches": 1 },
+  "botbench": { "seats": 1, "mode": "Standard", "length": "Short", "golden": 0, "seconds": 300, "width": 1280, "height": 720, "recordmatches": 1, "botplanner": 1, "botstrength": 1 },
   "test": { "seats": 1, "mode": "Standard", "seconds": 25 },
   "01_menus_rules_4player_standard": { "menus": 1, "seats": 4, "mode": "Standard", "length": "Short", "seconds": 400, "width": 1920, "height": 1080 },
   "02_standard_fullscreen": { "seats": 1, "mode": "Standard", "seconds": 420 },
