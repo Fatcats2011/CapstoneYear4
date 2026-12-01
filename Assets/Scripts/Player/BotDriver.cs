@@ -48,11 +48,11 @@ public class BotDriver : MonoBehaviour, IDriveInput
     const float OFF_LINE = 4f;        // further than this from its line (metres) it has been knocked off it, and blends back
     const float RESPAWN_JUMP = 10f;   // moved this far (metres) in one frame: a respawn put it somewhere else
     const float LOOK_LEAST = 4f;      // the least it looks ahead on its line when the road won't let it see further, in metres
-    const float LOOK_SHRINK = 0.8f;   // and how much shorter each try is: halving dropped to a few metres at every corner, so bots turned in late and sharp (bench)
     const float DRIFT_SPAN = 16f;    // a bend's heading change is measured across this much line (metres): a smoothed corner is spread out
-    const float BACK_ROOM = 5f;       // backing round needs this much road behind it, not water (metres)
+    const float BACK_ROOM = 8f;       // backing round needs this much road behind it, not water (metres)
+    const float BOOST_WATER_CLEAR = 70f; // it boosts at no water this near ahead: a boost carries it 40 m and then it can't stop (metres)
     const float BACK_REST = 2f;       // after backing round it drives on for this long before it may again (seconds)
-    const float DRIFT_WATER_CLEAR = 12f; // it starts no drift with water this near, ahead or to the side (metres)
+    const float DRIFT_WATER_CLEAR = 8f; // it starts no drift with water this near, ahead or to the side (metres)
     static readonly float[] DRIFT_WATER_TURNS = { 0f, 45f, -45f, 90f, -90f }; // degrees off the way it's going
 
     BallDriving driving;
@@ -400,7 +400,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if (sinceBoost >= BotSkill.BoostEvery(profile.BoostEvery, Skill) && !driftHeld)
         {
             float straight = StraightAhead(position, toAim, onLine && !edgeAhead);
-            cruise = BotBrain.Boosts(bearing, straight) && BotBrain.BoostClear(straight, bendSpeed, speed);
+            cruise = BotBrain.Boosts(bearing, straight) && BotBrain.BoostClear(straight, bendSpeed, speed) && !WaterAhead(position, BOOST_WATER_CLEAR);
         }
         if (UsesBoost && boostHeld < 0f && !stuck.Reversing && !(edgeAhead && water)
             && (hit || (jumping && Mathf.Abs(bearing) <= JUMP_BOOST_ANGLE && speed >= JUMP_BOOST_SPEED) || cruise))
@@ -426,7 +426,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if (onRoad)
         {
             while (look > LOOK_LEAST && NavMesh.Raycast(here.position, BotLine.LookAhead(line, nearest, look), out NavMeshHit _, filter))
-                look = Mathf.Max(LOOK_LEAST, look * LOOK_SHRINK);
+                look = Mathf.Max(LOOK_LEAST, look * 0.5f);
         }
         Vector3 onLine = BotLine.LookAhead(line, nearest, look);
         if (lateral != 0f)
@@ -550,6 +550,18 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if (hold)
             driftSide = Mathf.Sign(bend);
         DriftButton?.Invoke(hold);
+    }
+
+    // Whether the road the way it faces ends in water within reach (metres): the bench's boosted falls ran into the river
+    bool WaterAhead(Vector3 position, float reach)
+    {
+        if (!ScooterAgent(out int agent))
+            return false;
+        NavMeshQueryFilter filter = Filter(agent);
+        Vector3 facing = driving.transform.forward;
+        facing.y = 0f;
+        return facing.sqrMagnitude > 1e-4f && NavMesh.SamplePosition(position, out NavMeshHit here, EDGE_SNAP, filter)
+            && NavMesh.Raycast(here.position, here.position + facing.normalized * reach, out NavMeshHit edge, filter) && WaterPast(edge);
     }
 
     // Whether the road ends in water within DRIFT_WATER_CLEAR ahead or to either side of the way it's going

@@ -149,6 +149,7 @@ namespace DoA.Tests
             Assert.IsTrue(BotBrain.BacksRound(true, 3f, 90f, 1f, true), "still well off its aim");
             Assert.IsFalse(BotBrain.BacksRound(true, 3f, 40f, 1f, true), "turned round enough");
             Assert.IsFalse(BotBrain.BacksRound(true, 3f, 170f, BotBrain.BACK_TURN_LONGEST, true), "backed long enough");
+            Assert.IsFalse(BotBrain.BacksRound(true, BotBrain.BACK_TURN_MOST_SPEED, 170f, 1f, true), "backing too fast to stop in the room it saw");
         }
 
         [Test]

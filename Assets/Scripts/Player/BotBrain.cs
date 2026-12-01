@@ -172,8 +172,8 @@ public static class BotBrain
     public const float BACK_TURN_START = 110f;
     /// <summary>...until it's within this many degrees of it...</summary>
     public const float BACK_TURN_DONE = 60f;
-    /// <summary>...or it has backed this long (seconds)</summary>
-    public const float BACK_TURN_LONGEST = 3f;
+    /// <summary>...or it has backed this long (seconds), or it's backing faster than this (m/s): it can't stop in the room it looked at</summary>
+    public const float BACK_TURN_LONGEST = 3f, BACK_TURN_MOST_SPEED = 6f;
 
     /// <summary>
     /// Whether to back round towards an aim behind it (bearing in degrees) rather than U-turn forward, whose circle is
@@ -185,7 +185,7 @@ public static class BotBrain
         if (!roomBehind || backedFor >= BACK_TURN_LONGEST)
             return false;
         if (backing)
-            return Mathf.Abs(bearing) > BACK_TURN_DONE;
+            return Mathf.Abs(bearing) > BACK_TURN_DONE && speed < BACK_TURN_MOST_SPEED;
         return speed < BACK_TURN_SPEED && Mathf.Abs(bearing) >= BACK_TURN_START;
     }
 
