@@ -21,9 +21,10 @@ across the files:
     drift_boost   a drift released inside the clip with enough charge to pay a drift boost
     horn_boost    a horn boost started inside the clip
 
-A clip that passes everything but pays a different drift boost tier from the charge estimated at 10 samples a second
-(mostly within a couple of points of a tier's threshold) is kept apart as kind release_mismatch: the replay cannot
-reproduce it, so it is left out of the fit and measured on its own (ScooterFit.RELEASE_ERROR).
+Measurement only (left out of the fit; ScooterFit.RELEASE_ERROR): every non-overlapping window that passes the rules
+above, whatever its kind, and releases a drift with no knock at the release. release_mismatch when a release paid a
+different tier from the charge estimated at 10 samples a second (mostly within a couple of points of a threshold: the
+replay cannot reproduce it), release_extra otherwise (uncapped, unless it is already one of the fit's clips).
 
 All clips go into one file, Assets/Tests/Editor/Fixtures/ScooterClips.csv: each is a line "clip,<kind>,<source file>"
 then its raw s rows.
@@ -39,7 +40,8 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Assets", "
 LENGTH = 30  # samples per clip (3 s)
 PER_KIND = 8
 KINDS = ["straight", "bend", "drift_in", "drift_counter", "drift_boost", "horn_boost"]
-MISMATCH = "release_mismatch"  # clips whose drift release paid a different tier from the estimated charge: kept apart
+MISMATCH = "release_mismatch"  # measurement only: a drift release paid a different tier from the estimated charge
+EXTRA = "release_extra"  # measurement only: every other window releasing a drift cleanly that is not already a fit clip
 MAX_RISE = 0.5  # metres of height change allowed inside a clip
 BOOST_CLEAR = 1.0  # seconds before the clip with no horn boost (the wheelie outlasts the boost by about 1 s)
 KNOCK = 7.0  # m/s of velocity change between two samples (0.1 s) the push cannot make: full push is under 5 m/s
@@ -272,34 +274,68 @@ def kind(clip):
     return None
 
 
+def has_release(clip):
+    """Whether a drift ends inside the clip (its drifting flag falls before the last sample)"""
+    return any(last < LENGTH - 1 for _, last, _ in drifts(clip))
+
+
 def main():
     where = sys.argv[1] if len(sys.argv) > 1 else DEFAULT
-    found = {k: [] for k in KINDS + [MISMATCH]}
+    found = {k: [] for k in KINDS}
+    measure = {EXTRA: [], MISMATCH: []}
+    knocks = releases = 0
     for path in files(where):
         rows, bad = read(path)
         if rows is None:
             continue
+        source = os.path.basename(path)
+        # the fit's clips: one of the kinds, every release matching its charge; a window that fails only on a release
+        # still uses up its place, so the fit's clips do not depend on the measurement-only scan below
         i = 0
         while i < len(rows):
             if usable(rows, bad, i, check_releases=False) and kind(rows[i:i + LENGTH]) is not None:
                 release = releases_match(rows[i:i + LENGTH])
-                k = kind(rows[i:i + LENGTH]) if release == "ok" else MISMATCH if release == "mismatch" else None
-                if k is not None:
-                    found[k].append((os.path.basename(path), rows[i:i + LENGTH]))
+                if release != "knock":
+                    if release == "ok":
+                        found[kind(rows[i:i + LENGTH])].append((source, rows[i:i + LENGTH]))
                     i += LENGTH  # clips never overlap
                     continue
             i += 1
+        # measurement only: every window that releases a drift with no knock at the release, whatever its kind
+        i = 0
+        while i < len(rows):
+            clip = rows[i:i + LENGTH]
+            if usable(rows, bad, i, check_releases=False) and has_release(clip):
+                release = releases_match(clip)
+                releases += 1
+                if release == "knock":
+                    knocks += 1
+                else:
+                    measure[EXTRA if release == "ok" else MISMATCH].append((source, clip))
+                i += LENGTH
+                continue
+            i += 1
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    picked = set()
     with open(OUT, "w", newline="\n", encoding="utf-8") as out:
-        for k in KINDS + [MISMATCH]:
+        for k in KINDS:
             pool = found[k]
             # spread the picks evenly through the candidates (they are in file and time order)
-            picks = pool if len(pool) <= PER_KIND or k == MISMATCH else [pool[int(n * len(pool) / PER_KIND)] for n in range(PER_KIND)]
-            print("%-14s %3d found, %d kept" % (k, len(pool), len(picks)))
+            picks = pool if len(pool) <= PER_KIND else [pool[int(n * len(pool) / PER_KIND)] for n in range(PER_KIND)]
+            print("%-16s %3d found, %d kept" % (k, len(pool), len(picks)))
             for source, clip in picks:
+                picked.add((source, clip[0]["t"]))
                 out.write("clip,%s,%s\n" % (k, source))
                 for r in clip:
                     out.write(r["raw"] + "\n")
+        for k, pool in measure.items():
+            kept = [(source, clip) for source, clip in pool if (source, clip[0]["t"]) not in picked]
+            print("%-16s %3d found, %d kept (not already a fit clip)" % (k, len(pool), len(kept)))
+            for source, clip in kept:
+                out.write("clip,%s,%s\n" % (k, source))
+                for r in clip:
+                    out.write(r["raw"] + "\n")
+    print("release windows: %d, of which %d had a knock at a release (left out of everything)" % (releases, knocks))
     print("wrote " + os.path.normpath(OUT))
 
 

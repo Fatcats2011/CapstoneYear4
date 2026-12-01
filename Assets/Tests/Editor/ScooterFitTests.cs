@@ -42,6 +42,9 @@ namespace DoA.Tests
         /// <summary>The kind make_clips.py gives clips whose drift release paid a different tier from the charge it estimated
         /// at 10 samples a second: the replay cannot reproduce them, so they stay out of the fit and the gate</summary>
         const string RELEASE_MISMATCH = "release_mismatch";
+        /// <summary>The kind make_clips.py gives every other window that releases a drift with no knock and is not already a
+        /// fit clip: measured for RELEASE_ERROR only</summary>
+        const string RELEASE_EXTRA = "release_extra";
 
         static List<Clip> clips;
 
@@ -53,8 +56,11 @@ namespace DoA.Tests
             return clips;
         }
 
-        /// <summary>The clips the fit and its gate use: every kind but the release mismatches</summary>
-        public static List<Clip> FitClips() => Clips().Where(c => c.Kind != RELEASE_MISMATCH).ToList();
+        /// <summary>The clips the fit, its gate and the held-out check use: every kind but the measurement-only ones</summary>
+        public static List<Clip> FitClips() => Clips().Where(c => c.Kind != RELEASE_MISMATCH && c.Kind != RELEASE_EXTRA).ToList();
+
+        /// <summary>Every clip that releases a drift (fit clips and measurement-only ones): what RELEASE_ERROR covers</summary>
+        public static List<Clip> ReleaseClips() => Clips().Where(ReleasesADrift).ToList();
 
         /// <summary>Whether a drift ends inside the clip (the recorded drifting flag falls)</summary>
         public static bool ReleasesADrift(Clip clip)
@@ -195,7 +201,7 @@ namespace DoA.Tests
             var least = new Dictionary<string, int>
             {
                 { "straight", 8 }, { "bend", 8 }, { "drift_in", 2 }, { "drift_counter", 8 }, { "drift_boost", 8 }, { "horn_boost", 4 },
-                { RELEASE_MISMATCH, 1 },
+                { RELEASE_MISMATCH, 6 }, { RELEASE_EXTRA, 49 },
             };
             List<Clip> all = Clips();
             foreach (var kind in least)
@@ -228,15 +234,19 @@ namespace DoA.Tests
             Assert.AreEqual(Mathf.Max(errors.Max(), HELD_OUT_WORST), ScooterFit.WORST_ERROR, 0.01f);
         }
 
-        /// <summary>Search_HeldOutByMatch's median and worst error at TRUSTED_HORIZON (metres), from its last run</summary>
+        /// <summary>
+        /// Search_HeldOutByMatch's median and worst error at TRUSTED_HORIZON (metres), copied by hand from its last run (it is
+        /// too slow for every test run). To refresh: DOA_FIT_SEARCH=1 bash tools/run-tests.sh Search_HeldOutByMatch, then
+        /// read the "all" line of the held-out table in the mirror's Logs/scooter-fit.txt (or the Unity log)
+        /// </summary>
         const float HELD_OUT_MEDIAN = 0.87f, HELD_OUT_WORST = 3.26f;
 
         [Test]
-        public void Replay_ReleaseErrorConstant_MatchesTheReleaseClips()
+        public void Replay_ReleaseErrorConstant_IsTheWorstReleaseClip()
         {
-            List<Clip> releasing = Clips().Where(ReleasesADrift).ToList();
+            List<Clip> releasing = ReleaseClips();
             float worst = releasing.Max(c => ReplayError(c, ScooterFit.Default, ScooterFit.TRUSTED_HORIZON));
-            Assert.AreEqual(ScooterFit.RELEASE_ERROR, worst, 0.01f, releasing.Count + " clips release a drift");
+            Assert.AreEqual(Mathf.Max(worst, ScooterFit.WORST_ERROR), ScooterFit.RELEASE_ERROR, 0.01f, releasing.Count + " clips release a drift");
         }
 
         /// <summary>
@@ -264,11 +274,17 @@ namespace DoA.Tests
             for (int i = 0; i < all.Count; i++)
                 report.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0,-14} {1,-28} {2,8:0.00} {3,6:0.00} {4,6:0.00} {5,6:0.00}",
                     all[i].Kind, all[i].Source, all[i].Samples[0].Time, errors[i][0], errors[i][1], errors[i][2]));
-            List<Clip> releasing = Clips().Where(ReleasesADrift).ToList();
-            report.AppendLine(string.Format(CultureInfo.InvariantCulture,
-                "Clips releasing a drift ({0}, mismatches included): worst at 0.8 / 1.0 / 1.2 / 1.5 s {1:0.000} / {2:0.000} / {3:0.000} / {4:0.000} m",
-                releasing.Count, releasing.Max(c => ReplayError(c, best, 0.8f)), releasing.Max(c => ReplayError(c, best, 1.0f)),
-                releasing.Max(c => ReplayError(c, best, 1.2f)), releasing.Max(c => ReplayError(c, best, 1.5f))));
+            List<Clip> releasing = ReleaseClips();
+            float[][] released = Errors(releasing, best, HELD_OUT_HORIZONS);
+            report.AppendLine("Clips releasing a drift (" + releasing.Count + ": fit clips, release_extra and release_mismatch):");
+            report.Append(Table(releasing, released, HELD_OUT_HORIZONS));
+            int at = HELD_OUT_HORIZONS.Length - 1;
+            float[] sorted = released.Select(e => e[at]).OrderBy(x => x).ToArray();
+            report.AppendLine(string.Format(CultureInfo.InvariantCulture, "At 1.5 s: count {0}, median {1:0.000}, 90th percentile {2:0.000}, worst {3:0.000} m",
+                sorted.Length, Median(sorted), sorted[(int)(0.9f * (sorted.Length - 1))], sorted[sorted.Length - 1]));
+            foreach (int i in Enumerable.Range(0, releasing.Count).OrderByDescending(i => released[i][at]).Take(3))
+                report.AppendLine(string.Format(CultureInfo.InvariantCulture, "  {0,-16} {1,-28} {2,8:0.00} {3,6:0.000} m",
+                    releasing[i].Kind, releasing[i].Source, releasing[i].Samples[0].Time, released[i][at]));
             Write(report.ToString());
         }
 

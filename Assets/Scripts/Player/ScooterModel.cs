@@ -57,10 +57,16 @@ public struct ScooterFit
     public const float MEDIAN_ERROR = 0.87f;
     /// <summary>The model's worst clip's position error (metres) at TRUSTED_HORIZON, the same way</summary>
     public const float WORST_ERROR = 3.26f;
-    /// <summary>The worst position error (metres) at TRUSTED_HORIZON over the clips that release a drift, including those
-    /// whose release paid a different tier from the 10-samples-a-second estimate of the charge: extra margin for a plan that
-    /// releases a drift</summary>
-    public const float RELEASE_ERROR = 2.896f;
+    /// <summary>
+    /// The margin (metres at TRUSTED_HORIZON) for a plan that releases a drift: the worst error over every 3 s window of the
+    /// person's recorded driving that releases a drift (67 windows: fit clips, release_extra, and 6 release_mismatch whose
+    /// release paid a different tier from the charge estimated at 10 samples a second), and never below WORST_ERROR.
+    /// Covers the drift boost's cut and push landing at the release, and a tier misjudged near its threshold. Does not
+    /// cover a release interrupted by a knock (a wall, a clash: the velocity fits neither a boost nor none), which left
+    /// 3 of the 60 release windows that passed the clip rules out (20 of 223 of all the person's releases), nor anything
+    /// the clip rules exclude (slipstream, ground pads, reverse, leaving the ground)
+    /// </summary>
+    public const float RELEASE_ERROR = 4.473f;
 }
 
 /// <summary>Where the scooter is and what it is doing. Y is ignored: Position and Velocity are (x, z)</summary>
