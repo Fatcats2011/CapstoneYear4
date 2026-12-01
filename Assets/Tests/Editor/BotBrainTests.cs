@@ -135,6 +135,23 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void BacksRound_FromAStandstillWithTheAimBehind()
+        {
+            Assert.IsTrue(BotBrain.BacksRound(false, 0f, 170f, 0f, true), "respawned facing away from its way on");
+            Assert.IsFalse(BotBrain.BacksRound(false, 12f, 170f, 0f, true), "moving: it U-turns forward");
+            Assert.IsFalse(BotBrain.BacksRound(false, 0f, 80f, 0f, true), "the aim to one side: it drives round");
+            Assert.IsFalse(BotBrain.BacksRound(false, 0f, 170f, 0f, false), "water behind it");
+        }
+
+        [Test]
+        public void BacksRound_UntilFacingTheAim_OrTooLong()
+        {
+            Assert.IsTrue(BotBrain.BacksRound(true, 3f, 90f, 1f, true), "still well off its aim");
+            Assert.IsFalse(BotBrain.BacksRound(true, 3f, 40f, 1f, true), "turned round enough");
+            Assert.IsFalse(BotBrain.BacksRound(true, 3f, 170f, BotBrain.BACK_TURN_LONGEST, true), "backed long enough");
+        }
+
+        [Test]
         public void Stuck_NoProgressForAWhile_BacksOut()
         {
             BotStuck stuck = new BotStuck();

@@ -48,6 +48,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
     const float RESPAWN_JUMP = 10f;   // moved this far (metres) in one frame: a respawn put it somewhere else
     const float LOOK_LEAST = 4f;      // the least it looks ahead on its line when the road won't let it see further, in metres
     const float DRIFT_SPAN = 16f;    // a bend's heading change is measured across this much line (metres): a smoothed corner is spread out
+    const float BACK_ROOM = 5f;       // backing round needs this much road behind it, not water (metres)
+    const float BACK_REST = 2f;       // after backing round it drives on for this long before it may again (seconds)
 
     BallDriving driving;
     Rigidbody ballBody;
@@ -92,6 +94,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
     bool driftHeld;
     float driftSide;
     float driftFor;                   // how long it has held the drift button (seconds)
+    bool backing;                     // backing round towards an aim behind it, and for how long; then a rest
+    float backedFor, backRest;
     NavMeshPath path;
     int corner;                       // which of corners it's steering at
     float sincePath = REPATH_EVERY;
@@ -355,6 +359,13 @@ public class BotDriver : MonoBehaviour, IDriveInput
             if (stuck.Repeats >= GIVE_UP_AFTER)
                 GiveUp();
         }
+        else if (BackRound(position, speed, bearing, dt))
+        {
+            // Turning round from a standstill: back round with the wheel the other way, as when stuck
+            steer = -BotBrain.Steer(driving.transform.forward, toAim);
+            accelerate = 0f;
+            brake = 1f;
+        }
         else
         {
             steer = BotBrain.Steer(driving.transform.forward, toAim);
@@ -472,6 +483,34 @@ public class BotDriver : MonoBehaviour, IDriveInput
             if (ball != null && ball != victimBall)
                 rivalPositions.Add(ball.position);
         }
+    }
+
+    // Turning round from a standstill (a respawn facing away from its way on), it backs round, as a person would, rather
+    // than making a forward U-turn whose circle is wider than a bridge (bench, 2026-12-01: a bot respawned at the city
+    // bridge's north end facing north looped into the river beside it eleven times). Only with road behind it, not water
+    bool BackRound(Vector3 position, float speed, float bearing, float dt)
+    {
+        backRest = Mathf.Max(0f, backRest - dt);
+        bool wants = backing || (backRest <= 0f && speed < BotBrain.BACK_TURN_SPEED && Mathf.Abs(bearing) >= BotBrain.BACK_TURN_START);
+        bool hold = wants && BotBrain.BacksRound(backing, speed, bearing, backedFor, RoomBehind(position));
+        if (backing && !hold)
+            backRest = BACK_REST;
+        backedFor = hold ? backedFor + dt : 0f;
+        backing = hold;
+        return hold;
+    }
+
+    // Whether there's road behind it to back on to: no edge within BACK_ROOM metres, or one with ground past it (a wall)
+    bool RoomBehind(Vector3 position)
+    {
+        if (!ScooterAgent(out int agent))
+            return false;
+        NavMeshQueryFilter filter = Filter(agent);
+        Vector3 back = -driving.transform.forward;
+        back.y = 0f;
+        if (back.sqrMagnitude < 1e-4f || !NavMesh.SamplePosition(position, out NavMeshHit here, EDGE_SNAP, filter))
+            return false;
+        return !NavMesh.Raycast(here.position, here.position + back.normalized * BACK_ROOM, out NavMeshHit edge, filter) || !WaterPast(edge);
     }
 
     // Knocked off its line (a bump, a spin-out, a respawn): it blends back on to it

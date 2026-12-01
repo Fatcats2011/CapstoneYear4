@@ -165,6 +165,29 @@ public static class BotBrain
         return into || Mathf.Abs(bearing) >= DRIFT_KEEP;
     }
 
+    /// <summary>Slower than this (m/s) with its aim at least BACK_TURN_START degrees behind, it backs round...</summary>
+    public const float BACK_TURN_SPEED = 4f;
+    /// <summary>...the aim this far off (degrees) or more...</summary>
+    public const float BACK_TURN_START = 110f;
+    /// <summary>...until it's within this many degrees of it...</summary>
+    public const float BACK_TURN_DONE = 60f;
+    /// <summary>...or it has backed this long (seconds)</summary>
+    public const float BACK_TURN_LONGEST = 3f;
+
+    /// <summary>
+    /// Whether to back round towards an aim behind it (bearing in degrees) rather than U-turn forward, whose circle is
+    /// wider than a bridge: from nearly a standstill (under BACK_TURN_SPEED) with the aim BACK_TURN_START or more off, and
+    /// on while it's still BACK_TURN_DONE or more off, for BACK_TURN_LONGEST at most. Never without room behind (water)
+    /// </summary>
+    public static bool BacksRound(bool backing, float speed, float bearing, float backedFor, bool roomBehind)
+    {
+        if (!roomBehind || backedFor >= BACK_TURN_LONGEST)
+            return false;
+        if (backing)
+            return Mathf.Abs(bearing) > BACK_TURN_DONE;
+        return speed < BACK_TURN_SPEED && Mathf.Abs(bearing) >= BACK_TURN_START;
+    }
+
     /// <summary>The road must let it go this much faster (m/s) than now for a boost to be worth it</summary>
     public const float BOOST_SPARE = 10f;
 
