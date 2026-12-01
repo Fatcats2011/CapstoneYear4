@@ -15,7 +15,7 @@ using UnityEngine.InputSystem;
 /// </summary>
 public class BallDriving : MonoBehaviour
 {
-    private const float STEERING_MODEL_ROTATION = 15.0f; //How far the model rotates when steering normally
+    internal const float STEERING_MODEL_ROTATION = 15.0f; //How far the model rotates when steering normally
     private const float DRIFTING_MODEL_ROTATION = 30.0f; //How far the model rotates when drifting
     private const float MODEL_TILT_MULTIPLIER = 0.5f; //How much the model tilts compared to rotates
     private const float DRIFTING_MODEL_TILT_MULTIPLIER = 0.8f; //How much again the model tilts compared to rotates when drifting (compounded with the regular one; stops the scooter from just leaning all the way over)
@@ -26,7 +26,7 @@ public class BallDriving : MonoBehaviour
     public const float SCOOTER_BELOW_BALL = 0.97f; //How far below its ball's centre the scooter sits (it follows the ball there)
 
     private const float GROUNDCHECK_DISTANCE = 1.3f; //How long the ray that checks for the ground is
-    private const float CSV_RATIO = 0.35f; //Don't touch
+    internal const float CSV_RATIO = 0.35f; //Don't touch
     private const float WATERCHECK_DISTANCE = 2f; // length of ray checking for respawning
 
     private const float BRAKE_CHECK_TIME = 0.08f;
@@ -1605,6 +1605,46 @@ public class BallDriving : MonoBehaviour
 
     /// <summary>A mode's extra engine for this scooter (Hot Potato's holder: TimedModeRules.POTATO_FORCE), 1 otherwise</summary>
     internal float ModeForce = 1f;
+
+    /// <summary>
+    /// This scooter's handling as the look-ahead model (ScooterModel) needs it: the serialized values, the match's speed and
+    /// turn scales, and the golden order and Mother Lode slowdowns as they are right now. Safe to call every frame
+    /// </summary>
+    public ScooterTuning Tuning()
+    {
+        float speedScale = MatchPhysics.SpeedScale * ModeForce;
+        float forceScale = speedScale;
+        if (orderHandler != null)
+        {
+            if (orderHandler.HasGoldenOrder)
+                forceScale *= goldenOrderMultiplier;
+            if (orderHandler.CarryingLode)
+                forceScale *= GoldRushRules.LODE_CARRY_FORCE;
+        }
+
+        return new ScooterTuning
+        {
+            AccelerationPower = accelerationPower,
+            SteeringPower = steeringPower,
+            BoostingSteerModifier = boostingSteerModifier,
+            BoostPower = boostPower,
+            BoostDuration = boostDuration,
+            BoostRecharge = boostRechargeTime,
+            DriftTurnScalar = driftTurnScalar,
+            DriftTurnMinimum = driftTurnMinimum,
+            DriftSidewaysScalar = driftSidewaysScalar,
+            DriftBoostThreshold = driftBoostThreshold,
+            DriftBoostMode = driftBoostMode,
+            DriftBoost1 = driftBoost1,
+            DriftBoost2 = driftBoost2,
+            DriftBoost3 = driftBoost3,
+            Drag = startingDrag,
+            BoostingDrag = boostingDrag,
+            SpeedScale = speedScale,
+            ForceScale = forceScale,
+            TurnScale = MatchPhysics.TurnScale,
+        };
+    }
 
     /// <summary>
     /// A mode's boost recharge for this scooter: the usual time times share (Hot Potato's holder recharges faster), or the
