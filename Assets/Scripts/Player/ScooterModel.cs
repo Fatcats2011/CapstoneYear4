@@ -54,7 +54,11 @@ public struct ScooterState
     public bool DriftWanted;
     /// <summary>Whether the drift button was down last sub-step, so a press can be told from a hold</summary>
     public bool DriftHeld;
-    public float DriftPoints, BoostLeft, BoostRechargeLeft;
+    /// <summary>Seconds of horn boost left</summary>
+    public float BoostLeft;
+    /// <summary>Seconds of the boost's wheelie left: from the boost's start until its end-wheelie finishes, which outlasts the boost itself. The push follows the heading while it runs, and the recharge starts when it ends</summary>
+    public float WheelieLeft;
+    public float DriftPoints, BoostRechargeLeft;
 }
 
 /// <summary>What the driver asks for: stick -1..1, triggers 0..1, and the drift and boost buttons held down</summary>
@@ -87,15 +91,17 @@ public static class ScooterModel
     /// <summary>The speed (m/s) above which drag stops doubling towards a standstill (BallDriving.Update)</summary>
     const float DRAG_RAMP_SPEED = 20f;
 
-    /// <summary>Rolls the state forward dt seconds, in equal sub-steps of at most SUBSTEP</summary>
+    /// <summary>Rolls the state forward dt seconds, in sub-steps of exactly SUBSTEP and a shorter one for what is left</summary>
     public static void Step(ref ScooterState state, in ScooterInput input, in ScooterTuning tuning, in ScooterFit fit, float dt)
     {
         if (dt <= 0f)
             return;
-        int count = Mathf.Max(1, Mathf.CeilToInt(dt / SUBSTEP - 0.0001f));
-        float h = dt / count;
-        for (int i = 0; i < count; i++)
-            SubStep(ref state, input, tuning, fit, h);
+        int whole = Mathf.FloorToInt(dt / SUBSTEP + 0.0001f);
+        for (int i = 0; i < whole; i++)
+            SubStep(ref state, input, tuning, fit, SUBSTEP);
+        float rest = dt - whole * SUBSTEP;
+        if (rest > 0.00001f)
+            SubStep(ref state, input, tuning, fit, rest);
     }
 
     /// <summary>The drift boost tier (0..3) for the points: strictly above the threshold times 1, 2, 3, as BallDriving.Drift does</summary>
@@ -151,9 +157,11 @@ public static class ScooterModel
 
         // 2. Start a horn boost if asked and allowed; count the boost and its recharge down
         bool burst = false;
-        if (input.Boost && !boosting && s.BoostRechargeLeft <= 0f && s.DriftSide == 0 && !s.DriftWanted)
+        if (input.Boost && !boosting && s.WheelieLeft <= 0f && s.BoostRechargeLeft <= 0f && s.DriftSide == 0 && !s.DriftWanted)
         {
             s.BoostLeft = t.BoostDuration;
+            // BoostActive tweens the wheelie up then down (WHEELIE_TIME each), and EndBoost waits for the down tween
+            s.WheelieLeft = Mathf.Max(t.BoostDuration, 2f * BallDriving.WHEELIE_TIME);
             boosting = true;
             burst = true;
         }
@@ -161,13 +169,31 @@ public static class ScooterModel
         {
             s.BoostLeft -= h;
             if (s.BoostLeft <= 0f)
-            {
                 s.BoostLeft = 0f;
+        }
+        // the recharge starts only once the end-wheelie has finished (EndBoost, then BoostCooldown)
+        if (s.WheelieLeft > 0f)
+        {
+            s.WheelieLeft -= h;
+            if (s.WheelieLeft <= 0f)
+            {
+                s.WheelieLeft = 0f;
                 s.BoostRechargeLeft = t.BoostRecharge;
             }
         }
         else if (s.BoostRechargeLeft > 0f)
             s.BoostRechargeLeft = Mathf.Max(0f, s.BoostRechargeLeft - h);
+
+        // A drift boost cuts the speed and adds its push before the steering reads the speed, so the result does not depend
+        // on how the time was split into sub-steps (the game does it in the physics step just after the turn: one step's lag)
+        if (payBoost)
+        {
+            float payRad = s.Heading * Mathf.Deg2Rad;
+            float boost = payTier == 3 ? t.DriftBoost3 : payTier == 2 ? t.DriftBoost2 : t.DriftBoost1;
+            s.Velocity *= DRIFT_BOOST_KEEP;
+            s.Velocity += new Vector2(Mathf.Sin(payRad), Mathf.Cos(payRad)) * (boost * SUBSTEP * t.ForceScale);
+            speed = s.Velocity.magnitude;
+        }
 
         bool drifting = s.DriftSide != 0;
         float top = t.TopSpeed;
@@ -203,7 +229,7 @@ public static class ScooterModel
         Vector2 dir;
         if (drifting)
             dir = (t.DriftSidewaysScalar * forward - s.DriftSide * right).normalized;
-        else if (payBoost)
+        else if (payBoost || s.WheelieLeft > 0f) // the game pushes along the heading in a drift boost and throughout the wheelie
             dir = forward;
         else
         {
@@ -212,12 +238,6 @@ public static class ScooterModel
         }
 
         // a drift boost and the boost burst are one physics step's push each, whatever the sub-step's length
-        if (payBoost)
-        {
-            float boost = payTier == 3 ? t.DriftBoost3 : payTier == 2 ? t.DriftBoost2 : t.DriftBoost1;
-            s.Velocity *= DRIFT_BOOST_KEEP;
-            s.Velocity += forward * (boost * SUBSTEP * t.ForceScale);
-        }
         if (burst)
             s.Velocity += dir * (t.BoostPower * SUBSTEP * t.ForceScale);
         s.Velocity += dir * (force * t.ForceScale * h);

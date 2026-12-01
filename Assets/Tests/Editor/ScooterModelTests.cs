@@ -171,6 +171,21 @@ namespace DoA.Tests
             Assert.AreEqual(1, right.DriftSide);
         }
 
+        [TestCase(1f, 0f)]   // boosting
+        [TestCase(0f, 0.5f)] // the wheelie's tail after the boost has ended
+        public void Step_Wheelie_PushesAlongHeadingNotModelYaw(float boostLeft, float wheelieLeft)
+        {
+            ScooterTuning t = ScooterTestTuning.Prefab();
+            ScooterState s = new ScooterState { ModelYaw = 10f, BoostLeft = boostLeft, WheelieLeft = Mathf.Max(wheelieLeft, boostLeft) + 1f };
+            ScooterModel.Step(ref s, new ScooterInput { Accelerate = 1f }, t, ScooterFit.Default, DT);
+            Assert.AreEqual(0f, s.Velocity.x, 1e-4f);
+            Assert.Greater(s.Velocity.y, 0f);
+
+            ScooterState plain = new ScooterState { ModelYaw = 10f };
+            ScooterModel.Step(ref plain, new ScooterInput { Accelerate = 1f }, t, ScooterFit.Default, DT);
+            Assert.Greater(plain.Velocity.x, 1e-3f, "off the wheelie the push follows the model yaw");
+        }
+
         [Test]
         public void Step_NoBoostWhileDrifting()
         {
@@ -210,8 +225,10 @@ namespace DoA.Tests
                     secondStart = time;
                 wasBoosting = boosting;
             }
+            // the game starts the recharge only after the end-wheelie (two WHEELIE_TIME halves from the boost's start)
             Assert.AreEqual(1.6f, boostEnd, 0.05f);
-            Assert.AreEqual(1.6f + 3f, secondStart, 0.1f);
+            Assert.Greater(secondStart, 1.6f + 3f + 0.5f, "not available at duration + recharge");
+            Assert.AreEqual(2f * BallDriving.WHEELIE_TIME + 3f, secondStart, 0.1f);
         }
 
         [Test]
@@ -249,8 +266,8 @@ namespace DoA.Tests
             ScooterState parts = whole;
             var input = new ScooterInput { Steer = 0.5f, Accelerate = 1f, Drift = false };
             ScooterModel.Step(ref whole, input, t, ScooterFit.Default, 0.25f);
-            for (int i = 0; i < 13; i++)
-                ScooterModel.Step(ref parts, input, t, ScooterFit.Default, 0.25f / 13f);
+            for (int i = 0; i < 25; i++) // half-size sub-steps, a different split from 12 x 0.02 + 0.01
+                ScooterModel.Step(ref parts, input, t, ScooterFit.Default, 0.01f);
             Assert.Less((whole.Position - parts.Position).magnitude, 0.05f);
             Assert.AreEqual(parts.Heading, whole.Heading, 0.5f);
         }

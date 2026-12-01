@@ -22,6 +22,8 @@ public class BallDriving : MonoBehaviour
     private const float MODEL_ROTATION_TIME = 0.2f; //How long it takes the model to rotate into full position
     private const float DRIFT_HOP_AMOUNT = 0.25f; //How high the little pre-drift hop is
     private const float DRIFT_HOP_TIME = 0.4f; //How fast the little hop is in seconds
+    /// <summary>Seconds each half of the boost wheelie takes (up, then back down); the wheelie, and so the push along the heading and the start of the recharge, lasts two of them from the boost's start</summary>
+    internal const float WHEELIE_TIME = 0.8f * 1.6f;
     private const float WHEELIE_AMOUNT = 45f; //Degrees that the scooter rotates when doing a wheelie
     public const float SCOOTER_BELOW_BALL = 0.97f; //How far below its ball's centre the scooter sits (it follows the ball there)
 
@@ -1140,10 +1142,10 @@ public class BallDriving : MonoBehaviour
         //~~~~~~~~~Wheelie~~~~~~~~~~~
         scooterModel.parent.parent.DOComplete();
         scooterModel.parent.parent.localEulerAngles = Vector3.zero;
-        wheelie = scooterModel.parent.parent.DORotate(new Vector3(-WHEELIE_AMOUNT, 0, 0), 0.8f * 1.6f, RotateMode.LocalAxisAdd);
+        wheelie = scooterModel.parent.parent.DORotate(new Vector3(-WHEELIE_AMOUNT, 0, 0), WHEELIE_TIME, RotateMode.LocalAxisAdd);
         wheelie.SetEase(Ease.OutQuint);
         wheelie.SetRelative(true);
-        wheelieEnd = scooterModel.parent.parent.DORotate(new Vector3(WHEELIE_AMOUNT, 0, 0), 0.8f * 1.6f, RotateMode.LocalAxisAdd);
+        wheelieEnd = scooterModel.parent.parent.DORotate(new Vector3(WHEELIE_AMOUNT, 0, 0), WHEELIE_TIME, RotateMode.LocalAxisAdd);
         wheelieEnd.SetEase(Ease.OutBounce);
         wheelieEnd.SetRelative(true);
         mySeq = DOTween.Sequence();
@@ -1608,7 +1610,9 @@ public class BallDriving : MonoBehaviour
 
     /// <summary>
     /// This scooter's handling as the look-ahead model (ScooterModel) needs it: the serialized values, the match's speed and
-    /// turn scales, and the golden order and Mother Lode slowdowns as they are right now. Safe to call every frame
+    /// turn scales, and the golden order and Mother Lode slowdowns as they are right now. Safe to call every frame.
+    /// Drag reads 0 before Start() has run (startingDrag is taken from the ball there). BoostRecharge is the live
+    /// boostRechargeTime, which SetBoostModifier already swaps for the hands-full time while an order is held
     /// </summary>
     public ScooterTuning Tuning()
     {
