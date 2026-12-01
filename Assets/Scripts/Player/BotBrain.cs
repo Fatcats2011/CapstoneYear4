@@ -141,7 +141,23 @@ public static class BotBrain
     /// </summary>
     public static bool DriftHold(bool holding, float speed, float bendAhead, float distanceToBend, float bearing, bool boosting, bool reversing, bool grounded)
     {
-        if (boosting || reversing || !grounded)
+        return DriftHold(holding, speed, bendAhead, distanceToBend, bearing, boosting, reversing, grounded, 0f, false);
+    }
+
+    /// <summary>A held drift lets go below this speed (m/s)...</summary>
+    public const float DRIFT_LEAST_SPEED = DRIFT_SPEED - 4f;
+    /// <summary>...or once held this long (seconds)</summary>
+    public const float DRIFT_LONGEST = 2f;
+
+    /// <summary>
+    /// DriftHold, with how long it has held the drift (seconds) and whether it must let go now (an edge or a jump ahead,
+    /// off its line): a held drift also ends below DRIFT_LEAST_SPEED or after DRIFT_LONGEST
+    /// </summary>
+    public static bool DriftHold(bool holding, float speed, float bendAhead, float distanceToBend, float bearing, bool boosting, bool reversing, bool grounded, float heldFor, bool mustLetGo)
+    {
+        if (mustLetGo || boosting || reversing || !grounded)
+            return false;
+        if (holding && (speed < DRIFT_LEAST_SPEED || heldFor >= DRIFT_LONGEST))
             return false;
         bool into = speed >= DRIFT_SPEED && Mathf.Abs(bendAhead) >= DRIFT_BEND && distanceToBend <= DRIFT_NEAR;
         if (!holding)

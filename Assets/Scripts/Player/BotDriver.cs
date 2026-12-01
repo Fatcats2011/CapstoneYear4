@@ -80,6 +80,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
     float lateral;                    // how far right of its line it drives (metres; passing a rival)
     bool driftHeld;
     float driftSide;
+    float driftFor;                   // how long it has held the drift button (seconds)
     NavMeshPath path;
     int corner;                       // which of corners it's steering at
     float sincePath = REPATH_EVERY;
@@ -138,6 +139,11 @@ public class BotDriver : MonoBehaviour, IDriveInput
     /// <summary>Takes over a scooter</summary>
     public void Drive(BallDriving scooter)
     {
+        // Already driving one: let go of it cleanly first (a held drift, the old handler's hits)
+        if (driving != null)
+            ReleaseDrift();
+        if (handler != null)
+            handler.GotHit -= Upset;
         driving = scooter;
         handler = scooter.GetComponentInParent<OrderHandler>();
         if (handler == null)
@@ -215,7 +221,10 @@ public class BotDriver : MonoBehaviour, IDriveInput
         float dt = Time.deltaTime;
         // Somewhere else all at once: it respawned
         if (hasLastPosition && Flat(position - lastPosition) > RESPAWN_JUMP)
+        {
             Upset();
+            sincePath = REPATH_EVERY; // its line starts where it was: a fresh one at once
+        }
         lastPosition = position;
         hasLastPosition = true;
         sinceUpset += dt;
@@ -318,7 +327,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
             }
         }
 
-        Drift(onLine && !jumping && !edgeAhead, speed, bearing);
+        Drift(onLine && !jumping && !edgeAhead, speed, bearing, dt);
 
         // Chasing: a boost into the victim when close and lined up, whenever it can (the game's boost rules still apply)
         bool hit = false;
@@ -396,12 +405,14 @@ public class BotDriver : MonoBehaviour, IDriveInput
 
     // Holds the drift button through a sharp bend on its line and lets go on the exit, for the drift boost. It starts only
     // when already steering the bend's way (the game sets the drift's side as it starts), and lets go if it swings past its aim
-    void Drift(bool may, float speed, float bearing)
+    // An edge or a jump ahead, or off its line, it lets go of a held drift at once: the edge code brakes and turns away
+    void Drift(bool may, float speed, float bearing, float dt)
     {
         float bend = 0f, bendDistance = float.PositiveInfinity;
         if (may)
             BendAhead(out bend, out bendDistance);
-        bool hold = BotBrain.DriftHold(driftHeld, speed, bend, bendDistance, bearing, driving.Boosting, stuck.Reversing, driving.Grounded);
+        driftFor = driftHeld ? driftFor + dt : 0f;
+        bool hold = BotBrain.DriftHold(driftHeld, speed, bend, bendDistance, bearing, driving.Boosting, stuck.Reversing, driving.Grounded, driftFor, !may);
         if (hold && !driftHeld && (!may || Mathf.Abs(steer) < 0.05f || Mathf.Sign(steer) != Mathf.Sign(bend)))
             hold = false;
         if (hold && driftHeld && Mathf.Abs(bearing) >= BotBrain.DRIFT_KEEP && Mathf.Sign(bearing) != driftSide)
@@ -583,6 +594,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         {
             GiveUp();
             Upset();
+            sincePath = REPATH_EVERY;
         }
     }
 
@@ -745,7 +757,16 @@ public class BotDriver : MonoBehaviour, IDriveInput
     {
         // Kings Crown, Infection, Hot Potato: no orders, the mode's own goal (BotModeTactics)
         if (ModeMatch.Current != null)
+        {
+            // Choose never runs here: its skill is read on the same beat
+            sinceChoice += dt;
+            if (sinceChoice >= REPATH_EVERY)
+            {
+                sinceChoice = 0f;
+                Skill = SkillNow();
+            }
             return ModeTarget(position);
+        }
 
         chase.Advance(dt);
         sinceChoice += dt;
@@ -875,26 +896,17 @@ public class BotDriver : MonoBehaviour, IDriveInput
         int mySeat = OrderSync.SeatOf(handler);
         int myScore = handler != null ? handler.Score : 0;
         int leader = myScore;
-        int bestHuman = 0;
-        bool anyHuman = false;
         PlayerRoster roster = PlayerInstantiate.Instance != null ? PlayerInstantiate.Instance.Roster : null;
         if (roster != null)
         {
             foreach (PlayerSlot slot in roster.Players)
             {
                 OrderHandler other = slot.Player != null ? slot.Player.GetComponentInChildren<OrderHandler>(true) : null;
-                if (other == null)
-                    continue;
-                leader = Mathf.Max(leader, other.Score);
-                if (!slot.IsBot)
-                {
-                    bestHuman = anyHuman ? Mathf.Max(bestHuman, other.Score) : other.Score;
-                    anyHuman = true;
-                }
+                if (other != null)
+                    leader = Mathf.Max(leader, other.Score);
             }
         }
-        // How well it drives: easing off ahead of the best human, sharper behind (none seated: the base)
-        Skill = BotSkill.For(myScore, bestHuman, anyHuman);
+        Skill = SkillNow();
 
         OrderManager orders = OrderManager.Instance;
         if (orders != null)
@@ -956,6 +968,29 @@ public class BotDriver : MonoBehaviour, IDriveInput
         Victim = chosen as OrderHandler;
         victimSeat = Victim != null ? OrderSync.SeatOf(Victim) : -1;
         chaseLimit = BotTactics.ChaseSeconds(situation);
+    }
+
+    // How well it drives: easing off ahead of the best human (a seat that isn't a bot), sharper behind; none seated, the base
+    float SkillNow()
+    {
+        int myScore = handler != null ? handler.Score : 0;
+        int bestHuman = 0;
+        bool anyHuman = false;
+        PlayerRoster roster = PlayerInstantiate.Instance != null ? PlayerInstantiate.Instance.Roster : null;
+        if (roster != null)
+        {
+            foreach (PlayerSlot slot in roster.Players)
+            {
+                if (slot.IsBot || slot.Player == null)
+                    continue;
+                OrderHandler other = slot.Player.GetComponentInChildren<OrderHandler>(true);
+                if (other == null)
+                    continue;
+                bestHuman = anyHuman ? Mathf.Max(bestHuman, other.Score) : other.Score;
+                anyHuman = true;
+            }
+        }
+        return BotSkill.For(myScore, bestHuman, anyHuman);
     }
 
     // Nothing chosen, nobody chased (out of the round)

@@ -110,6 +110,22 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void DriftHold_LetsGoAtAnEdgeOrJump()
+        {
+            Assert.IsFalse(BotBrain.DriftHold(true, 18f, 70f, 10f, 60f, false, false, true, 0.5f, true), "held, but water ahead");
+            Assert.IsFalse(BotBrain.DriftHold(false, 18f, 70f, 10f, 0f, false, false, true, 0f, true), "never starts there either");
+            Assert.IsTrue(BotBrain.DriftHold(true, 18f, 70f, 10f, 60f, false, false, true, 0.5f, false), "the same drift, road clear");
+        }
+
+        [Test]
+        public void DriftHold_LetsGoSlowOrAfterTwoSeconds()
+        {
+            Assert.IsFalse(BotBrain.DriftHold(true, 9f, 0f, 50f, 40f, false, false, true, 0.5f, false), "slowed under 10 m/s");
+            Assert.IsFalse(BotBrain.DriftHold(true, 18f, 0f, 50f, 40f, false, false, true, 2f, false), "held two seconds");
+            Assert.IsTrue(BotBrain.DriftHold(true, 11f, 0f, 50f, 40f, false, false, true, 1.9f, false), "still on");
+        }
+
+        [Test]
         public void BoostClear_StraightOnly()
         {
             Assert.IsTrue(BotBrain.BoostClear(40f, float.PositiveInfinity, 20f), "long straight, no bend");
