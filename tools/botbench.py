@@ -6,10 +6,12 @@ Builds the private capture copy (tools/trailer/build.py; --no-build reuses the l
 tools/trailer/takes.json N times (default 3, about 5 minutes each with loading), and moves each run's match CSV into
 ../BotBench/<label>/. Then prints tools/analyse_matches.py's bot column against the user's numbers. Every seat is a bot:
 the filmed seat has a BotDriver put on it, and the others are CPU rivals. Needs ffmpeg and an NVIDIA GPU like the trailer
-tools (the take records a small video, which is thrown away). Nothing is built or launched while another build is running.
-
-Only files this bench's own runs created are moved out of the game's matches folder: your own recordings stay there.
+tools (the take records a small video, which is thrown away).
+Only files that are provably the bench's own are moved out of the game's matches folder: a new file counts only when every
+seat in it is a bot (a file with a person seat is someone's own play and stays where it is, with a note). A run that did not
+finish cleanly has its file put in <label>/failed/, outside the analysis.
 """
+import csv
 import glob
 import os
 import shutil
@@ -26,6 +28,44 @@ TAKE = 'botbench'
 
 def matches():
     return set(glob.glob(os.path.join(MATCHES, 'match-*.csv')))
+
+
+def all_bots(path):
+    """Whether every scooter sample in a match file is a bot's (column 3 of its s lines). A person's own recording has a
+    person seat. A file with no samples is not provably the bench's"""
+    seen = False
+    try:
+        with open(path, newline='', encoding='utf-8') as f:
+            for row in csv.reader(f):
+                if row and row[0] == 's':
+                    seen = True
+                    if len(row) < 4 or row[3] != '1':
+                        return False
+    except (OSError, UnicodeDecodeError):
+        return False
+    return seen
+
+
+def collect(made, run, ok, out):
+    """Moves a run's new match files that are provably the bench's own into out (or out/failed when the run did not finish
+    cleanly) and leaves the rest. Returns how many files count toward the analysis"""
+    kept = 0
+    for path in made:
+        if not all_bots(path):
+            print('run %d: left %s where it is (not provably the bench's: a person seat, or no samples)' % (run, os.path.basename(path)), flush=True)
+            continue
+        name = 'match-run%d-%s' % (run, os.path.basename(path)[len('match-'):])
+        if ok:
+            shutil.move(path, os.path.join(out, name))
+            kept += 1
+            print('run %d: %s' % (run, name), flush=True)
+        else:
+            os.makedirs(os.path.join(out, 'failed'), exist_ok=True)
+            shutil.move(path, os.path.join(out, 'failed', name))
+            print('run %d: did not finish cleanly, %s set aside in failed/ and left out of the analysis' % (run, name), flush=True)
+    if not made:
+        print('run %d: no match file written' % run, flush=True)
+    return kept
 
 
 def main():
@@ -62,13 +102,7 @@ def main():
             made = sorted(matches() - before)
             if not ok:
                 print('run %d: the take did not finish cleanly' % run, flush=True)
-            for path in made:
-                name = 'match-run%d-%s' % (run, os.path.basename(path)[len('match-'):])
-                shutil.move(path, os.path.join(out, name))
-                kept += 1
-                print('run %d: %s' % (run, name), flush=True)
-            if not made:
-                print('run %d: no match file written' % run, flush=True)
+            kept += collect(made, run, ok, out)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
 
