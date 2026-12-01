@@ -10,7 +10,7 @@ fell or robbed event inside, change height by under 0.5 m, and have no knock (a 
 that the scooter's own push cannot make: a wall, a clash or a ground pad), no speed loss at full throttle of over
 3 m/s between two samples beyond what drag takes (a bump into something), no speed gain beyond what the push can
 make (a ground boost pad), no other scooter within 10 m ahead or 4 m around from 1.5 s before (a slipstream push builds behind one; a clash), no
-reverse gear, and no drift whose end disagrees with its charge (a wall touch drops a drift with no boost). Up to 8 of each kind are kept, spread
+reverse gear, and no drift release whose velocity fits neither a drift boost nor none (a knock). Up to 8 of each kind are kept, spread
 across the files:
 
     straight      flat out with the heading turning 45 degrees or less in all (the person never holds the stick
@@ -20,6 +20,10 @@ across the files:
     drift_counter a drift with at least 0.3 s of counter-steer, no boost
     drift_boost   a drift released inside the clip with enough charge to pay a drift boost
     horn_boost    a horn boost started inside the clip
+
+A clip that passes everything but pays a different drift boost tier from the charge estimated at 10 samples a second
+(mostly within a couple of points of a tier's threshold) is kept apart as kind release_mismatch: the replay cannot
+reproduce it, so it is left out of the fit and measured on its own (ScooterFit.RELEASE_ERROR).
 
 All clips go into one file, Assets/Tests/Editor/Fixtures/ScooterClips.csv: each is a line "clip,<kind>,<source file>"
 then its raw s rows.
@@ -35,6 +39,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Assets", "
 LENGTH = 30  # samples per clip (3 s)
 PER_KIND = 8
 KINDS = ["straight", "bend", "drift_in", "drift_counter", "drift_boost", "horn_boost"]
+MISMATCH = "release_mismatch"  # clips whose drift release paid a different tier from the estimated charge: kept apart
 MAX_RISE = 0.5  # metres of height change allowed inside a clip
 BOOST_CLEAR = 1.0  # seconds before the clip with no horn boost (the wheelie outlasts the boost by about 1 s)
 KNOCK = 7.0  # m/s of velocity change between two samples (0.1 s) the push cannot make: full push is under 5 m/s
@@ -43,9 +48,9 @@ COUNTER_STEER = 0.2 # stick against the drift's side by more than this counts as
 FULL_IN = 0.8  # stick into the drift's side by at least this counts as full in
 DRIFT_MIN, DRIFT_MAX = 0.3, 1.4  # the scooter's drift turn limits
 TIER_1 = 30.0  # charge for the first drift boost tier
-CHARGE_DOUBT = 0.1  # the charge is estimated from 10 samples a second: within 10% of the tier it could be either side
-PAID_GAIN = 12.0  # m/s a paid drift boost adds at least over the 0.65 it keeps of the speed (it adds 16 or more)
-SAME_SPEED = 3.0  # m/s the speed may change by between two samples with no boost paid
+DRIFT_KEEP = 0.65  # what a drift boost keeps of the velocity
+DRIFT_BOOSTS = (16.0, 24.0, 32.0)  # m/s each drift boost tier adds along the heading (800, 1200, 1600 for one 0.02 s step)
+PAID_MISS = 6.0  # m/s a sample's velocity may miss the best explanation by (a sample's push and drag)
 NEAR = 10.0  # metres: another scooter ahead closer than this (the slipstream reaches 8 m) rules a clip out
 SLIPSTREAM_CONE = 30.0  # degrees either side of the heading that counts as ahead
 CLASH = 4.0  # metres: another scooter this close in any direction may be touching
@@ -139,8 +144,8 @@ def charge(clip, first, last, side):
     return points
 
 
-def usable(rows, bad, i):
-    """Whether the 30 samples from i can be a clip at all"""
+def usable(rows, bad, i, check_releases=True):
+    """Whether the 30 samples from i can be a clip at all (check_releases=False skips releases_match, for analysis)"""
     clip = rows[i:i + LENGTH]
     if len(clip) < LENGTH:
         return False
@@ -180,20 +185,48 @@ def usable(rows, bad, i):
     for r in clip:
         if reversing(r):
             return False  # reverse gear, which the model does not cover
+    return releases_match(clip) == "ok" if check_releases else True
+
+
+def releases_match(clip):
+    """Whether every drift that ends inside the clip ends as its estimated charge says it should: "ok", "knock" (the
+    velocity after the release fits neither a drift boost nor none, so something hit the scooter) or "mismatch" (the
+    recording paid a different tier from the charge estimated at 10 samples a second)"""
+    status = "ok"
     for first, last, side in drifts(clip):
         if last == LENGTH - 1 or side == 0:
             continue
         after = clip[last + 1]
         if after["acc"] < 0.05 or speed(after) < 6:
             continue  # dropped by the throttle or the speed: the model drops it the same way, with no boost
-        before, now = speed(clip[last]), speed(after)
-        points = charge(clip, first, last, side)
-        # a boost cuts the speed to 0.65 and adds 16 m/s or more; with no boost the speed carries on as it was
-        paid = now >= 0.65 * before + PAID_GAIN and now - before > SAME_SPEED
-        unpaid = abs(now - before) <= SAME_SPEED and now < 0.65 * before + PAID_GAIN
-        if not ((paid and points > TIER_1 * (1 + CHARGE_DOUBT)) or (unpaid and points < TIER_1 * (1 - CHARGE_DOUBT))):
-            return False  # the drift's end does not match its charge: a wall touch drops a drift with no boost
-    return True
+        seen = paid_tier(clip[last], after)
+        if seen == 0 and last + 2 < LENGTH:
+            later = paid_tier(after, clip[last + 2])  # the boost lands in the physics step after the sample
+            if later not in (None, 0):
+                seen = later
+        if seen is None:
+            return "knock"
+        if seen != tier(charge(clip, first, last, side)):
+            status = "mismatch"
+    return status
+
+
+def paid_tier(a, b):
+    """The drift boost tier (0 = none) that best explains the velocity going from sample a to sample b, or None when
+    none does: a boost keeps 0.65 of the velocity and adds 16, 24 or 32 m/s along the heading, so with the scooter
+    sliding well off its heading (as it is after a drift) the speed alone cannot tell a paid boost from none"""
+    rad = math.radians(b["heading"])
+    misses = [math.hypot(b["vx"] - a["vx"], b["vz"] - a["vz"])]
+    for push in DRIFT_BOOSTS:
+        misses.append(math.hypot(b["vx"] - (DRIFT_KEEP * a["vx"] + push * math.sin(rad)),
+                                 b["vz"] - (DRIFT_KEEP * a["vz"] + push * math.cos(rad))))
+    best = min(range(len(misses)), key=lambda k: misses[k])
+    return best if misses[best] <= PAID_MISS else None
+
+
+def tier(points):
+    """The drift boost tier the charge earns (strictly above 30, 60, 90)"""
+    return sum(1 for n in (1, 2, 3) if points > TIER_1 * n)
 
 
 def speed(r):
@@ -241,15 +274,16 @@ def kind(clip):
 
 def main():
     where = sys.argv[1] if len(sys.argv) > 1 else DEFAULT
-    found = {k: [] for k in KINDS}
+    found = {k: [] for k in KINDS + [MISMATCH]}
     for path in files(where):
         rows, bad = read(path)
         if rows is None:
             continue
         i = 0
         while i < len(rows):
-            if usable(rows, bad, i):
-                k = kind(rows[i:i + LENGTH])
+            if usable(rows, bad, i, check_releases=False) and kind(rows[i:i + LENGTH]) is not None:
+                release = releases_match(rows[i:i + LENGTH])
+                k = kind(rows[i:i + LENGTH]) if release == "ok" else MISMATCH if release == "mismatch" else None
                 if k is not None:
                     found[k].append((os.path.basename(path), rows[i:i + LENGTH]))
                     i += LENGTH  # clips never overlap
@@ -257,10 +291,10 @@ def main():
             i += 1
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", newline="\n", encoding="utf-8") as out:
-        for k in KINDS:
+        for k in KINDS + [MISMATCH]:
             pool = found[k]
             # spread the picks evenly through the candidates (they are in file and time order)
-            picks = pool if len(pool) <= PER_KIND else [pool[int(n * len(pool) / PER_KIND)] for n in range(PER_KIND)]
+            picks = pool if len(pool) <= PER_KIND or k == MISMATCH else [pool[int(n * len(pool) / PER_KIND)] for n in range(PER_KIND)]
             print("%-14s %3d found, %d kept" % (k, len(pool), len(picks)))
             for source, clip in picks:
                 out.write("clip,%s,%s\n" % (k, source))

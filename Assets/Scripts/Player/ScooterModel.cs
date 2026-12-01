@@ -25,35 +25,42 @@ public struct ScooterTuning
 /// <summary>
 /// How the model's slide and drag are fitted to the real scooter. Default is fitted to the person's own recorded driving
 /// (ScooterFitTests, clips cut by tools/make_clips.py). The scooter is a ball with no tyres: it keeps its sideways speed
-/// (Grip and DriftGrip fit to 0), the pedals' push reaches it only in part, and it slides on the ground, which takes a
+/// (Grip fits to 0, DriftGrip nearly so), the pedals' push reaches it only in part, and it slides on the ground, which takes a
 /// steady few metres a second off its speed
 /// </summary>
 public struct ScooterFit
 {
     /// <summary>Seconds the model yaw takes to settle (the visible model lags the heading)</summary>
     public float FacingLag;
-    /// <summary>Per second, how fast sideways speed across the push direction dies out while driving normally</summary>
+    /// <summary>Per second, how fast sideways speed across the push direction dies out while driving normally. Fitted to 0:
+    /// the ball keeps its sideways speed (kept so a refit can find otherwise)</summary>
     public float Grip;
-    /// <summary>The same while drifting (the tyres let go)</summary>
+    /// <summary>The same while drifting. Fitted near 0 (0.156): the ball barely loses sideways speed in a drift either</summary>
     public float DriftGrip;
     /// <summary>Multiplies the ball's drag</summary>
     public float DragScale;
-    /// <summary>How much of the pedals' push reaches the ball (it rolls as well as slides); the boosts' pushes are whole</summary>
+    /// <summary>How much of the pedals' push reaches the ball, the horn boost's steady push included (it is the pedals' push
+    /// at full throttle); only the one-step pushes, the horn boost's burst and the drift boost, are whole</summary>
     public float PushScale;
     /// <summary>Metres a second, each second, the ball's sliding on the ground takes off its speed</summary>
     public float Friction;
 
     public static readonly ScooterFit Default = new ScooterFit
     {
-        FacingLag = 0.02f, Grip = 0f, DriftGrip = 0f, DragScale = 0.925f, PushScale = 0.9f, Friction = 6.117f,
+        FacingLag = 0.02f, Grip = 0f, DriftGrip = 0.156f, DragScale = 0.925f, PushScale = 0.9f, Friction = 6f,
     };
 
     /// <summary>Seconds ahead the model is trusted: the fit meets its target (median 2 m, worst clip 4 m) this far ahead</summary>
     public const float TRUSTED_HORIZON = 1.5f;
-    /// <summary>The model's median position error (metres) over the replay clips at TRUSTED_HORIZON, with Default</summary>
-    public const float MEDIAN_ERROR = 0.724f;
-    /// <summary>The model's worst clip's position error (metres) at TRUSTED_HORIZON, with Default</summary>
-    public const float WORST_ERROR = 3.256f;
+    /// <summary>The model's median position error (metres) at TRUSTED_HORIZON: the worse of the error on the clips it was
+    /// fitted to and the leave-one-match-out error (each match's clips measured by a fit made without that match)</summary>
+    public const float MEDIAN_ERROR = 0.87f;
+    /// <summary>The model's worst clip's position error (metres) at TRUSTED_HORIZON, the same way</summary>
+    public const float WORST_ERROR = 3.26f;
+    /// <summary>The worst position error (metres) at TRUSTED_HORIZON over the clips that release a drift, including those
+    /// whose release paid a different tier from the 10-samples-a-second estimate of the charge: extra margin for a plan that
+    /// releases a drift</summary>
+    public const float RELEASE_ERROR = 2.896f;
 }
 
 /// <summary>Where the scooter is and what it is doing. Y is ignored: Position and Velocity are (x, z)</summary>
