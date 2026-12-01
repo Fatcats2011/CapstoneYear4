@@ -470,6 +470,13 @@ Nothing to set up: the emotes are added when players join. Play a couch match wi
 - **Golden round with bots:** the package carrier takes the jumps; tell me if chasers still fall around the first gap.
 - **Packages in emotes** (golden, stolen, Mother Lode): never inside the face or body; the arrow floats above the package and hides while it's in the ghost's hands.
 
+## 16s. Matchmaking queue: rebuild the Dispatch board (2 minutes, main editor)
+
+- **Setup:** run **Tools → Dead on Arrival → Dispatch → Build Board In Menu Scene → Replace**. Save the scene.
+  - It puts FIND PLAYERS (F / LB) in the bottom prompt row and F / LB under each HIRING ticket, and removes the old RB "OPEN TO ANYONE" label.
+  - Until you do, the game builds both itself when the board shows, so nothing is missing.
+- **Check, on Dispatch as host:** the row reads CLOCK IN · CUSTOMIZE · INVITE · LEAVE · FIND PLAYERS · MATCH RULES, all the same size. Each empty ticket shows F (LB on a pad) under HIRING….
+
 ## 16c. Accessibility: to build, then playtest
 
 For Steam's store-page accessibility section. None of these exist yet. Today Options → ACCESSIBILITY has only Reduce motion.

@@ -281,7 +281,7 @@ namespace DoA.Tests
             objects.Keep(board.transform.root.gameObject);
 
             SerializedObject so = new SerializedObject(board);
-            foreach (string field in new[] { "root", "readyLine", "banner", "matchmakingLine", "fillPrompt", "backdrop" })
+            foreach (string field in new[] { "root", "readyLine", "banner", "matchmakingLine", "findPrompt", "backdrop" })
                 Assert.IsNotNull(so.FindProperty(field).objectReferenceValue, field);
             Assert.AreEqual(Constants.MAX_PLAYERS, so.FindProperty("tickets").arraySize);
             Assert.IsFalse(((GameObject)so.FindProperty("root").objectReferenceValue).activeSelf);
@@ -314,12 +314,56 @@ namespace DoA.Tests
             objects.Keep(board.transform.root.gameObject);
 
             ButtonGlyph[] glyphs = board.GetComponentsInChildren<ButtonGlyph>(true);
-            Assert.AreEqual(4, glyphs.Length, "clock in, customize, invite and leave (the customize card builds its own done)");
+            Assert.AreEqual(5 + Constants.MAX_PLAYERS, glyphs.Length,
+                "clock in, customize, invite, leave, find players and each ticket's F (the customize card builds its own done)");
             foreach (ButtonGlyph glyph in glyphs)
             {
                 Assert.IsNotNull(glyph.playStation, glyph.name);
                 Assert.IsNotNull(glyph.keyboard, glyph.name);
             }
+        }
+
+        // The user's sketch: F / LB under HIRING on each empty ticket, at the prompts' button size
+        [Test]
+        public void EmptyTicket_HasFindGlyph()
+        {
+            DispatchBoard board = DispatchLobbyBuilder.BuildBoard();
+            objects.Keep(board.transform.root.gameObject);
+
+            SerializedObject so = new SerializedObject(board);
+            for (int i = 0; i < Constants.MAX_PLAYERS; i++)
+            {
+                SerializedObject t = new SerializedObject(so.FindProperty("tickets").GetArrayElementAtIndex(i).objectReferenceValue);
+                GameObject hint = (GameObject)t.FindProperty("findHint").objectReferenceValue;
+                GameObject hiring = (GameObject)t.FindProperty("hiring").objectReferenceValue;
+                Assert.IsNotNull(hint, "ticket " + i);
+                Assert.AreSame(hiring.transform, hint.transform.parent, "under HIRING, so only an empty seat shows it");
+                Assert.AreEqual("Key_F", hint.GetComponent<ButtonGlyph>().keyboard.name);
+                Assert.AreEqual(new Vector2(56, 56), ((RectTransform)hint.transform).sizeDelta);
+                Assert.IsFalse(hint.activeSelf, "the board shows it on the host");
+            }
+        }
+
+        // FIND PLAYERS sits in the bottom row after LEAVE (MATCH RULES is built after it, at runtime), where RB's OPEN TO
+        // ANYONE was
+        [Test]
+        public void PromptRow_HasFindPrompt()
+        {
+            DispatchBoard board = DispatchLobbyBuilder.BuildBoard();
+            objects.Keep(board.transform.root.gameObject);
+
+            GameObject prompt = (GameObject)new SerializedObject(board).FindProperty("findPrompt").objectReferenceValue;
+            Transform row = prompt.transform.parent;
+            Assert.AreEqual("Prompts", row.name);
+            Assert.AreEqual(row.childCount - 1, prompt.transform.GetSiblingIndex(), "after LEAVE");
+            Assert.AreEqual(DispatchBoard.FIND_PROMPT, prompt.name, "the name it has when the board builds it in an older scene");
+            Assert.AreEqual("Key_F", prompt.GetComponentInChildren<ButtonGlyph>(true).keyboard.name);
+            Assert.AreEqual(56, prompt.GetComponentInChildren<LayoutElement>(true).preferredHeight);
+            Assert.AreEqual(36, prompt.GetComponentInChildren<TMP_Text>(true).fontSize);
+            Assert.IsNull(board.GetComponentsInChildren<Transform>(true).FirstOrDefault(c => c.name == "Fill Prompt"),
+                "RB's prompt is gone");
+            Assert.IsNotNull(row.Find(DispatchBoard.CLOCK_IN_PROMPT + "/Label")?.GetComponent<TMP_Text>(),
+                "CLOCK IN's word, where the board finds it to show the vote");
         }
 
         [Test]

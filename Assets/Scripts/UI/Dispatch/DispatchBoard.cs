@@ -4,8 +4,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// The Dispatch board: online player select shown as four tickets (one per seat), a ready counter and, once everyone
-/// is ready, a banner over the countdown. Shows only while online in player select, and through a lobby switch's moment
+/// The Dispatch board: online player select shown as four tickets (one per seat), a ready counter (votes to start in a
+/// matchmaking queue), the prompt row and, once everyone is ready, a banner over the countdown. Shows only while online in player select, and through a lobby switch's moment
 /// offline (Matchmaker.Switching); Local Play's player select is untouched. The scene wires the fields. See
 /// docs/online.md
 /// </summary>
@@ -22,7 +22,8 @@ public class DispatchBoard : MonoBehaviour
     [Tooltip("The old builder-made customize pop-up, if the scene still has one: kept hidden (CustomizeCard replaced it)")]
     [SerializeField] GameObject customizePanel;
     [SerializeField] TMP_Text matchmakingLine; // optional: searching, open to anyone (with the seconds to a start), friends only
-    [SerializeField] TMP_Text fillPrompt; // optional: the right shoulder's label, what pressing it does (host only)
+    [Tooltip("F / LB's prompt in the prompt row: FIND PLAYERS or STOP LOOKING (host only). Built there when missing")]
+    [SerializeField] GameObject findPrompt;
     [Tooltip("Each ticket sits over its seat's anchor on the room's board (DispatchRoom, its own scene) while the room is up")]
     [SerializeField] bool ticketsFollowRoom = true;
 
@@ -31,6 +32,12 @@ public class DispatchBoard : MonoBehaviour
 
     /// <summary>How far below its anchor (canvas units) a profile picture's top edge hangs</summary>
     public const float AVATAR_DROP = 14f;
+
+    /// <summary>The Find prompt's name in the prompt row</summary>
+    public const string FIND_PROMPT = "Find Prompt";
+
+    /// <summary>The A / Space prompt's name in the prompt row: CLOCK IN, or the vote to start in a matchmaking queue</summary>
+    public const string CLOCK_IN_PROMPT = "CLOCK IN";
 
     /// <summary>Whether the board is up (OnlinePlay hides its hint bar then)</summary>
     public static bool Showing { get; private set; }
@@ -45,11 +52,15 @@ public class DispatchBoard : MonoBehaviour
     bool applied;
     string statusShown; // the matchmaking line as last set
     bool statusKeyed; // the inputs below have been applied since the board came up
-    bool statusFilling, statusSearching; // the inputs the matchmaking line was last built from
-    int statusSeconds;
+    bool statusFilling, statusSearching, statusNudge; // the inputs the matchmaking line was last built from
+    int statusSeconds, statusSeats;
     GameObject rulesPrompt; // Start: MATCH RULES, at the end of the prompt row (host only), built the first time it shows
-    string fillPromptShown; // the Fill prompt as last set (null = hidden)
-    bool fillPromptSet; // fillPromptShown has been applied since the board came up
+    int findPromptState = -1; // the Find prompt as last set: 0 hidden, 1 FIND PLAYERS, 2 STOP LOOKING (-1: not yet)
+    int findHintsState = -1; // the tickets' F as last set: 0 hidden, 1 shown (-1: not yet)
+    TMP_Text clockInLabel; // the A / Space prompt's word, found in the prompt row
+    bool clockInKeyed, clockInQueue, clockInVoted; // the inputs it was last set from
+    int clockInVotes, clockInSeats;
+    bool shownInQueue; // the ready counter as last set counted votes
     DispatchRoomLoader roomLoader;
     RectTransform[] ticketRects;
     CustomizeCard customizeCard; // X's pop-up, built the first time it opens
@@ -100,8 +111,10 @@ public class DispatchBoard : MonoBehaviour
         DispatchRoom room = DispatchRoom.Current;
         ShowBackdrop(room != null && room.RoomCamera != null && room.RoomCamera.enabled);
 
+        OnlineGame game = OnlineGame.Playing;
+        bool inQueue = game != null && game.InQueue;
         Gather();
-        Apply(buffer);
+        Apply(buffer, inQueue);
         ShowAvatars(buffer, SteamAvatars.Get);
         FollowRoom();
         ShowCustomizingView();
@@ -112,8 +125,11 @@ public class DispatchBoard : MonoBehaviour
         if (!switching)
         {
             bool host = play != null && play.Lobby != null && play.Lobby.IsHost;
-            ShowFillPrompt(host, host && play.Lobby.Filling);
+            bool looking = (play != null && play.Match != null && play.Match.Searching) || (host && play.Lobby.Filling);
+            ShowFindPrompt(host, looking);
+            ShowFindHints(host && !looking);
             ShowRulesPrompt(host);
+            ShowClockIn(inQueue, LocalVoted(), game == null ? 0 : game.Votes, game == null ? 0 : game.SeatsTaken);
             ShowMatchmaking();
         }
         else if (play.Match.Searching)
@@ -155,23 +171,105 @@ public class DispatchBoard : MonoBehaviour
     }
 
     /// <summary>
-    /// The Fill prompt (fillPrompt, optional): on the host, what pressing the right shoulder does (MatchRules.FillPrompt);
-    /// hidden on a client, whose press does nothing. Set only when it changes
+    /// The Find prompt (F / LB): what pressing it does (MatchRules.FindPrompt), shown on the host only, friends-only
+    /// lobbies too (F there starts looking); a client's press does nothing. An older scene without one gets it built at
+    /// the end of the prompt row (MATCH RULES is built after it). Set only when it changes
     /// </summary>
-    internal void ShowFillPrompt(bool host, bool filling)
+    internal void ShowFindPrompt(bool shown, bool looking)
     {
-        if (fillPrompt == null)
+        int state = !shown ? 0 : looking ? 2 : 1;
+        if (state == findPromptState)
             return;
 
-        string label = host ? MatchRules.FillPrompt(filling) : null;
-        if (fillPromptSet && label == fillPromptShown)
+        if (findPrompt == null)
+        {
+            if (!shown)
+                return;
+            findPrompt = BuildFindPrompt();
+            if (findPrompt == null)
+                return;
+        }
+
+        findPromptState = state;
+        if (shown)
+        {
+            TMP_Text label = findPrompt.GetComponentInChildren<TMP_Text>(true);
+            if (label != null)
+                label.text = MatchRules.FindPrompt(looking);
+        }
+        if (findPrompt.activeSelf != shown)
+            findPrompt.SetActive(shown);
+    }
+
+    GameObject BuildFindPrompt()
+    {
+        Transform row = root != null ? root.transform.Find("Prompts") : null;
+        if (row == null)
+            return null;
+
+        GameObject prompt = ButtonPrompt.Build(row, FIND_PROMPT, ButtonPrompt.Art(ButtonPrompt.LEFT_SHOULDER),
+            readyLine != null ? readyLine.font : null, 56, 36);
+        if (rulesPrompt != null)
+            prompt.transform.SetSiblingIndex(rulesPrompt.transform.GetSiblingIndex());
+        return prompt;
+    }
+
+    /// <summary>
+    /// F / LB under every free ticket's HIRING: shown while this machine hosts and isn't looking for players yet (pressing
+    /// it starts). Set only when it changes
+    /// </summary>
+    internal void ShowFindHints(bool shown)
+    {
+        int state = shown ? 1 : 0;
+        if (state == findHintsState || tickets == null)
             return;
 
-        fillPromptSet = true;
-        fillPromptShown = label;
-        if (label != null)
-            fillPrompt.text = label;
-        fillPrompt.gameObject.SetActive(label != null);
+        findHintsState = state;
+        foreach (TicketView ticket in tickets)
+        {
+            if (ticket != null)
+                ticket.ShowFindHint(shown);
+        }
+    }
+
+    /// <summary>
+    /// The A / Space prompt's word: in a matchmaking queue, the vote to start (MatchRules.VotePrompt, with this machine's
+    /// vote and the count so far); CLOCK IN otherwise. Set only when it changes
+    /// </summary>
+    internal void ShowClockIn(bool inQueue, bool voted, int votes, int seats)
+    {
+        if (clockInKeyed && inQueue == clockInQueue
+            && (!inQueue || (voted == clockInVoted && votes == clockInVotes && seats == clockInSeats)))
+            return;
+
+        if (clockInLabel == null)
+        {
+            Transform word = root != null ? root.transform.Find("Prompts/" + CLOCK_IN_PROMPT + "/Label") : null;
+            clockInLabel = word != null ? word.GetComponent<TMP_Text>() : null;
+            if (clockInLabel == null)
+                return;
+        }
+
+        clockInKeyed = true;
+        clockInQueue = inQueue;
+        clockInVoted = voted;
+        clockInVotes = votes;
+        clockInSeats = seats;
+        clockInLabel.text = inQueue ? MatchRules.VotePrompt(voted, votes, seats) : Loc.Get("dispatch.clockin");
+    }
+
+    // Whether this machine's player has voted to start. With two or more at one screen, the prompt shows the first's
+    static bool LocalVoted()
+    {
+        PlayerInstantiate players = PlayerInstantiate.Instance;
+        if (players == null)
+            return false;
+        foreach (PlayerSlot slot in players.Roster.LocalPlayers)
+        {
+            PlayerUIHandler handler = slot.Input == null ? null : slot.Input.GetComponent<PlayerUIHandler>();
+            return handler != null && handler.menuInteractions != null && handler.menuInteractions.Voted;
+        }
+        return false;
     }
 
     // The matchmaking line, set only when it changes. A client can't see whether the host's lobby is open, so it shows the
@@ -223,31 +321,35 @@ public class DispatchBoard : MonoBehaviour
         OnlinePlay play = OnlinePlay.Instance;
         OnlineGame game = OnlineGame.Playing;
         bool host = play != null && play.Lobby != null && play.Lobby.IsHost;
-        bool filling = host ? play.Lobby.Filling : game != null && game.AutoStartSet;
+        bool filling = host ? play.Lobby.Filling : game != null && game.InQueue;
         bool searching = play != null && play.Match != null && play.Match.Searching;
         float remaining = game == null ? 0 : game.AutoStartRemaining;
-        ShowMatchmaking(filling, searching, remaining);
+        ShowMatchmaking(filling, searching, remaining, game == null ? 0 : game.SeatsTaken, game != null && game.ShowNudge);
     }
 
     /// <summary>
     /// Sets the matchmaking line from its inputs. The line is rebuilt (MatchRules.StatusLine allocates) only when filling,
-    /// searching or the whole seconds shown (the ceiling of the time left) change, not every frame of a countdown
+    /// searching, the whole seconds shown (the ceiling of the time left), the seats taken or the nudge change, not every
+    /// frame of a countdown
     /// </summary>
-    internal void ShowMatchmaking(bool filling, bool searching, float remaining)
+    internal void ShowMatchmaking(bool filling, bool searching, float remaining, int seatsTaken, bool nudge)
     {
         if (matchmakingLine == null)
             return;
 
         int seconds = remaining > 0 ? (int)System.Math.Ceiling(remaining) : 0;
-        if (statusKeyed && filling == statusFilling && searching == statusSearching && seconds == statusSeconds)
+        if (statusKeyed && filling == statusFilling && searching == statusSearching && seconds == statusSeconds
+            && seatsTaken == statusSeats && nudge == statusNudge)
             return;
 
         statusKeyed = true;
         statusFilling = filling;
         statusSearching = searching;
         statusSeconds = seconds;
+        statusSeats = seatsTaken;
+        statusNudge = nudge;
         StatusBuilds++;
-        string line = MatchRules.StatusLine(filling, searching, remaining, seatsTaken: 0, nudge: false);
+        string line = MatchRules.StatusLine(filling, searching, remaining, seatsTaken, nudge);
         if (line == statusShown)
             return;
 
@@ -298,10 +400,12 @@ public class DispatchBoard : MonoBehaviour
             SetBanner(false);
             statusShown = null;
             statusKeyed = false;
-            // Hidden with the board even when the scene wires it outside root; set again once the board is up
-            fillPromptSet = false;
-            if (fillPrompt != null)
-                fillPrompt.gameObject.SetActive(false);
+            // Hidden with the board; set again once the board is up
+            findPromptState = -1;
+            findHintsState = -1;
+            clockInKeyed = false;
+            if (findPrompt != null)
+                findPrompt.SetActive(false);
         }
 
         // The sliders follow Dispatch's rule while it is up, and come back when it is down
@@ -344,19 +448,20 @@ public class DispatchBoard : MonoBehaviour
                 Ready = p.Ready,
                 Mine = p.IsOwner,
                 SteamId = p.SteamId,
+                Voted = p.Voted,
             };
         }
     }
 
     /// <summary>
-    /// Shows the tickets and the ready counter. A ticket that changed since the last call flashes (a seat emptying
-    /// doesn't). Nothing changed: nothing is touched
+    /// Shows the tickets and the ready counter (votes to start, in a matchmaking queue). A ticket that changed since the
+    /// last call flashes (a seat emptying doesn't). Nothing changed: nothing is touched
     /// </summary>
-    public void Apply(TicketState[] states)
+    public void Apply(TicketState[] states, bool inQueue = false)
     {
         CustomizationSelector choices = OnlineGame.Playing == null ? null : OnlineGame.Playing.Choices;
         PlayerInstantiate players = PlayerInstantiate.Instance;
-        bool changed = !applied;
+        bool changed = !applied || inQueue != shownInQueue;
 
         for (int i = 0; i < tickets.Length && i < states.Length; i++)
         {
@@ -383,9 +488,10 @@ public class DispatchBoard : MonoBehaviour
         for (int i = 0; i < shown.Length && i < states.Length; i++)
             shown[i] = states[i];
         applied = true;
+        shownInQueue = inQueue;
 
         if (readyLine != null)
-            readyLine.text = DispatchRules.ReadyLine(states);
+            readyLine.text = DispatchRules.ReadyLine(states, inQueue);
     }
 
     // Each ticket over its seat's anchor on the room's board, once the room is loaded

@@ -13,12 +13,13 @@ public struct TicketState : IEquatable<TicketState>
     public bool Ready;
     public bool Mine;
     public ulong SteamId; // their profile picture's owner (0: none, as without Steam)
+    public bool Voted; // voted to start a matchmaking queue (separate from ready)
 
     public bool Equals(TicketState other)
     {
         return Seat == other.Seat && Taken == other.Taken && string.Equals(Name, other.Name, StringComparison.Ordinal)
                && Colour == other.Colour && Hat == other.Hat && Ready == other.Ready && Mine == other.Mine
-               && SteamId == other.SteamId;
+               && SteamId == other.SteamId && Voted == other.Voted;
     }
 
     public override bool Equals(object obj)
@@ -38,6 +39,7 @@ public struct TicketState : IEquatable<TicketState>
             h = h * 31 + (Ready ? 1 : 0);
             h = h * 31 + (Mine ? 1 : 0);
             h = h * 31 + SteamId.GetHashCode();
+            h = h * 31 + (Voted ? 1 : 0);
             return h;
         }
     }
@@ -76,17 +78,19 @@ public static class DispatchRules
         return tickets;
     }
 
-    /// <summary>"2 / 3 READY": ready seats out of seated ones</summary>
-    public static string ReadyLine(TicketState[] tickets)
+    /// <summary>
+    /// "2 / 3 READY": ready seats out of seated ones. In a matchmaking queue, "1 / 3 VOTED": the seats voting to start
+    /// </summary>
+    public static string ReadyLine(TicketState[] tickets, bool inQueue = false)
     {
-        int ready = 0, seated = 0;
+        int counted = 0, seated = 0;
         foreach (TicketState t in tickets)
         {
             if (!t.Taken) continue;
             seated++;
-            if (t.Ready) ready++;
+            if (inQueue ? t.Voted : t.Ready) counted++;
         }
-        return Loc.Get("dispatch.readycount", ready, seated);
+        return Loc.Get(inQueue ? "dispatch.votecount" : "dispatch.readycount", counted, seated);
     }
 
     /// <summary>A ticket flashes when it changed and is still held; a seat emptying doesn't</summary>

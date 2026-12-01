@@ -249,43 +249,224 @@ namespace DoA.Tests
             Assert.IsFalse(backdrop.activeSelf, "the room is up");
         }
 
-        // M-10: the right shoulder's label says what pressing it does, on the host only
-        [Test]
-        public void FillPrompt_HostSeesWhatPressingDoes_ClientSeesNothing()
+        // The Find prompt (F / LB): what pressing it does, on the host only (a friends-only host's press starts looking)
+        GameObject FindPrompt(out TMP_Text label)
         {
-            TMP_Text prompt = objects.Add<TextMeshProUGUI>();
-            Set(board, "fillPrompt", prompt);
-
-            board.ShowFillPrompt(true, false);
-            Assert.IsTrue(prompt.gameObject.activeSelf);
-            Assert.AreEqual(MatchRules.OPEN_TO_ANYONE, prompt.text, "friends only: pressing opens it");
-
-            board.ShowFillPrompt(true, true);
-            Assert.AreEqual(MatchRules.FRIENDS_ONLY, prompt.text, "open: pressing closes it");
-
-            board.ShowFillPrompt(false, false);
-            Assert.IsFalse(prompt.gameObject.activeSelf, "a client's press does nothing");
+            GameObject prompt = objects.NewGameObject("Find Prompt");
+            label = objects.Add<TextMeshProUGUI>();
+            label.transform.SetParent(prompt.transform, false);
+            Set(board, "findPrompt", prompt);
+            return prompt;
         }
 
         [Test]
-        public void FillPrompt_NoneWired_Nothing()
+        public void FindPrompt_Host_NotLooking_FindPlayers()
         {
-            Assert.DoesNotThrow(() => board.ShowFillPrompt(true, true));
+            GameObject prompt = FindPrompt(out TMP_Text label);
+
+            board.ShowFindPrompt(true, false);
+
+            Assert.IsTrue(prompt.activeSelf);
+            Assert.AreEqual("FIND PLAYERS", label.text);
         }
 
-        // The Fill prompt goes with the board, even wired outside its root, and comes back with it
         [Test]
-        public void FillPrompt_HiddenWithTheBoard()
+        public void FindPrompt_Client_Hidden()
         {
-            TMP_Text prompt = objects.Add<TextMeshProUGUI>();
-            Set(board, "fillPrompt", prompt);
-            board.ShowFillPrompt(true, false);
+            GameObject prompt = FindPrompt(out _);
+            board.ShowFindPrompt(true, false);
+
+            board.ShowFindPrompt(false, false);
+
+            Assert.IsFalse(prompt.activeSelf, "a client's press does nothing");
+        }
+
+        [Test]
+        public void FindPrompt_Looking_StopLooking()
+        {
+            FindPrompt(out TMP_Text label);
+
+            board.ShowFindPrompt(true, true);
+
+            Assert.AreEqual("STOP LOOKING", label.text);
+        }
+
+        // No prompt row to build it in: nothing
+        [Test]
+        public void FindPrompt_NoneWired_Nothing()
+        {
+            Assert.DoesNotThrow(() => board.ShowFindPrompt(true, true));
+        }
+
+        // The Find prompt goes with the board and comes back with it
+        [Test]
+        public void FindPrompt_HiddenWithTheBoard()
+        {
+            GameObject prompt = FindPrompt(out _);
+            board.ShowFindPrompt(true, false);
 
             Reflect.Invoke(board, "SetShowing", false);
-            Assert.IsFalse(prompt.gameObject.activeSelf, "hidden with the board");
+            Assert.IsFalse(prompt.activeSelf, "hidden with the board");
 
-            board.ShowFillPrompt(true, false);
-            Assert.IsTrue(prompt.gameObject.activeSelf, "shown again once the board is up");
+            board.ShowFindPrompt(true, false);
+            Assert.IsTrue(prompt.activeSelf, "shown again once the board is up");
+        }
+
+        // An old scene without one: the board builds it in the prompt row (MATCH RULES is built after it)
+        [Test]
+        public void FindPrompt_MissingFromTheScene_BuiltInThePromptRow()
+        {
+            GameObject root = objects.NewGameObject("Dispatch Root");
+            GameObject row = objects.NewGameObject("Prompts");
+            row.transform.SetParent(root.transform, false);
+            Set(board, "root", root);
+
+            board.ShowFindPrompt(true, false);
+
+            Transform built = row.transform.Find(DispatchBoard.FIND_PROMPT);
+            Assert.IsNotNull(built, "built in the row");
+            Assert.AreEqual("FIND PLAYERS", built.GetComponentInChildren<TMP_Text>(true).text);
+            ButtonGlyph glyph = built.GetComponentInChildren<ButtonGlyph>(true);
+            Assert.IsNotNull(glyph, "the button follows the device");
+            Assert.AreEqual("Key_F", glyph.keyboard.name);
+        }
+
+        // Empty tickets show F / LB under HIRING only while the host isn't looking yet: pressing it starts looking
+        [Test]
+        public void FindHints_HostNotLooking_OnEveryTicket()
+        {
+            GameObject[] hints = new GameObject[seats.Length];
+            for (int i = 0; i < seats.Length; i++)
+            {
+                hints[i] = objects.NewGameObject("Find Hint");
+                hints[i].SetActive(false);
+                Set(seats[i].View, "findHint", hints[i]);
+            }
+
+            board.ShowFindHints(true);
+            foreach (GameObject hint in hints)
+                Assert.IsTrue(hint.activeSelf, "host, not looking");
+
+            board.ShowFindHints(false);
+            foreach (GameObject hint in hints)
+                Assert.IsFalse(hint.activeSelf, "a client, or already looking");
+        }
+
+        // An old scene's ticket without one builds it under HIRING the first time it shows
+        [Test]
+        public void FindHint_MissingFromTheScene_BuiltUnderHiring()
+        {
+            seats[0].View.ShowFindHint(true);
+
+            ButtonGlyph glyph = seats[0].Hiring.GetComponentInChildren<ButtonGlyph>(true);
+            Assert.IsNotNull(glyph);
+            Assert.IsTrue(glyph.gameObject.activeSelf);
+            Assert.AreEqual("Key_F", glyph.keyboard.name);
+        }
+
+        [Test]
+        public void FindHint_Hidden_NothingBuilt()
+        {
+            seats[0].View.ShowFindHint(false);
+
+            Assert.IsNull(seats[0].Hiring.GetComponentInChildren<ButtonGlyph>(true));
+        }
+
+        [Test]
+        public void Ticket_Voted_ShowsWantsToStart()
+        {
+            TMP_Text words = seats[1].GettingReady.AddComponent<TextMeshProUGUI>();
+            TicketState[] states = Seated((0, "Ann", false, false), (1, "Bo", false, false));
+            states[1].Voted = true;
+
+            board.Apply(states);
+
+            Assert.IsTrue(seats[1].GettingReady.activeSelf);
+            Assert.AreEqual("WANTS TO START", words.text);
+
+            states[1].Voted = false;
+            board.Apply(states);
+            Assert.AreEqual(TicketView.GETTING_READY, words.text, "the vote taken back");
+        }
+
+        [Test]
+        public void Ticket_Ready_ShowsStampNotVote()
+        {
+            TicketState[] states = Seated((0, "Ann", true, false));
+            states[0].Voted = true;
+
+            board.Apply(states);
+
+            Assert.IsTrue(seats[0].Stamp.activeSelf);
+            Assert.IsFalse(seats[0].GettingReady.activeSelf);
+        }
+
+        // In a matchmaking queue the counter counts votes to start; out of one, ready players
+        [Test]
+        public void ReadyLine_InQueue_ShowsVotes()
+        {
+            TicketState[] states = Seated((0, "Ann", false, false), (1, "Bo", false, false), (2, "Cy", false, false));
+            states[2].Voted = true;
+
+            board.Apply(states, true);
+            Assert.AreEqual("1 / 3 VOTED", readyLine.text);
+
+            board.Apply(states, false);
+            Assert.AreEqual("0 / 3 READY", readyLine.text, "the queue closing changes it, the tickets the same");
+        }
+
+        // CLOCK IN says VOTE START (with the count) in a queue, and CLOCK IN again out of one
+        [Test]
+        public void ClockIn_InQueue_ShowsTheVotePrompt()
+        {
+            GameObject root = objects.NewGameObject("Dispatch Root");
+            GameObject row = objects.NewGameObject("Prompts");
+            row.transform.SetParent(root.transform, false);
+            GameObject clockIn = objects.NewGameObject(DispatchBoard.CLOCK_IN_PROMPT);
+            clockIn.transform.SetParent(row.transform, false);
+            TMP_Text label = objects.Add<TextMeshProUGUI>();
+            label.name = "Label";
+            label.transform.SetParent(clockIn.transform, false);
+            label.text = "CLOCK IN";
+            Set(board, "root", root);
+
+            board.ShowClockIn(true, false, 1, 3);
+            Assert.AreEqual(MatchRules.VotePrompt(false, 1, 3), label.text);
+
+            board.ShowClockIn(true, true, 2, 3);
+            Assert.AreEqual(MatchRules.VotePrompt(true, 2, 3), label.text);
+
+            board.ShowClockIn(false, true, 2, 3);
+            Assert.AreEqual(Loc.Get("dispatch.clockin"), label.text);
+        }
+
+        [Test]
+        public void ClockIn_NoPromptRow_Nothing()
+        {
+            Assert.DoesNotThrow(() => board.ShowClockIn(true, false, 0, 1));
+        }
+
+        // The line follows the seats taken and the nudge too, still rebuilt only when an input changes
+        [Test]
+        public void StatusLine_PassesSeatsAndNudge()
+        {
+            TMP_Text line = objects.Add<TextMeshProUGUI>();
+            Set(board, "matchmakingLine", line);
+
+            board.ShowMatchmaking(true, false, 0, 2, false);
+            Assert.AreEqual(MatchRules.StatusLine(true, false, 0, 2, false), line.text);
+            Assert.AreEqual(1, board.StatusBuilds);
+
+            board.ShowMatchmaking(true, false, 0, 2, false);
+            Assert.AreEqual(1, board.StatusBuilds, "nothing changed: nothing built");
+
+            board.ShowMatchmaking(true, false, 0, 3, false);
+            Assert.AreEqual(MatchRules.StatusLine(true, false, 0, 3, false), line.text, "a seat taken");
+            Assert.AreEqual(2, board.StatusBuilds);
+
+            board.ShowMatchmaking(true, false, 0, 3, true);
+            Assert.AreEqual(MatchRules.StatusLine(true, false, 0, 3, true), line.text, "the nudge");
+            Assert.AreEqual(3, board.StatusBuilds);
         }
 
         // The line is rebuilt only when filling, searching or the whole seconds shown change, so a countdown frame that
@@ -296,26 +477,26 @@ namespace DoA.Tests
             TMP_Text line = objects.Add<TextMeshProUGUI>();
             Set(board, "matchmakingLine", line);
 
-            board.ShowMatchmaking(true, false, 29.2f);
+            board.ShowMatchmaking(true, false, 29.2f, 1, false);
             Assert.AreEqual("STARTS IN 30", line.text);
             Assert.AreEqual(1, board.StatusBuilds);
 
-            board.ShowMatchmaking(true, false, 29.5f); // 30 is the ceiling of all three
-            board.ShowMatchmaking(true, false, 29.01f);
+            board.ShowMatchmaking(true, false, 29.5f, 1, false); // 30 is the ceiling of all three
+            board.ShowMatchmaking(true, false, 29.01f, 1, false);
             Assert.AreEqual(1, board.StatusBuilds, "the same second builds nothing");
 
-            board.ShowMatchmaking(true, false, 28.9f);
+            board.ShowMatchmaking(true, false, 28.9f, 1, false);
             Assert.AreEqual("STARTS IN 29", line.text, "the next second updates it");
             Assert.AreEqual(2, board.StatusBuilds);
 
-            board.ShowMatchmaking(false, false, 28.9f);
+            board.ShowMatchmaking(false, false, 28.9f, 1, false);
             Assert.AreEqual(MatchRules.FRIENDS_ONLY, line.text, "filling changes it");
 
-            board.ShowMatchmaking(false, true, 28.9f);
+            board.ShowMatchmaking(false, true, 28.9f, 1, false);
             Assert.AreEqual(MatchRules.StatusLine(false, true, 0, 0, false), line.text, "searching changes it");
 
             Reflect.Invoke(board, "SetShowing", false);
-            board.ShowMatchmaking(false, true, 28.9f);
+            board.ShowMatchmaking(false, true, 28.9f, 1, false);
             Assert.AreEqual(5, board.StatusBuilds, "a re-shown board sets it again");
         }
 

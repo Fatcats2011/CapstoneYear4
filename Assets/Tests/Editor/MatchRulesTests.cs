@@ -185,13 +185,6 @@ namespace DoA.Tests
         }
 
         [Test]
-        public void FillPrompt_WhatPressingDoes()
-        {
-            Assert.AreEqual("OPEN TO ANYONE", MatchRules.FillPrompt(false));
-            Assert.AreEqual("FRIENDS ONLY", MatchRules.FillPrompt(true));
-        }
-
-        [Test]
         public void NoneFound_Copy()
         {
             Assert.AreEqual("No open matches right now. Your lobby is open to anyone.", MatchRules.NONE_FOUND);

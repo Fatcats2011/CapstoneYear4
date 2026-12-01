@@ -46,7 +46,6 @@ public static class MatchRules
     public static string NONE_FOUND => Loc.Get("matchmaking.nonefound");
     /// <summary>None found, and the player's lobby couldn't be opened (it was left, and can't be hosted again yet)</summary>
     public static string NONE_FOUND_CLOSED => Loc.Get("matchmaking.nonefoundclosed");
-    public static string OPEN_TO_ANYONE => Loc.Get("matchmaking.open");
     public static string FRIENDS_ONLY => Loc.Get("matchmaking.friends");
     public static string FIND_MATCH => Loc.Get("matchmaking.find");
 
@@ -268,14 +267,6 @@ public static class MatchRules
     {
         return Loc.Get(voted ? "matchmaking.unvote" : "matchmaking.vote",
             votes.ToString(CultureInfo.InvariantCulture), seatsTaken.ToString(CultureInfo.InvariantCulture));
-    }
-
-    /// <summary>
-    /// The host's Fill prompt (right shoulder): what pressing it does, so the lobby's state flipped
-    /// </summary>
-    public static string FillPrompt(bool filling)
-    {
-        return filling ? FRIENDS_ONLY : OPEN_TO_ANYONE;
     }
 
     /// <summary>

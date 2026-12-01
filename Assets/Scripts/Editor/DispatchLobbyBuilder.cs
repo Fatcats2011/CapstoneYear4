@@ -472,15 +472,15 @@ public static class DispatchLobbyBuilder
         row.childAlignment = TextAnchor.MiddleCenter;
         row.childControlWidth = row.childControlHeight = false;
         row.childForceExpandWidth = row.childForceExpandHeight = false;
-        Prompt(prompts, font, "MenUI_Buttons_7", "CLOCK IN");
+        Prompt(prompts, font, "MenUI_Buttons_7", DispatchBoard.CLOCK_IN_PROMPT); // the board makes it the vote in a queue
         Prompt(prompts, font, "MenUI_Buttons_2", "CUSTOMIZE");
         Prompt(prompts, font, "MenUI_Buttons_3", "INVITE");
         Prompt(prompts, font, "MenUI_Buttons_4", "LEAVE");
-
-        TMP_Text fillPrompt = Label("Fill Prompt", root, font, 30, Color.white, "RB  OPEN TO ANYONE");
-        fillPrompt.alignment = TextAlignmentOptions.Right;
-        Place(fillPrompt.rectTransform, new Vector2(1, 0), new Vector2(-40, 40), new Vector2(520, 50));
-        fillPrompt.gameObject.SetActive(false);
+        // F / LB, host only (the board shows it); MATCH RULES is built after it by the board
+        GameObject findPrompt = ButtonPrompt.Build(prompts, DispatchBoard.FIND_PROMPT,
+            ButtonPrompt.Art(ButtonPrompt.LEFT_SHOULDER), font, 56, 36);
+        findPrompt.GetComponentInChildren<TMP_Text>(true).text = MatchRules.FindPrompt(false);
+        findPrompt.SetActive(false);
 
         // X's pop-up is built by the board itself as it first opens (CustomizeCard)
 
@@ -495,7 +495,7 @@ public static class DispatchLobbyBuilder
         SetArray(so.FindProperty("avatarFrames"), avatarFrames);
         SetArray(so.FindProperty("avatarPictures"), avatarPictures);
         so.FindProperty("matchmakingLine").objectReferenceValue = matchmakingLine;
-        so.FindProperty("fillPrompt").objectReferenceValue = fillPrompt;
+        so.FindProperty("findPrompt").objectReferenceValue = findPrompt;
         so.ApplyModifiedPropertiesWithoutUndo();
         return board;
     }
@@ -565,6 +565,7 @@ public static class DispatchLobbyBuilder
         Image blank = Picture("Blank", hiring, "Ticket_Hiring");
         Stretch(blank.rectTransform);
         Label("Words", hiring, font, 44, Color.white, TicketView.HIRING);
+        GameObject findHint = TicketView.BuildFindHint(hiring); // F / LB: looks for players (the board shows it on the host)
         hiring.gameObject.SetActive(false);
 
         SerializedObject so = new SerializedObject(view);
@@ -580,6 +581,7 @@ public static class DispatchLobbyBuilder
         so.FindProperty("stamp").objectReferenceValue = stamp.gameObject;
         so.FindProperty("gettingReady").objectReferenceValue = gettingReady.gameObject;
         so.FindProperty("mineMarker").objectReferenceValue = mine.gameObject;
+        so.FindProperty("findHint").objectReferenceValue = findHint;
         so.FindProperty("highlight").objectReferenceValue = animator;
         so.ApplyModifiedPropertiesWithoutUndo();
         return view;
