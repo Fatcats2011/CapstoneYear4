@@ -30,10 +30,16 @@ public static class BotBrain
     /// </summary>
     public static float SpeedFor(float distance, float turn)
     {
+        return SpeedFor(distance, turn, CORNER_SPEED);
+    }
+
+    /// <summary>SpeedFor with the speed (m/s) a right-angle corner can be taken at given, for a driver of another skill</summary>
+    public static float SpeedFor(float distance, float turn, float cornerSpeed)
+    {
         float off = Mathf.Abs(turn);
         if (off <= GENTLE_TURN)
             return float.PositiveInfinity;
-        float atCorner = CORNER_SPEED * Mathf.Lerp(2f, 0.7f, Mathf.InverseLerp(GENTLE_TURN, 135f, off));
+        float atCorner = cornerSpeed * Mathf.Lerp(2f, 0.7f, Mathf.InverseLerp(GENTLE_TURN, 135f, off));
         return Mathf.Sqrt(atCorner * atCorner + 2f * SLOWING * Mathf.Max(distance, 0f));
     }
 
