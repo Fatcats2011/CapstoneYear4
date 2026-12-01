@@ -477,13 +477,16 @@ Nothing to set up: the emotes are added when players join. Play a couch match wi
   - Until you do, the game builds both itself when the board shows, so nothing is missing.
 - **Check, on Dispatch as host:** the row reads CLOCK IN · CUSTOMIZE · INVITE · LEAVE · FIND PLAYERS · MATCH RULES, all the same size. Each empty ticket shows F (LB on a pad) under HIRING….
 - **Playtest** (two PCs on Steam, plus a third PC for the 4-seat and late-arrival steps; same build):
-  - **Look:** A presses F (LB). The line reads `LOOKING FOR PLAYERS · 1/4`, the prompt reads STOP LOOKING, and the F glyph under HIRING… is gone.
-  - **Join:** B presses F. B reads `LOOKING FOR A MATCH…`, then lands in A's Dispatch. Both read `2/4`.
+  - **Look:** A presses F (LB). A is alone, so it searches first: the line reads `LOOKING FOR A MATCH…` for up to about 10 s. With nothing found, A's lobby opens: the line reads `LOOKING FOR PLAYERS · 1/4`, the prompt reads STOP LOOKING, and the F glyph under HIRING… is gone. A pressing A (Space) during the search does nothing.
+  - **Join:** wait until A reads `LOOKING FOR PLAYERS`, then B presses F. B reads `LOOKING FOR A MATCH…`, then lands in A's Dispatch. Both read `2/4`. (If B presses while A is still searching, both may open their own lobbies; they merge within about 15 s.)
   - **Vote:** both press A (Space). The ready line reads `2 / 2 VOTED`, tickets read WANTS TO START, the A prompt reads UNVOTE 2/2 and the line `STARTS IN 60`, counting down.
   - **Customize** during the count: X opens the sliders and a vote doesn't close them. The new look shows on the other PC.
   - **Unvote:** B presses A mid-count. The count stops (`LOOKING FOR PLAYERS · 2/4`). Vote again: it starts again at 60.
   - **Count end:** let it end. Both are made ready and the match starts. Back in Dispatch, no votes are set.
-  - **Nudge:** wait 2 minutes with nobody new. The line reads `NOBODY NEW FOR A WHILE · VOTE TO START`. A new player joining puts it off again.
+  - **Nudge:** wait 2 minutes with nobody new. The line reads `NOBODY NEW FOR A WHILE · VOTE TO START`. A new player joining puts it off again. A alone in an open lobby never sees it, and after a match it needs 2 minutes from the return to Dispatch.
+  - **Back out, then clock in:** in a full lobby (or after a vote's count ends), the host presses B during the 3-2-1 all-ready countdown: the countdown stops and the A prompt reads CLOCK IN. Press A: the countdown runs again and the match starts.
+  - **Stop looking clears votes:** A votes, then presses LB (STOP LOOKING): `FRIENDS ONLY`, and no ticket reads WANTS TO START. LB again: the lobby reopens with `0 / 2 VOTED` and no count.
+  - **No CPU drivers:** a 2-of-2 vote start plays with just the two of you (no bots in the empty seats).
   - **4 seats:** a 3rd and 4th player join (a third PC, plus a fourth machine or two split-screen players if couch online is on). With 4 seats the count starts with no votes.
   - **Late arrival:** a vote count is running on 2 or 3 seats and another player joins. The count keeps its time.
   - **Friends lobby:** A hosts, a friend joins, A presses F. The lobby opens (no search) and the party queues together. F again: STOP LOOKING, `FRIENDS ONLY`.
