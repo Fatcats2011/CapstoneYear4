@@ -26,16 +26,22 @@ namespace DoA.Tests
         }
 
         [Test]
-        public void Build_RightAngle_CutsTheCornerAndKeepsOff()
+        public void Build_RightAngle_KeepsOffTheInsideEdge()
         {
             List<Vector3> line = RightAngle();
             Vector3 corner = new Vector3(0, 0, 30);
-            float nearest = float.MaxValue;
+            Vector3 nearest = line[0];
             foreach (Vector3 p in line)
-                nearest = Mathf.Min(nearest, (p - corner).magnitude);
+                if ((p - corner).magnitude < (nearest - corner).magnitude)
+                    nearest = p;
 
-            Assert.GreaterOrEqual(nearest, 1f, "the line keeps off the corner point");
-            Assert.Less(Length(line), 60f, "and is shorter than the raw polyline");
+            Assert.GreaterOrEqual((nearest - corner).magnitude, 1f, "the line keeps off the corner point");
+            Assert.Less(nearest.x, 0f, "on the outside of the turn");
+            Assert.Greater(nearest.z, 30f, "on the outside of the turn");
+            Assert.AreEqual(Vector3.zero, line[0]);
+            Assert.AreEqual(new Vector3(30, 0, 30), line[line.Count - 1]);
+            for (int i = 2; i < line.Count; i++)
+                Assert.LessOrEqual(Vector3.Angle(line[i - 1] - line[i - 2], line[i] - line[i - 1]), 30f, "smooth at point " + i);
         }
 
         [Test]
@@ -71,7 +77,7 @@ namespace DoA.Tests
         {
             List<Vector3> line = RightAngle();
 
-            Assert.IsFalse(BotLine.OnRoad(line, (a, b) => b.x < 1f), "it runs out to x = 30");
+            Assert.IsFalse(BotLine.OnRoad(line, (a, b) => b.x > -1f), "it swings out past x = -1 round the corner");
             Assert.IsTrue(BotLine.OnRoad(line, (a, b) => true));
         }
 

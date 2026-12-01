@@ -9,7 +9,7 @@ using UnityEngine;
 /// </summary>
 public static class BotLine
 {
-    /// <summary>How far (metres) each interior corner is moved off the path, to the inside of its turn</summary>
+    /// <summary>How far (metres) each interior corner is moved off the path, to the outside of its turn, away from the side the path turns towards</summary>
     public const float KEEP_OFF = 3f;
     /// <summary>The spacing (metres) of the line's points</summary>
     public const float SAMPLE = 2f;
@@ -24,8 +24,8 @@ public static class BotLine
     const float OFFSET_RATE = 4f, PASS_SIDE = 3f, PASS_WIDTH = 2.5f;
 
     /// <summary>
-    /// Fills line from the path corners: each interior corner moved KEEP_OFF along the bisector of its turn (the
-    /// racing line cuts it), ends unchanged, then a centripetal Catmull-Rom through them sampled every SAMPLE metres
+    /// Fills line from the path corners: each interior corner moved KEEP_OFF along the outer bisector of its turn (a
+    /// path's corners already hug the inside edge), ends unchanged, then a centripetal Catmull-Rom through them sampled every SAMPLE metres
     /// </summary>
     public static void Build(IReadOnlyList<Vector3> corners, List<Vector3> line)
     {
@@ -46,8 +46,8 @@ public static class BotLine
         {
             Vector3 into = Flat(corners[i] - corners[i - 1]).normalized;
             Vector3 outOf = Flat(corners[i + 1] - corners[i]).normalized;
-            Vector3 inside = outOf - into;
-            pts[i] = inside.sqrMagnitude < 1e-6f ? corners[i] : corners[i] + inside.normalized * KEEP_OFF;
+            Vector3 outside = into - outOf;
+            pts[i] = outside.sqrMagnitude < 1e-6f ? corners[i] : corners[i] + outside.normalized * KEEP_OFF;
         }
 
         if (n == 2)
