@@ -44,10 +44,13 @@ public static class BotLine
         pts[n - 1] = corners[n - 1];
         for (int i = 1; i < n - 1; i++)
         {
-            Vector3 into = Flat(corners[i] - corners[i - 1]).normalized;
-            Vector3 outOf = Flat(corners[i + 1] - corners[i]).normalized;
-            Vector3 outside = into - outOf;
-            pts[i] = outside.sqrMagnitude < 1e-6f ? corners[i] : corners[i] + outside.normalized * KEEP_OFF;
+            Vector3 intoRaw = Flat(corners[i] - corners[i - 1]), outRaw = Flat(corners[i + 1] - corners[i]);
+            pts[i] = corners[i];
+            if (intoRaw.sqrMagnitude < 1e-6f || outRaw.sqrMagnitude < 1e-6f)
+                continue;
+            // |outside| is 2 sin(turn / 2): nothing for a straight run, the full KEEP_OFF from about 60 degrees
+            Vector3 outside = intoRaw.normalized - outRaw.normalized;
+            pts[i] = corners[i] + outside.normalized * (KEEP_OFF * Mathf.Min(1f, outside.magnitude));
         }
 
         if (n == 2)
@@ -66,7 +69,7 @@ public static class BotLine
             Vector3 p3 = i + 2 < n ? pts[i + 2] : pts[i + 1] * 2f - pts[i];
             int steps = Mathf.Max(1, Mathf.CeilToInt((p2 - p1).magnitude / SAMPLE));
             for (int s = 1; s <= steps; s++)
-                line.Add(CatmullRom(p0, p1, p2, p3, (float)s / steps));
+                line.Add(s == steps ? p2 : CatmullRom(p0, p1, p2, p3, (float)s / steps));
         }
     }
 
@@ -121,7 +124,7 @@ public static class BotLine
     /// <summary>How far ahead (metres) to aim: further with speed and skill (0 to 1), up to MAX_LOOK</summary>
     public static float LookDistance(float speed, float skill)
     {
-        return Mathf.Min(MAX_LOOK, Mathf.Lerp(6f, 10f, skill) + speed * Mathf.Lerp(0.35f, 0.6f, skill));
+        return Mathf.Min(MAX_LOOK, Mathf.Lerp(6f, 10f, skill) + Mathf.Max(speed, 0f) * Mathf.Lerp(0.35f, 0.6f, skill));
     }
 
     /// <summary>

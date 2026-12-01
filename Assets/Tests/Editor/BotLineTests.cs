@@ -45,6 +45,30 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void Build_NearlyStraightCorner_BarelyMoves()
+        {
+            List<Vector3> line = new List<Vector3>();
+            BotLine.Build(new List<Vector3> { Vector3.zero, new Vector3(0, 0, 30), new Vector3(1, 0, 60) }, line);
+
+            foreach (Vector3 p in line)
+                Assert.LessOrEqual(Mathf.Abs(p.x), 1.5f);
+        }
+
+        [Test]
+        public void Build_DuplicateCorner_NoBackwardShove()
+        {
+            List<Vector3> line = new List<Vector3>();
+            BotLine.Build(new List<Vector3> { Vector3.zero, new Vector3(0, 0, 30), new Vector3(0, 0, 30), new Vector3(30, 0, 30) }, line);
+
+            foreach (Vector3 p in line)
+            {
+                Assert.IsFalse(float.IsNaN(p.x) || float.IsNaN(p.y) || float.IsNaN(p.z));
+                Assert.GreaterOrEqual(p.z, 0f);
+                Assert.GreaterOrEqual(p.x, -3.5f);
+            }
+        }
+
+        [Test]
         public void Build_TwoCorners_StraightLine()
         {
             List<Vector3> line = new List<Vector3>();
@@ -118,6 +142,7 @@ namespace DoA.Tests
             Assert.AreEqual(6f, BotLine.LookDistance(0f, 0f), 1e-4f);
             Assert.AreEqual(22f, BotLine.LookDistance(20f, 1f), 1e-4f);
             Assert.AreEqual(40f, BotLine.LookDistance(100f, 1f), 1e-4f);
+            Assert.AreEqual(10f, BotLine.LookDistance(-10f, 1f), 1e-4f, "reversing looks no further than standing");
             Assert.Greater(BotLine.LookDistance(20f, 0.75f), BotLine.LookDistance(20f, 0.5f));
         }
 
