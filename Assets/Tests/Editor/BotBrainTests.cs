@@ -120,7 +120,7 @@ namespace DoA.Tests
         [Test]
         public void DriftHold_LetsGoSlowOrAfterTwoSeconds()
         {
-            Assert.IsFalse(BotBrain.DriftHold(true, 9f, 0f, 50f, 40f, false, false, true, 0.5f, false), "slowed under 10 m/s");
+            Assert.IsFalse(BotBrain.DriftHold(true, BotBrain.DRIFT_LEAST_SPEED - 1f, 0f, 50f, 40f, false, false, true, 0.5f, false), "slowed too much");
             Assert.IsFalse(BotBrain.DriftHold(true, 18f, 0f, 50f, 40f, false, false, true, 2f, false), "held two seconds");
             Assert.IsTrue(BotBrain.DriftHold(true, 11f, 0f, 50f, 40f, false, false, true, 1.9f, false), "still on");
         }
@@ -128,10 +128,10 @@ namespace DoA.Tests
         [Test]
         public void BoostClear_StraightOnly()
         {
-            Assert.IsTrue(BotBrain.BoostClear(40f, float.PositiveInfinity, 20f), "long straight, no bend");
-            Assert.IsTrue(BotBrain.BoostClear(40f, 30f, 20f), "a bend it can take 10 m/s faster");
-            Assert.IsFalse(BotBrain.BoostClear(10f, float.PositiveInfinity, 20f), "road ends soon");
-            Assert.IsFalse(BotBrain.BoostClear(40f, 25f, 20f), "a bend ahead to slow for");
+            Assert.IsTrue(BotBrain.BoostClear(60f, float.PositiveInfinity, 20f), "long straight, no bend");
+            Assert.IsTrue(BotBrain.BoostClear(60f, 30f, 20f), "a bend it can take 10 m/s faster");
+            Assert.IsFalse(BotBrain.BoostClear(30f, float.PositiveInfinity, 20f), "road ends before the boost does");
+            Assert.IsFalse(BotBrain.BoostClear(60f, 25f, 20f), "a bend ahead to slow for");
         }
 
         [Test]

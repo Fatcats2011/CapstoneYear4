@@ -12,8 +12,9 @@ public static class BotBrain
     public const float FULL_LOCK = 45f;
     /// <summary>Boosts only within this many degrees of the target...</summary>
     public const float BOOST_ANGLE = 15f;
-    /// <summary>...and further than this, in metres (closer, it would overshoot)</summary>
-    public const float BOOST_DISTANCE = 25f;
+    /// <summary>...and further than this, in metres (closer, it would overshoot: a boost carries it about 40 m, and one
+    /// ending at a wall was braked against, bench 2026-12-01)</summary>
+    public const float BOOST_DISTANCE = 40f;
     /// <summary>The least throttle in the sharpest turn</summary>
     public const float TURN_THROTTLE = 0.4f;
     /// <summary>A path corner this close on the ground (metres) counts as reached</summary>
@@ -125,8 +126,8 @@ public static class BotBrain
         return Mathf.Abs(bearing) <= BOOST_ANGLE && distance > BOOST_DISTANCE;
     }
 
-    /// <summary>It drifts only this fast (m/s)...</summary>
-    public const float DRIFT_SPEED = 14f;
+    /// <summary>It drifts only this fast (m/s)... (14 left most sharp bends undrifted: bots reach them slower than the user, bench 2026-12-01)</summary>
+    public const float DRIFT_SPEED = 11f;
     /// <summary>...into a bend turning at least this much (degrees)...</summary>
     public const float DRIFT_BEND = 50f;
     /// <summary>...this near (metres)</summary>

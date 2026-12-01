@@ -371,6 +371,10 @@ public class BotDriver : MonoBehaviour, IDriveInput
         {
             steer = BotBrain.Steer(driving.transform.forward, toAim);
             BotBrain.Pedals(speed, limit, bearing, out accelerate, out brake);
+            // Mid-boost the brake barely bites and wastes the boost: it only lifts, unless water is ahead (bench,
+            // 2026-12-01: braking while boosting was over a third of all braking)
+            if (driving.Boosting && !(edgeAhead && water))
+                brake = 0f;
             if (jumping)
             {
                 accelerate = 1f;
