@@ -78,6 +78,9 @@ public class BotDriver : MonoBehaviour, IDriveInput
     Vector3 lastPosition;
     bool hasLastPosition;
     float lateral;                    // how far right of its line it drives (metres; passing a rival)
+    readonly List<Transform> rivalBalls = new List<Transform>();  // the other seats' scooters, looked up every REPATH_EVERY
+    readonly List<Vector3> rivalPositions = new List<Vector3>();  // where the ones to pass are now
+    float sinceRivals = REPATH_EVERY;
     bool driftHeld;
     float driftSide;
     float driftFor;                   // how long it has held the drift button (seconds)
@@ -132,6 +135,14 @@ public class BotDriver : MonoBehaviour, IDriveInput
 
     /// <summary>Whether it has a path on the NavMesh to Target, rather than driving straight at it</summary>
     public bool HasPath => corners.Count > 0;
+
+    /// <summary>How far right of its line it is steering (metres), to pass a rival; tests</summary>
+    internal float Offset => lateral;
+
+    /// <summary>Its racing line and the point on it nearest the scooter (-1 with none); tests</summary>
+    internal IReadOnlyList<Vector3> Line => line;
+    internal int LineNearest => nearest;
+    internal int Corners => corners.Count;
 
     /// <summary>Its path, for tests and the log: complete or partial, the corners, which one it's steering at</summary>
     internal string PathReport => HasPath ? path.status + " " + corners.Count + " corners (" + (lineSmooth ? "smooth" : "raw") + " line), at " + corner + " " + Aim.ToString("0") : "no path";
@@ -193,6 +204,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
             Target = null;
             corners.Clear();
             line.Clear();
+            lateral = 0f;
             steer = accelerate = brake = 0f;
             ReleaseBoost(Time.deltaTime);
             ReleaseDrift();
@@ -235,6 +247,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         {
             corners.Clear();
             line.Clear();
+            lateral = 0f;
             steer = accelerate = brake = 0f;
             ReleaseBoost(dt);
             ReleaseDrift();
@@ -297,6 +310,15 @@ public class BotDriver : MonoBehaviour, IDriveInput
             edgeAhead = EdgeAhead(position, velocity, speed, out awayFromEdge, out water);
         if (edgeAhead)
             Aim = awayFromEdge;
+
+        // Room to pass a rival on its line, not at an edge or a jump, and never its victim or chase target: that one it rams
+        float wanted = 0f;
+        if (onLine && !jumping && !edgeAhead)
+        {
+            RivalsToPass(dt);
+            wanted = BotLine.Avoid(position, driving.transform.forward, speed, rivalPositions);
+        }
+        lateral = BotLine.Offset(lateral, wanted, dt);
 
         // As fast as the line's bends ahead allow for its skill, and no faster than an edge or its target allow
         float bendSpeed = BotLine.BendSpeed(line, nearest, BotSkill.CornerSpeed(Skill));
@@ -378,7 +400,15 @@ public class BotDriver : MonoBehaviour, IDriveInput
             if (along.sqrMagnitude < 1e-4f)
                 along = new Vector3(onLine.x - position.x, 0f, onLine.z - position.z);
             if (along.sqrMagnitude > 1e-4f)
-                onLine += Vector3.Cross(Vector3.up, along.normalized) * lateral;
+            {
+                // Set off along the line's right-hand normal there, by as much as stays on the road
+                Vector3 right = Vector3.Cross(Vector3.up, along.normalized);
+                float room = lateral;
+                while (Mathf.Abs(room) > 0.25f && (!onRoad || NavMesh.Raycast(here.position, onLine + right * room, out NavMeshHit _, filter)))
+                    room *= 0.5f;
+                if (Mathf.Abs(room) > 0.25f)
+                    onLine += right * room;
+            }
         }
 
         // Running off it counts once, as it goes: a line it can't get near (a path from off the road) still steers it
@@ -395,6 +425,36 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if (weight < 1f && (!onRoad || NavMesh.Raycast(here.position, straightOn, out NavMeshHit _, filter)))
             weight = 1f;
         return Vector3.Lerp(straightOn, onLine, weight);
+    }
+
+    // Where the rivals it could pass are now: every other seat's scooter but its steal victim's or its chase target's. The
+    // scooters are looked up every REPATH_EVERY, their positions every frame
+    void RivalsToPass(float dt)
+    {
+        sinceRivals += dt;
+        if (sinceRivals >= REPATH_EVERY)
+        {
+            sinceRivals = 0f;
+            rivalBalls.Clear();
+            PlayerRoster roster = PlayerInstantiate.Instance != null ? PlayerInstantiate.Instance.Roster : null;
+            int mySeat = OrderSync.SeatOf(handler);
+            if (roster != null)
+            {
+                foreach (PlayerSlot slot in roster.Players)
+                {
+                    BallDriving ball = slot.Player != null && slot.Index != mySeat ? slot.Player.GetComponentInChildren<BallDriving>(true) : null;
+                    if (ball != null && ball != driving)
+                        rivalBalls.Add(ball.transform);
+                }
+            }
+        }
+        rivalPositions.Clear();
+        foreach (Transform ball in rivalBalls)
+        {
+            // A scooter that's gone is dropped at the next lookup (Unity's == calls it null)
+            if (ball != null && ball != victimBall)
+                rivalPositions.Add(ball.position);
+        }
     }
 
     // Knocked off its line (a bump, a spin-out, a respawn): it blends back on to it

@@ -295,5 +295,116 @@ namespace DoA.Tests
             }
             Assert.IsFalse(chased, "no steals in a no-steals match");
         }
+
+        // A rival stopped on the bot's line: it steers round with room (Task 5 of bot driving), and gets past
+        [UnityTest]
+        public IEnumerator Bots_PassARivalStoppedOnTheLine()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            float deadline = Time.realtimeSinceStartup + 60;
+            while (State() != GameState.Menu && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            TestPlayers.Add();
+            deadline = Time.realtimeSinceStartup + 10;
+            while (PlayerInstantiate.Instance.PlayerCount < 1 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            GameManager.Instance.SetGameState(GameState.PlayerSelect);
+            TestPlayers.Add();
+            deadline = Time.realtimeSinceStartup + 10;
+            while (PlayerInstantiate.Instance.PlayerCount < 2 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.AreEqual(2, PlayerInstantiate.Instance.PlayerCount, "two players in");
+            SceneFlow.Current.Rematch();
+            deadline = Time.realtimeSinceStartup + LOADING;
+            while (State() != GameState.Begin && State() != GameState.MainLoop && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsTrue(State() == GameState.Begin || State() == GameState.MainLoop, "in the match");
+            deadline = Time.realtimeSinceStartup + 10;
+            while (OrderManager.Instance.ActiveOrders.Count == 0 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+
+            BallDriving scooter = PlayerInstantiate.Instance.Roster[0].Player.GetComponentInChildren<BallDriving>();
+            BotDriver bot = scooter.gameObject.AddComponent<BotDriver>();
+            bot.Kind = BotKind.Courier;
+            bot.Drive(scooter);
+            BallDriving rival = null;
+            foreach (PlayerSlot slot in PlayerInstantiate.Instance.Roster.Players)
+                if (slot.Index != 0 && slot.Player != null)
+                    rival = slot.Player.GetComponentInChildren<BallDriving>(true);
+            Assert.IsNotNull(rival, "a second player in the match");
+            rival.DriveInput = new HeldDrive();
+
+            // First the rival stays on the bot's line 12 m of it ahead (moved as the bot's line changes, a new order, a new
+            // path) until the bot has steered 1.5 m wide of it: that must come within 4 s of the bot moving, on a line with a
+            // bend in it so the last corner (aimed straight at the order) isn't in play. Then the rival stays put and the bot
+            // must get past it
+            Rigidbody rivalBall = rival.Sphere.GetComponent<Rigidbody>();
+            Rigidbody ball = scooter.Sphere.GetComponent<Rigidbody>();
+            Vector3 rivalAt = rivalBall.position;
+            bool placed = false;
+            float widest = 0f, closest = float.MaxValue;
+            float passedAt = -1f, widestAt = -1f, nextLook = 0f;
+            string looks = "";
+            float began = -1f;
+            Vector3 direction = Vector3.forward;
+            deadline = Time.realtimeSinceStartup + 70f;
+            while (Time.realtimeSinceStartup < deadline && passedAt < 0f)
+            {
+                bool wide = widestAt >= 0f;
+                if (!wide && bot.Line.Count >= 2 && bot.LineNearest >= 0 && bot.Corners >= 4)
+                {
+                    // Dead ahead of it, which is on its line wherever it follows the line (the window it looks in is 2.5 m
+                    // wide, and a line that bends away from straight on would put the rival outside it)
+                    float gap = Mathf.Max(6f, new Vector2(ball.velocity.x, ball.velocity.z).magnitude * 1.2f + 3f);
+                    Vector3 heading = scooter.transform.forward;
+                    heading.y = 0f;
+                    Vector3 stop = scooter.transform.position + heading.normalized * gap;
+                    float rest = 0f;
+                    for (int i = bot.LineNearest + 1; i < bot.Line.Count; i++)
+                        rest += Vector3.Distance(bot.Line[i - 1], bot.Line[i]);
+                    // Well short of the line's end: the road beyond the rival is the bot's to drive, not its goal
+                    if (rest >= gap + 12f)
+                    {
+                        rivalAt = stop + Vector3.up * 0.5f;
+                        placed = true;
+                    }
+                }
+                if (placed)
+                {
+                    rivalBall.position = rivalAt;
+                    rivalBall.velocity = Vector3.zero;
+                }
+                if (placed && began < 0f && ball.velocity.magnitude >= 4f)
+                    began = Time.realtimeSinceStartup;
+                if (began >= 0f)
+                {
+                    widest = Mathf.Max(widest, Mathf.Abs(bot.Offset));
+                    if (!wide && Mathf.Abs(bot.Offset) >= 1.5f)
+                    {
+                        widestAt = Time.realtimeSinceStartup - began;
+                        Vector3 ahead = rivalAt - scooter.transform.position;
+                        direction = new Vector3(ahead.x, 0f, ahead.z).normalized;
+                    }
+                    else if (!wide && Time.realtimeSinceStartup - began > 4f)
+                        break;
+                    Vector3 to = scooter.transform.position - rivalAt;
+                    closest = Mathf.Min(closest, new Vector2(to.x, to.z).magnitude);
+                    if (wide && Vector3.Dot(new Vector3(to.x, 0f, to.z), direction) > 3f)
+                        passedAt = Time.realtimeSinceStartup - began;
+                    if (Time.realtimeSinceStartup > nextLook)
+                    {
+                        nextLook = Time.realtimeSinceStartup + 0.5f;
+                        looks += "[" + scooter.transform.position.ToString("0") + " rival " + rivalAt.ToString("0") + " " + bot.PathReport + " off " + bot.Offset.ToString("0.0")+ "] ";
+                    }
+                }
+                yield return null;
+            }
+            string trace = "widest offset " + widest.ToString("0.0") + ", 1.5 m reached at " + widestAt.ToString("0.0") + " s, closest " + closest.ToString("0.0") + " m, passed at " + passedAt.ToString("0.0") + " s " + looks;
+            Assert.GreaterOrEqual(widest, 1.5f, "it steers wide of the rival: " + trace);
+            Assert.That(widestAt, Is.InRange(0f, 4f), "within 4 s of moving: " + trace);
+            Assert.GreaterOrEqual(passedAt, 0f, "it got past the rival: " + trace);
+        }
     }
 }
