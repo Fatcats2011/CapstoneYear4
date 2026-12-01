@@ -4,7 +4,8 @@
 ///   It runs from the moment that first became true, and a new player joining during it doesn't move it.
 /// - If that stops being true (a vote lost, the lobby closed, leaving player select), the count is dropped: the next
 ///   time it holds, it runs from then.
-/// - It also remembers when a machine last sat down for the first time, for the nudge to vote (MatchRules.NUDGE_AFTER).
+/// - It also remembers when a machine last sat down for the first time, or the queue opened (Fill on, or back in player
+///   select after a match), for the nudge to vote (MatchRules.NUDGE_AFTER).
 /// Plain C#, so it's tested without a network. OnlineGame runs it. See docs/online.md
 /// </summary>
 public class AutoStartClock
@@ -12,11 +13,13 @@ public class AutoStartClock
     readonly System.Collections.Generic.HashSet<ulong> seen = new System.Collections.Generic.HashSet<ulong>(); // the machines that have sat down in this session
     bool counting;      // a count is running
     double countFrom;   // when it began
+    bool wasOpen;       // last frame the lobby was open (a queue) and in player select
 
     /// <summary>
-    /// When the latest machine first sat down in this session (0 = nobody yet)
+    /// When the latest machine first sat down in this session, or the queue last opened, whichever came later (NaN =
+    /// nobody yet)
     /// </summary>
-    public double LastArrivalAt { get; private set; }
+    public double LastArrivalAt { get; private set; } = double.NaN;
 
     /// <summary>
     /// A machine's player sat down. machine is who it is for the whole session (OnlineSession.MachineOf): only its
@@ -36,6 +39,11 @@ public class AutoStartClock
     /// <param name="votes">How many of those players have voted to start</param>
     public double StartAt(bool open, int seatsTaken, int votes, double now)
     {
+        // The queue opening (Fill on, or back in player select after a match) is a fresh start for the nudge
+        if (open && !wasOpen)
+            LastArrivalAt = now;
+        wasOpen = open;
+
         if (!open || !MatchRules.QueueCounting(seatsTaken, votes))
         {
             counting = false;
@@ -57,6 +65,7 @@ public class AutoStartClock
     {
         seen.Clear();
         counting = false;
-        LastArrivalAt = 0;
+        wasOpen = false;
+        LastArrivalAt = double.NaN;
     }
 }

@@ -57,7 +57,35 @@ namespace DoA.Tests
             var c = new AutoStartClock();
             c.Seated(1, 5);
             c.Reset();
-            Assert.AreEqual(0, c.LastArrivalAt);
+            Assert.IsNaN(c.LastArrivalAt, "nobody yet");
+        }
+
+        [Test]
+        public void New_NobodyYet() => Assert.IsNaN(new AutoStartClock().LastArrivalAt);
+
+        // The nudge's two minutes run from when the queue opened, not from an arrival before it (finding #6)
+        [Test]
+        public void QueueOpens_ResetsLastArrival()
+        {
+            var c = new AutoStartClock();
+            c.Seated(1, 5);
+            c.StartAt(false, 1, 0, 100);
+            c.StartAt(true, 1, 0, 300); // Fill on
+            Assert.AreEqual(300, c.LastArrivalAt);
+            c.StartAt(true, 1, 0, 400);
+            Assert.AreEqual(300, c.LastArrivalAt, "only the opening moves it");
+        }
+
+        // Back in the lobby after a match, the two minutes run from then
+        [Test]
+        public void BackFromAMatch_ResetsLastArrival()
+        {
+            var c = new AutoStartClock();
+            c.StartAt(true, 2, 0, 10);
+            c.Seated(2, 20);
+            c.StartAt(false, 2, 0, 30); // the match
+            c.StartAt(true, 2, 0, 900); // back in player select, still open
+            Assert.AreEqual(900, c.LastArrivalAt);
         }
 
         [Test]

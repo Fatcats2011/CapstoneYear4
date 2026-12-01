@@ -131,7 +131,8 @@ public class DispatchBoard : MonoBehaviour
             ShowFindPrompt(host, looking);
             ShowFindHints(host && !looking);
             ShowRulesPrompt(host);
-            ShowClockIn(inQueue, inQueue && LocalVoted(),game == null ? 0 : game.Votes, game == null ? 0 : game.SeatsTaken);
+            bool voting = game != null && game.Voting; // CLOCK IN again once the queue's start has passed
+            ShowClockIn(voting, voting && LocalVoted(), game == null ? 0 : game.Votes, game == null ? 0 : game.SeatsTaken);
             ShowMatchmaking();
         }
         else if (play.Match.Searching)
@@ -235,8 +236,9 @@ public class DispatchBoard : MonoBehaviour
     }
 
     /// <summary>
-    /// The A / Space prompt's word: in a matchmaking queue, the vote to start (MatchRules.VotePrompt, with this machine's
-    /// vote and the count so far); CLOCK IN otherwise. Set only when it changes
+    /// The A / Space prompt's word: in a matchmaking queue whose start hasn't passed (inQueue: OnlineGame.Voting), the vote
+    /// to start (MatchRules.VotePrompt, with this machine's vote and the count so far); CLOCK IN otherwise. Set only when it
+    /// changes
     /// </summary>
     internal void ShowClockIn(bool inQueue, bool voted, int votes, int seats)
     {
@@ -463,8 +465,9 @@ public class DispatchBoard : MonoBehaviour
     }
 
     /// <summary>
-    /// Shows the tickets and the ready counter (votes to start, in a matchmaking queue). A ticket that changed since the
-    /// last call flashes (a seat emptying doesn't). Nothing changed: nothing is touched
+    /// Shows the tickets and the ready counter (votes to start, in a matchmaking queue). Out of a queue a ticket never shows
+    /// a vote. A ticket that changed since the last call flashes (a seat emptying doesn't). Nothing changed: nothing is
+    /// touched
     /// </summary>
     public void Apply(TicketState[] states, bool inQueue = false)
     {
@@ -474,7 +477,7 @@ public class DispatchBoard : MonoBehaviour
 
         for (int i = 0; i < tickets.Length && i < states.Length; i++)
         {
-            TicketState s = states[i];
+            TicketState s = Shown(states[i], inQueue);
             if (applied && s == shown[i])
                 continue;
 
@@ -495,12 +498,20 @@ public class DispatchBoard : MonoBehaviour
             return;
 
         for (int i = 0; i < shown.Length && i < states.Length; i++)
-            shown[i] = states[i];
+            shown[i] = Shown(states[i], inQueue);
         applied = true;
         shownInQueue = inQueue;
 
         if (readyLine != null)
             readyLine.text = DispatchRules.ReadyLine(states, inQueue);
+    }
+
+    // A ticket as it shows: a vote only in a queue (one left from a closed queue never reads WANTS TO START)
+    static TicketState Shown(TicketState state, bool inQueue)
+    {
+        if (!inQueue)
+            state.Voted = false;
+        return state;
     }
 
     // Each ticket over its seat's anchor on the room's board, once the room is loaded

@@ -21,6 +21,16 @@ namespace DoA.Tests
             Assert.AreEqual(0, BotFill.Needed(seated, false));
         }
 
+        // A match started from a matchmaking queue plays short-handed: no CPU drivers (design call 5, finding #4)
+        [TestCase(true, true, false, true)]
+        [TestCase(true, true, true, false)]
+        [TestCase(true, false, false, false)]
+        [TestCase(false, true, false, false)]
+        public void On_OnlyOutsideAQueue(bool sessionFills, bool rulesBots, bool queue, bool on)
+        {
+            Assert.AreEqual(on, BotFill.On(sessionFills, rulesBots, queue));
+        }
+
         [TestCase(0)]
         [TestCase(-1)]
         [TestCase(7)]

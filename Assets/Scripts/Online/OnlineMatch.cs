@@ -28,7 +28,7 @@ public class OnlineMatch : NetworkBehaviour, IMatchLink
     readonly NetworkVariable<bool> finalOrder = new NetworkVariable<bool>(false);
     readonly NetworkVariable<double> autoStartAt = new NetworkVariable<double>(0);
     readonly NetworkVariable<bool> queue = new NetworkVariable<bool>(false);
-    readonly NetworkVariable<double> lastArrivalAt = new NetworkVariable<double>(0);
+    readonly NetworkVariable<double> lastArrivalAt = new NetworkVariable<double>(double.NaN);
     readonly NetworkVariable<int> goldenValue = new NetworkVariable<int>((int)Constants.OrderValue.Golden);
     readonly NetworkVariable<int> rules = new NetworkVariable<int>(HouseRules.Normal.Pack());
     // A timed mode's state (ModeSnapshot); clients show it when the version moves on (OnlineModes)
@@ -55,8 +55,8 @@ public class OnlineMatch : NetworkBehaviour, IMatchLink
     public bool Queue { get { return queue.Value; } }
 
     /// <summary>
-    /// When a machine last sat down for the first time on the host, in Netcode's server time (0 = nobody yet), for the
-    /// nudge to vote (MatchRules.ShowNudge)
+    /// When a machine last sat down for the first time on the host, or its queue opened, in Netcode's server time (NaN =
+    /// nobody yet), for the nudge to vote (MatchRules.ShowNudge)
     /// </summary>
     public double LastArrivalAt { get { return lastArrivalAt.Value; } }
 

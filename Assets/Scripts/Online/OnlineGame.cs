@@ -67,6 +67,15 @@ public class OnlineGame : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Whether the queue's shared start has passed (set, with no time left): every machine readies its players then, and A
+    /// clocks in again rather than voting, so a player who backed out of the all-ready countdown can rejoin it
+    /// </summary>
+    public bool StartPassed { get { return AutoStartSet && AutoStartRemaining <= 0; } }
+
+    /// <summary>Whether A votes to start here: in a queue whose start hasn't passed (the Clock In prompt reads the vote then)</summary>
+    public bool Voting { get { return InQueue && !StartPassed; } }
+
     /// <summary>Whether the host's lobby is a matchmaking queue (open to anyone), on every machine</summary>
     public bool InQueue
     {
@@ -92,11 +101,16 @@ public class OnlineGame : MonoBehaviour
         }
     }
 
-    /// <summary>How many of the seated players have voted to start (a player who leaves takes their vote with them)</summary>
+    /// <summary>
+    /// How many of the seated players have voted to start (a player who leaves takes their vote with them). Out of a queue
+    /// none counts: a vote belongs to the queue it was cast in
+    /// </summary>
     public int Votes
     {
         get
         {
+            if (!InQueue)
+                return 0;
             int votes = 0;
             for (int i = 0; i < session.Players.Count; i++)
             {
@@ -109,17 +123,19 @@ public class OnlineGame : MonoBehaviour
     }
 
     /// <summary>
-    /// Whether to nudge the players to vote: nobody new has joined the queue for MatchRules.NUDGE_AFTER and no countdown runs
+    /// Whether to nudge the players to vote: in a queue with a vote that could pass (2 seats or more), nobody new has joined
+    /// for MatchRules.NUDGE_AFTER since the last arrival, the queue opening or the lobby coming back from a match, and no
+    /// countdown runs
     /// </summary>
     public bool ShowNudge
     {
         get
         {
             OnlineMatch match = session == null ? null : session.Match;
-            if (match == null || !session.IsRunning)
+            if (match == null || !session.IsRunning || !match.Queue)
                 return false;
 
-            return MatchRules.ShowNudge(match.LastArrivalAt, session.Network.ServerTime.Time, AutoStartSet);
+            return MatchRules.ShowNudge(match.LastArrivalAt, session.Network.ServerTime.Time, AutoStartSet, SeatsTaken);
         }
     }
 
@@ -574,9 +590,11 @@ public class OnlineGame : MonoBehaviour
         {
             session.DropUnreadyExtras(PlayerInstantiate.Instance.IsReady);
 
-            // The seats nobody took fill with CPU drivers, unless the match rules say not (a public lobby always fills)
-            HouseRules match = HouseRules.Current.ForMatch(OrderManager.PublicLobby());
-            bool botsOn = session.FillsWithBots && match.Bots;
+            // The seats nobody took fill with CPU drivers, unless the match rules say not. A match from a public lobby (the
+            // matchmaking queue) never does: a vote that starts it short-handed plays with just the people (BotFill.On)
+            bool publicLobby = OrderManager.PublicLobby();
+            HouseRules match = HouseRules.Current.ForMatch(publicLobby);
+            bool botsOn = BotFill.On(session.FillsWithBots, match.Bots, publicLobby);
             session.AddBots(BotFill.Needed(session.PlayersIn, botsOn));
 
             // Every machine plays the host's mode and mutators (a client applies them as the match begins)
@@ -896,16 +914,30 @@ public class OnlineGame : MonoBehaviour
             ClearVote(slot);
     }
 
+    // It also runs as the session ends, when a player's input may already be gone
     static void ClearVote(PlayerSlot local)
     {
-        MenuInteractions menu = local.Input.GetComponent<PlayerUIHandler>().menuInteractions;
-        if (menu != null)
-            menu.ClearVote();
+        if (local == null || local.Input == null)
+            return;
+        PlayerUIHandler handler = local.Input.GetComponent<PlayerUIHandler>();
+        if (handler != null && handler.menuInteractions != null)
+            handler.menuInteractions.ClearVote();
     }
 
-    // This machine's players' colour, hat, readiness, vote and name go to every machine
+    // Whether this machine's Find is searching for a match
+    static bool SearchingHere()
+    {
+        OnlinePlay play = OnlinePlay.Instance;
+        return play != null && play.Match != null && play.Match.Searching;
+    }
+
+    // This machine's players' colour, hat, readiness, vote and name go to every machine. A vote belongs to the queue: once
+    // the lobby isn't one (looking stopped, a search cancelled, Fill off) and nothing is searching, it's taken back here,
+    // on every machine, so it neither lingers on a friends-only ticket nor counts the moment the lobby opens again
     void ShareLocalChoices(PlayerInstantiate players)
     {
+        bool votesHold = InQueue || SearchingHere();
+
         // Asked of Steam once per session, not every frame
         if (myName == null)
         {
@@ -923,6 +955,8 @@ public class OnlineGame : MonoBehaviour
                 continue;
 
             PlayerUIHandler handler = slot.Input.GetComponent<PlayerUIHandler>();
+            if (!votesHold && handler.menuInteractions != null && handler.menuInteractions.Voted)
+                handler.menuInteractions.ClearVote();
             CustomizationSelector picked = handler.customizationSelector;
             localPlayer.Share(picked.ColourIndex, picked.HatIndex, players.IsReady(slot.Index));
             localPlayer.ShareCustomizing(handler.menuInteractions != null && handler.menuInteractions.DispatchCustomizing);

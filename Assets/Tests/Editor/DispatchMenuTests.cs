@@ -57,7 +57,23 @@ namespace DoA.Tests
         [Test] public void South_InQueue_Voted_Unvotes() => Assert.AreEqual(DispatchAction.Unvote, new DispatchMenu().Press(DispatchButton.South, false, false, true, true));
         [Test] public void South_InQueue_Voted_IsNoneNotUnvote() => Assert.AreEqual(DispatchAction.None, new DispatchMenu().Press(DispatchButton.South, true, false, true, true));
         [Test] public void South_InQueue_SlidersOpen_StayOpen() { var m = new DispatchMenu(); m.Press(DispatchButton.West, false, false, true); Assert.AreEqual(DispatchAction.Vote, m.Press(DispatchButton.South, false, false, true)); Assert.IsTrue(m.Open); }
-        [Test] public void South_Searching_Votes() => Assert.AreEqual(DispatchAction.Vote, new DispatchMenu().Press(DispatchButton.South, false, true));
+        // A lone host's search, before the lobby opens: nothing to vote in, and nothing to ready for (finding #5)
+        [Test] public void South_Searching_NotInQueue_DoesNothing() => Assert.AreEqual(DispatchAction.None, new DispatchMenu().Press(DispatchButton.South, false, true));
+        [Test] public void South_Searching_InQueue_Votes() => Assert.AreEqual(DispatchAction.Vote, new DispatchMenu().Press(DispatchButton.South, false, true, true));
+        // Once the queue's start has passed, A clocks in again: a player who backed out of the countdown can rejoin it (finding #1)
+        [Test] public void South_InQueue_StartPassed_Readies() => Assert.AreEqual(DispatchAction.Ready, new DispatchMenu().Press(DispatchButton.South, false, false, true, false, true));
+        [Test] public void South_InQueue_Voted_StartPassed_Readies() => Assert.AreEqual(DispatchAction.Ready, new DispatchMenu().Press(DispatchButton.South, false, false, true, true, true));
+        [Test] public void South_InQueue_StartPassed_SlidersOpen_ClosesAndReadies()
+        {
+            var m = new DispatchMenu();
+            m.Press(DispatchButton.West, false, false, true);
+            Assert.AreEqual(DispatchAction.CloseAndReady, m.Press(DispatchButton.South, false, false, true, true, true));
+            Assert.IsFalse(m.Open);
+        }
+        [Test] public void South_InQueue_StartPassed_Readied_DoesNothing() => Assert.AreEqual(DispatchAction.None, new DispatchMenu().Press(DispatchButton.South, true, false, true, true, true));
+        // A readied player's LB never stops the looking: the all-ready countdown runs on (finding #8)
+        [Test] public void LeftShoulder_InQueue_Readied_DoesNothing() => Assert.AreEqual(DispatchAction.None, new DispatchMenu().Press(DispatchButton.LeftShoulder, true, false, true, true, true));
+        [Test] public void LeftShoulder_Searching_Readied_DoesNothing() => Assert.AreEqual(DispatchAction.None, new DispatchMenu().Press(DispatchButton.LeftShoulder, true, true));
         [Test] public void South_FriendsOnly_StillReadies() => Assert.AreEqual(DispatchAction.Ready, new DispatchMenu().Press(DispatchButton.South, false));
         [Test] public void West_Voted_StillOpensSliders() => Assert.AreEqual(DispatchAction.OpenSliders, new DispatchMenu().Press(DispatchButton.West, false, false, true, true));
         [Test] public void West_Searching_OpensSliders() => Assert.AreEqual(DispatchAction.OpenSliders, new DispatchMenu().Press(DispatchButton.West, false, true));

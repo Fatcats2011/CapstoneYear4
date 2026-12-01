@@ -83,5 +83,31 @@ namespace DoA.Tests
             Assert.IsTrue(OnlineGame.MachineGone(new ulong[] { 2, 5 }, 7));
             Assert.IsTrue(OnlineGame.MachineGone(new ulong[0], 5));
         }
+
+        // Taking a vote back runs while the session ends: a player whose input is gone, or never had a menu, is skipped (finding #7)
+        [Test]
+        public void ClearVote_InputGoneOrWithoutAMenu_DoesNotThrow()
+        {
+            System.Reflection.MethodInfo clearVote = typeof(OnlineGame).GetMethod("ClearVote",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            Assert.IsNotNull(clearVote, "OnlineGame.ClearVote");
+
+            Assert.DoesNotThrow(() => clearVote.Invoke(null, new object[] { new PlayerSlot(0, null, null, 0) }), "no input");
+
+            GameObject player = new GameObject("Player");
+            try
+            {
+                UnityEngine.InputSystem.PlayerInput input = player.AddComponent<UnityEngine.InputSystem.PlayerInput>();
+                PlayerSlot slot = new PlayerSlot(0, player, input, 0);
+                Assert.DoesNotThrow(() => clearVote.Invoke(null, new object[] { slot }), "no menu on it");
+
+                Object.DestroyImmediate(input);
+                Assert.DoesNotThrow(() => clearVote.Invoke(null, new object[] { slot }), "its input destroyed");
+            }
+            finally
+            {
+                Object.DestroyImmediate(player);
+            }
+        }
     }
 }

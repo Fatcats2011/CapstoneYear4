@@ -379,14 +379,29 @@ namespace DoA.Tests
             TicketState[] states = Seated((0, "Ann", false, false), (1, "Bo", false, false));
             states[1].Voted = true;
 
-            board.Apply(states);
+            board.Apply(states, true);
 
             Assert.IsTrue(seats[1].GettingReady.activeSelf);
             Assert.AreEqual("WANTS TO START", words.text);
 
             states[1].Voted = false;
-            board.Apply(states);
+            board.Apply(states, true);
             Assert.AreEqual(TicketView.GETTING_READY, words.text, "the vote taken back");
+        }
+
+        // A vote belongs to the queue: out of one (friends only) a ticket never shows it, even one still marked voted (finding #2)
+        [Test]
+        public void Ticket_Voted_FriendsOnly_ShowsGettingReady()
+        {
+            TMP_Text words = seats[1].GettingReady.AddComponent<TextMeshProUGUI>();
+            TicketState[] states = Seated((0, "Ann", false, false), (1, "Bo", false, false));
+            states[1].Voted = true;
+
+            board.Apply(states, true);
+            Assert.AreEqual("WANTS TO START", words.text, "in the queue");
+
+            board.Apply(states, false);
+            Assert.AreEqual(TicketView.GETTING_READY, words.text, "the queue closed: the vote no longer shows");
         }
 
         [Test]

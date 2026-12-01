@@ -248,12 +248,15 @@ public static class MatchRules
     }
 
     /// <summary>
-    /// Whether to nudge the players to vote: nobody new has sat down for NUDGE_AFTER seconds and no countdown runs.
-    /// lastArrivalAt is when the latest machine took its first seat (0 = none yet)
+    /// Whether to nudge the players to vote: a vote could pass (2 seats or more), nobody new has sat down for NUDGE_AFTER
+    /// seconds and no countdown runs. lastArrivalAt is when the latest machine took its first seat, or the queue opened
+    /// (NaN = nobody yet; an infinity, which a host could send, counts as none)
     /// </summary>
-    public static bool ShowNudge(double lastArrivalAt, double now, bool counting)
+    public static bool ShowNudge(double lastArrivalAt, double now, bool counting, int seatsTaken)
     {
-        return !counting && lastArrivalAt != 0 && now - lastArrivalAt >= NUDGE_AFTER;
+        if (counting || seatsTaken < 2 || double.IsNaN(lastArrivalAt) || double.IsInfinity(lastArrivalAt))
+            return false;
+        return now - lastArrivalAt >= NUDGE_AFTER;
     }
 
     /// <summary>The Find prompt: what pressing it does, so stop when already looking</summary>

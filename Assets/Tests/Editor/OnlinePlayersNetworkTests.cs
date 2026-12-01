@@ -79,6 +79,7 @@ namespace DoA.Tests
                 yield return new ExitPlayMode();
 
             MatchRules.AutoStartSecondsOverride = 0;
+            HouseRules.Current = HouseRules.Normal;
             EditorSceneManager.playModeStartScene = null;
             TestPlayers.RemoveAll();
             GameAuthority.Role = NetworkRole.Offline;
@@ -413,6 +414,18 @@ namespace DoA.Tests
             yield return null;
         }
 
+        // How many CPU drivers the session has
+        static int Bots(OnlineSession session)
+        {
+            int bots = 0;
+            foreach (OnlinePlayer player in session.Players)
+            {
+                if (player != null && player.IsBot)
+                    bots++;
+            }
+            return bots;
+        }
+
         // The host's own player's menu (seat 0)
         static MenuInteractions HostMenu()
         {
@@ -449,6 +462,9 @@ namespace DoA.Tests
                 yield return null;
             Assert.AreNotEqual(GameState.PlayerSelect, State(), "the host's match starts");
             float startedWithSpare = deadline - Time.realtimeSinceStartup;
+            yield return null;
+            Assert.AreEqual(0, Bots(OnlinePlay.Instance.Session), "a queue's vote start plays short-handed: no CPU drivers");
+            Assert.AreEqual(2, OnlinePlay.Instance.Session.PlayersIn, "just the two people");
             deadline = Time.realtimeSinceStartup + WAIT;
             while (loads.Loads.Count == 0 && Time.realtimeSinceStartup < deadline)
                 yield return null;
@@ -559,6 +575,122 @@ namespace DoA.Tests
             while (State() == GameState.PlayerSelect && Time.realtimeSinceStartup < deadline)
                 yield return null;
             Assert.AreNotEqual(GameState.PlayerSelect, State(), "the match starts");
+
+            // The host is loading a match scene: leaving now isn't what this test checks
+            log.Dispose();
+            Assert.IsEmpty(log.Problems, "Errors:\n\n" + string.Join("\n\n", log.Problems));
+            yield return LeaveBoth();
+        }
+
+        // Finding #1: after the queue's countdown the host's player backs out of Dispatch's all-ready countdown (B), then
+        // clocks in again (A): the match starts. A must ready, not vote, once the start has passed
+        [UnityTest]
+        public IEnumerator AutoStart_HostUnreadiesAfterTheCountdown_AReadiesAndStarts()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            LogCollector log = new LogCollector();
+            yield return HostOnDispatch(true);
+            yield return JoinTheHost();
+            yield return BothVote();
+
+            float deadline = Time.realtimeSinceStartup + (float)(AUTO_START + MatchRules.FORCE_GRACE) + SLACK;
+            while (!CountingDown() && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsTrue(CountingDown(), "counting down");
+
+            // B: the host's player unreadies, which stops Dispatch's countdown
+            Reflect.Invoke(HostMenu(), "PlayerUnreadyDespawnButton", true);
+            Assert.IsFalse(PlayerInstantiate.Instance.IsReady(0), "the host's player unreadied");
+            Assert.IsFalse(CountingDown(), "the countdown stopped");
+            Assert.IsTrue(PlayerInstantiate.Instance.IsReady(1), "the other machine's player still made ready");
+            Assert.IsTrue(OnlineGame.Playing.AutoStartSet, "the queue's start is still set");
+            Assert.AreEqual(0f, OnlineGame.Playing.AutoStartRemaining, "and has passed");
+
+            // A: clocks in again, and the match starts
+            Reflect.Invoke(HostMenu(), "PlayerReadyButton", true);
+            Assert.IsTrue(PlayerInstantiate.Instance.IsReady(0), "A readied the host's player again");
+            Assert.IsTrue(HostMenu().Voted, "and left the vote alone");
+            deadline = Time.realtimeSinceStartup + COUNTDOWN + SLACK;
+            while (State() == GameState.PlayerSelect && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.AreNotEqual(GameState.PlayerSelect, State(), "the match starts");
+
+            // The host is loading a match scene: leaving now isn't what this test checks
+            log.Dispose();
+            Assert.IsEmpty(log.Problems, "Errors:\n\n" + string.Join("\n\n", log.Problems));
+            yield return LeaveBoth();
+        }
+
+        // Finding #2: votes belong to the queue. Closing it (Fill off) clears this machine's votes and stops counting
+        // anyone's, and opening it again doesn't count the old ones. (The other machine here is a session without the
+        // game, so its own vote stays set: that machine's game clears it the same way, in ShareLocalChoices)
+        [UnityTest]
+        public IEnumerator Queue_FillOff_ClearsTheVotes_AndReopeningDoesNotCountThem()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            MatchRules.AutoStartSecondsOverride = 0; // the real AUTO_START: the vote's countdown mustn't end during the test
+            LogAssert.ignoreFailingMessages = true;
+            LogCollector log = new LogCollector();
+            yield return HostOnDispatch(true);
+            yield return JoinTheHost();
+            yield return BothVote();
+            OnlinePlayer hostsPlayer = PlayerInSeat(OnlinePlay.Instance.Session, 0);
+            float deadline = Time.realtimeSinceStartup + WAIT;
+            while (!hostsPlayer.Voted && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsTrue(hostsPlayer.Voted, "the host's vote shared");
+
+            OnlinePlay.Instance.Lobby.SetFill(false);
+            deadline = Time.realtimeSinceStartup + WAIT;
+            while ((HostMenu().Voted || hostsPlayer.Voted) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsFalse(HostMenu().Voted, "the host's vote cleared as the queue closed");
+            Assert.IsFalse(hostsPlayer.Voted, "and shared");
+            Assert.AreEqual(0, OnlineGame.Playing.Votes, "out of a queue no vote counts");
+            Assert.AreEqual(0.0, OnlinePlay.Instance.Session.Match.AutoStartAt, "no start set");
+
+            // Open again: only the other machine's (stale, here) vote is left, 1 of 2: no start
+            OnlinePlay.Instance.Lobby.SetFill(true);
+            yield return WaitSeconds(0.5f);
+            Assert.IsTrue(OnlineGame.Playing.InQueue, "a queue again");
+            Assert.IsFalse(HostMenu().Voted, "the host's old vote didn't come back");
+            Assert.AreEqual(0.0, OnlinePlay.Instance.Session.Match.AutoStartAt, "the old votes don't start it");
+
+            log.MachinesLeave(); // Windows may report a leaving machine's closed port: see LogCollector.CLOSED_PORT
+            yield return LeaveBoth();
+            log.Dispose();
+            Assert.IsEmpty(log.Problems, "Errors:\n\n" + string.Join("\n\n", log.Problems));
+        }
+
+        // Finding #4: a friends-only lobby still fills its empty seats with CPU drivers as everyone clocks in
+        [UnityTest]
+        public IEnumerator FriendsOnly_AllReadyStart_FillsWithCpuDrivers()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            HouseRules.Current = HouseRules.Normal; // Bots on
+            LogAssert.ignoreFailingMessages = true;
+            LogCollector log = new LogCollector();
+            yield return HostOnDispatch(false);
+            yield return JoinTheHost();
+
+            PlayerInSeat(joiner, 1).Share(0, 0, true);
+            float deadline = Time.realtimeSinceStartup + WAIT;
+            while (!PlayerInstantiate.Instance.IsReady(1) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsTrue(PlayerInstantiate.Instance.IsReady(1), "the other machine's player clocked in");
+            Reflect.Invoke(HostMenu(), "PlayerReadyButton", true);
+            Assert.IsTrue(PlayerInstantiate.Instance.IsReady(0), "A clocks in, friends only");
+
+            deadline = Time.realtimeSinceStartup + COUNTDOWN + SLACK;
+            while (State() == GameState.PlayerSelect && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.AreNotEqual(GameState.PlayerSelect, State(), "the match starts");
+            yield return null;
+            Assert.AreEqual(2, Bots(OnlinePlay.Instance.Session), "the two empty seats fill with CPU drivers");
 
             // The host is loading a match scene: leaving now isn't what this test checks
             log.Dispose();

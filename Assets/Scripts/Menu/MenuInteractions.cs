@@ -257,6 +257,15 @@ public class MenuInteractions : MonoBehaviour
     }
 
     ///<summary>
+    /// Whether the queue's start has passed (OnlineGame.StartPassed): A clocks in again then, rather than voting
+    ///</summary>
+    private static bool StartPassed()
+    {
+        OnlineGame game = OnlineGame.Playing;
+        return game != null && game.StartPassed;
+    }
+
+    ///<summary>
     /// Whether a search for a match is running on this machine
     ///</summary>
     private static bool Searching()
@@ -275,7 +284,7 @@ public class MenuInteractions : MonoBehaviour
         if (!GameAuthority.IsOnline)
             return;
 
-        DispatchAction action = dispatchMenu.Press(DispatchButton.West, readiedUp, Searching(), InQueue(), Voted);
+        DispatchAction action = dispatchMenu.Press(DispatchButton.West, readiedUp, Searching(), InQueue(), Voted, StartPassed());
         if (action == DispatchAction.None)
             return;
 
@@ -310,7 +319,7 @@ public class MenuInteractions : MonoBehaviour
             return;
 
         OnlinePlay play = OnlinePlay.Instance;
-        switch (dispatchMenu.Press(DispatchButton.LeftShoulder, readiedUp, Searching(), InQueue(), Voted))
+        switch (dispatchMenu.Press(DispatchButton.LeftShoulder, readiedUp, Searching(), InQueue(), Voted, StartPassed()))
         {
             case DispatchAction.Find:
                 if (play != null && play.Match != null && play.Match.Find())
@@ -338,9 +347,9 @@ public class MenuInteractions : MonoBehaviour
     }
 
     ///<summary>
-    /// A in player select. Online in the queue (or searching) it votes to start, or takes the vote back, with the sliders
-    /// left as they are; in a friends only lobby it readies, closing the sliders it readies from. During a lobby switch it
-    /// does nothing
+    /// A in player select. Online in the queue it votes to start, or takes the vote back, with the sliders left as they
+    /// are, until the queue's start has passed: then, as in a friends only lobby, it readies, closing the sliders it readies
+    /// from. During a lone host's search (no queue yet) and a lobby switch it does nothing
     ///</summary>
     private void PlayerReadyButton(bool button)
     {
@@ -355,7 +364,7 @@ public class MenuInteractions : MonoBehaviour
             return;
         }
 
-        switch (dispatchMenu.Press(DispatchButton.South, readiedUp, Searching(), InQueue(), Voted))
+        switch (dispatchMenu.Press(DispatchButton.South, readiedUp, Searching(), InQueue(), Voted, StartPassed()))
         {
             case DispatchAction.Vote:
             case DispatchAction.Unvote:
@@ -406,7 +415,8 @@ public class MenuInteractions : MonoBehaviour
     }
 
     ///<summary>
-    /// The vote is taken back: this player left their seat, the match started, or the session ended
+    /// The vote is taken back: this player left their seat, the match started, the session ended, or the lobby stopped
+    /// being a queue (OnlineGame)
     ///</summary>
     public void ClearVote()
     {
@@ -439,7 +449,7 @@ public class MenuInteractions : MonoBehaviour
             return;
         }
 
-        switch (dispatchMenu.Press(DispatchButton.East, readiedUp, Searching(), InQueue(), Voted))
+        switch (dispatchMenu.Press(DispatchButton.East, readiedUp, Searching(), InQueue(), Voted, StartPassed()))
         {
             case DispatchAction.CancelFind:
                 play.Match.Cancel();

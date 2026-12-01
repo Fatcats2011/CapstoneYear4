@@ -164,10 +164,15 @@ namespace DoA.Tests
         [Test] public void VotePassed_TwoOfFour_False() => Assert.IsFalse(MatchRules.VotePassed(2, 4));
         [Test] public void QueueCounting_FullLobby_NoVotes_True() => Assert.IsTrue(MatchRules.QueueCounting(4, 0));
         [Test] public void QueueCounting_ThreeSeats_OneVote_False() => Assert.IsFalse(MatchRules.QueueCounting(3, 1));
-        [Test] public void ShowNudge_After120s_True() => Assert.IsTrue(MatchRules.ShowNudge(10, 130, false));
-        [Test] public void ShowNudge_Before120s_False() => Assert.IsFalse(MatchRules.ShowNudge(10, 129.9, false));
-        [Test] public void ShowNudge_WhileCounting_False() => Assert.IsFalse(MatchRules.ShowNudge(10, 500, true));
-        [Test] public void ShowNudge_NoArrival_False() => Assert.IsFalse(MatchRules.ShowNudge(0, 500, false));
+        [Test] public void ShowNudge_After120s_True() => Assert.IsTrue(MatchRules.ShowNudge(10, 130, false, 2));
+        [Test] public void ShowNudge_Before120s_False() => Assert.IsFalse(MatchRules.ShowNudge(10, 129.9, false, 2));
+        [Test] public void ShowNudge_WhileCounting_False() => Assert.IsFalse(MatchRules.ShowNudge(10, 500, true, 2));
+        [Test] public void ShowNudge_NoArrival_False() => Assert.IsFalse(MatchRules.ShowNudge(double.NaN, 500, false, 2));
+        // A vote needs two seats: a lone player is never told to vote (finding #3)
+        [Test] public void ShowNudge_OneSeat_False() => Assert.IsFalse(MatchRules.ShowNudge(10, 500, false, 1));
+        // Server time 0 is a real time (the host sits down as hosting starts), not "nobody yet"
+        [Test] public void ShowNudge_ArrivalAtZero_Counts() => Assert.IsTrue(MatchRules.ShowNudge(0, 500, false, 2));
+        [Test] public void ShowNudge_NonsenseArrival_False() => Assert.IsFalse(MatchRules.ShowNudge(double.NegativeInfinity, 500, false, 2));
         [Test] public void VotePrompt_NotVoted() => Assert.AreEqual("VOTE START 1/3", MatchRules.VotePrompt(false, 1, 3));
         [Test] public void VotePrompt_Voted() => Assert.AreEqual("UNVOTE 2/3", MatchRules.VotePrompt(true, 2, 3));
         [Test] public void FindPrompt_Copy()
