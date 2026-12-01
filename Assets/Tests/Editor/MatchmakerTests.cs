@@ -229,14 +229,27 @@ namespace DoA.Tests
         }
 
         [Test]
-        public void Find_WithOthersInLobby_Refused_WithNotice()
+        public void Find_WithFriends_OpensLobby_NoSearch()
         {
             others = 1;
 
-            Assert.IsFalse(match.Find());
+            Assert.IsTrue(match.Find());
+            Assert.IsTrue(lobby.Filling, "the lobby is open to strangers");
             Assert.IsFalse(match.Searching);
             Assert.IsEmpty(lobbies.Searches);
-            CollectionAssert.AreEqual(new[] { MatchRules.FIND_REFUSED }, notices);
+            Assert.IsEmpty(notices);
+        }
+
+        [Test]
+        public void Find_WithFriends_AlreadyFilling_False()
+        {
+            others = 1;
+            lobby.SetFill(true);
+
+            Assert.IsFalse(match.Find());
+            Assert.IsTrue(lobby.Filling);
+            Assert.IsEmpty(lobbies.Searches);
+            Assert.IsEmpty(notices);
         }
 
         [Test]

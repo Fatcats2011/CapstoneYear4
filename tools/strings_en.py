@@ -234,7 +234,6 @@ ROWS = [
     ("dispatch.voted", "Ticket: this player voted to start", "WANTS TO START"),
     ("matchmaking.nonefound", "", "No open matches right now. Your lobby is open to anyone."),
     ("matchmaking.nonefoundclosed", "", "No open matches right now."),
-    ("matchmaking.findrefused", "", "Find a match before others join your lobby."),
 
     # Online notices
     ("online.full", "", "That match is full."),

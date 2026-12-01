@@ -2,7 +2,8 @@ using System;
 using System.Collections.Generic;
 
 /// <summary>
-/// Find (a lone host in Dispatch looking for a match):
+/// Find (a host in Dispatch looking for a match; with friends in the lobby it just opens the lobby to anyone, and
+/// what follows is a lone host's):
 /// - searches Steam's public lobbies of this build with a free seat (one search at a time, SEARCH_GAP apart), and moves
 ///   into the fullest (OnlineLobby.Switch). A lobby that fails is passed for the next: a host with no free seat left
 ///   doesn't count against the MAX_TRIES, anything else does, and no more than MAX_ATTEMPTS are moved into in all;
@@ -108,19 +109,23 @@ public class Matchmaker
     }
 
     /// <summary>
-    /// Looks for a match to move into. False (and nothing happens) while a search runs (a quiet one too), outside the
-    /// menus, for a player not hosting, within SEARCH_GAP of the last search, or for a host with others in its lobby (who
-    /// is told so)
+    /// Looks for a match. A lone host searches for one to move into. A host with friends in the lobby doesn't search:
+    /// the lobby opens to strangers (Fill) so the party queues together. False (and nothing happens) while a search
+    /// runs (a quiet one too), outside the menus, for a player not hosting, within SEARCH_GAP of the last search, or for
+    /// a host with friends whose lobby is already open
     /// </summary>
     public bool Find()
     {
         if (running || !inMenus() || !lobby.IsHost || lobby.Current == 0)
             return false;
 
+        // Friends are in: no search, the lobby opens to strangers and the party queues together
         if (otherMachines() > 0)
         {
-            Tell(MatchRules.FIND_REFUSED);
-            return false;
+            if (lobby.Filling)
+                return false;
+            lobby.SetFill(true);
+            return true;
         }
 
         if (!MatchRules.SearchAllowed(lastSearchAt, clock()))

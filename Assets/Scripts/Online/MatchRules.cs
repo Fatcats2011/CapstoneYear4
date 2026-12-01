@@ -49,7 +49,6 @@ public static class MatchRules
     public static string OPEN_TO_ANYONE => Loc.Get("matchmaking.open");
     public static string FRIENDS_ONLY => Loc.Get("matchmaking.friends");
     public static string FIND_MATCH => Loc.Get("matchmaking.find");
-    public static string FIND_REFUSED => Loc.Get("matchmaking.findrefused");
 
     /// <summary>A public lobby this machine could join</summary>
     public struct Candidate
