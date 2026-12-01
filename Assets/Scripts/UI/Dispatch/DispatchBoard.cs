@@ -58,6 +58,8 @@ public class DispatchBoard : MonoBehaviour
     int findPromptState = -1; // the Find prompt as last set: 0 hidden, 1 FIND PLAYERS, 2 STOP LOOKING (-1: not yet)
     int findHintsState = -1; // the tickets' F as last set: 0 hidden, 1 shown (-1: not yet)
     TMP_Text clockInLabel; // the A / Space prompt's word, found in the prompt row
+    bool clockInLookedUp; // clockInLabel has been looked for (once)
+    const string CLOCK_IN_LABEL = "Prompts/" + CLOCK_IN_PROMPT + "/Label";
     bool clockInKeyed, clockInQueue, clockInVoted; // the inputs it was last set from
     int clockInVotes, clockInSeats;
     bool shownInQueue; // the ready counter as last set counted votes
@@ -129,7 +131,7 @@ public class DispatchBoard : MonoBehaviour
             ShowFindPrompt(host, looking);
             ShowFindHints(host && !looking);
             ShowRulesPrompt(host);
-            ShowClockIn(inQueue, LocalVoted(), game == null ? 0 : game.Votes, game == null ? 0 : game.SeatsTaken);
+            ShowClockIn(inQueue, inQueue && LocalVoted(),game == null ? 0 : game.Votes, game == null ? 0 : game.SeatsTaken);
             ShowMatchmaking();
         }
         else if (play.Match.Searching)
@@ -244,7 +246,10 @@ public class DispatchBoard : MonoBehaviour
 
         if (clockInLabel == null)
         {
-            Transform word = root != null ? root.transform.Find("Prompts/" + CLOCK_IN_PROMPT + "/Label") : null;
+            if (clockInLookedUp)
+                return; // the scene has none: not looked for again every frame
+            clockInLookedUp = true;
+            Transform word = root != null ? root.transform.Find(CLOCK_IN_LABEL) : null;
             clockInLabel = word != null ? word.GetComponent<TMP_Text>() : null;
             if (clockInLabel == null)
                 return;
@@ -258,14 +263,18 @@ public class DispatchBoard : MonoBehaviour
         clockInLabel.text = inQueue ? MatchRules.VotePrompt(voted, votes, seats) : Loc.Get("dispatch.clockin");
     }
 
-    // Whether this machine's player has voted to start. With two or more at one screen, the prompt shows the first's
+    // Whether this machine's player has voted to start. With two or more at one screen, the prompt shows the first's.
+    // Read every frame in a queue: the slots by index, no iterator to allocate
     static bool LocalVoted()
     {
         PlayerInstantiate players = PlayerInstantiate.Instance;
         if (players == null)
             return false;
-        foreach (PlayerSlot slot in players.Roster.LocalPlayers)
+        for (int i = 0; i < Constants.MAX_PLAYERS; i++)
         {
+            PlayerSlot slot = players.Roster[i];
+            if (slot == null || !slot.IsLocal)
+                continue;
             PlayerUIHandler handler = slot.Input == null ? null : slot.Input.GetComponent<PlayerUIHandler>();
             return handler != null && handler.menuInteractions != null && handler.menuInteractions.Voted;
         }
