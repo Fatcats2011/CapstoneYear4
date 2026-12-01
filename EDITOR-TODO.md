@@ -69,6 +69,7 @@ Solo with 3 bots, Standard, main map:
 - **Catch-up:** pull well ahead. The bots drive a little sharper; fall behind and they ease off.
 - **Water:** note how often bots fall in (the bench still sees about one fall per bot every two minutes, mostly on the river road). A bot that respawns facing the wrong way backs round instead of looping into the river.
 - **Fair?** Note anything that feels unfair or too easy, and whether you still win most matches by a modest margin.
+- **Two of you:** split-screen with 2 bots, both of you carrying something. Each of you gets one bot after you, not both on one. Pull one of you well ahead: the bots drive sharper, reading the better score of the two.
 
 ## 16s. Matchmaking queue: rebuild the Dispatch board (2 minutes, main editor)
 

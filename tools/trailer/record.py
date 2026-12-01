@@ -58,7 +58,8 @@ def record(name, options):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    names = sys.argv[1:] or list(TAKES)
+    # With no names, every trailer take: not the bot bench's (it records match files; tools/botbench.py asks for it by name)
+    names = sys.argv[1:] or [name for name in TAKES if not TAKES[name].get('recordmatches')]
     failed = [name for name in names if not record(name, TAKES[name])]
     print('FINISHED', 'failed:', failed, flush=True)
     sys.exit(1 if failed else 0)
