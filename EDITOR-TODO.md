@@ -29,8 +29,8 @@ Done: the MULTIPLAYER and LOCAL entries are in the scene (Selector Objects: Mult
 
 ## 1d. Matchmaking: check only
 
-The Left/Right Shoulder actions, the status line and the Fill prompt are in.
-- **Check, online player select (the host):** R opens the lobby to anyone and the line and the R prompt follow; R again closes it. F searches (`LOOKING FOR A MATCH…`) and B cancels. A client's R does nothing, and it shows no R prompt. Two machines seated in an open lobby show the countdown from 60.
+The Left Shoulder action and the status line are in. The Right Shoulder (Fill) is gone: see 16s.
+- **Check, online player select (the host):** F searches (`LOOKING FOR A MATCH…`) and B cancels. A client's F does nothing, and it shows no FIND PLAYERS prompt. R does nothing. The queue itself is in 16s.
 
 ## 1c. Dispatch lobby: materials, then check
 
@@ -476,6 +476,18 @@ Nothing to set up: the emotes are added when players join. Play a couch match wi
   - It puts FIND PLAYERS (F / LB) in the bottom prompt row and F / LB under each HIRING ticket, and removes the old RB "OPEN TO ANYONE" label.
   - Until you do, the game builds both itself when the board shows, so nothing is missing.
 - **Check, on Dispatch as host:** the row reads CLOCK IN · CUSTOMIZE · INVITE · LEAVE · FIND PLAYERS · MATCH RULES, all the same size. Each empty ticket shows F (LB on a pad) under HIRING….
+- **Playtest** (two PCs on Steam, plus a third PC for the 4-seat and late-arrival steps; same build):
+  - **Look:** A presses F (LB). The line reads `LOOKING FOR PLAYERS · 1/4`, the prompt reads STOP LOOKING, and the F glyph under HIRING… is gone.
+  - **Join:** B presses F. B reads `LOOKING FOR A MATCH…`, then lands in A's Dispatch. Both read `2/4`.
+  - **Vote:** both press A (Space). The ready line reads `2 / 2 VOTED`, tickets read WANTS TO START, the A prompt reads UNVOTE 2/2 and the line `STARTS IN 60`, counting down.
+  - **Customize** during the count: X opens the sliders and a vote doesn't close them. The new look shows on the other PC.
+  - **Unvote:** B presses A mid-count. The count stops (`LOOKING FOR PLAYERS · 2/4`). Vote again: it starts again at 60.
+  - **Count end:** let it end. Both are made ready and the match starts. Back in Dispatch, no votes are set.
+  - **Nudge:** wait 2 minutes with nobody new. The line reads `NOBODY NEW FOR A WHILE · VOTE TO START`. A new player joining puts it off again.
+  - **4 seats:** a 3rd and 4th player join (a third PC, plus a fourth machine or two split-screen players if couch online is on). With 4 seats the count starts with no votes.
+  - **Late arrival:** a vote count is running on 2 or 3 seats and another player joins. The count keeps its time.
+  - **Friends lobby:** A hosts, a friend joins, A presses F. The lobby opens (no search) and the party queues together. F again: STOP LOOKING, `FRIENDS ONLY`.
+  - **Client:** a client's F and the prompt row show nothing for FIND PLAYERS, and R does nothing for anyone.
 
 ## 16c. Accessibility: to build, then playtest
 
