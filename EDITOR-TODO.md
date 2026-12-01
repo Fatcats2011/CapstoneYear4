@@ -60,6 +60,16 @@ Play a local round to time up with a few deliveries, steals and falls in the wat
 - every steal slows down just before the grab;
 - at most one fell-in-the-water clip per reel.
 
+## 16t. Bot driving and presence: playtest (15 minutes)
+
+Solo with 3 bots, Standard, main map:
+- **Driving:** bots follow smooth lines, drift through sharp corners and slip past each other instead of piling in.
+- **Racing you:** head for a package. Sometimes one or two bots race you for it; often none. Never three.
+- **Chased:** carry something. One bot comes after you, not all of them (unless they're far behind).
+- **Catch-up:** pull well ahead. The bots drive a little sharper; fall behind and they ease off.
+- **Water:** note how often bots fall in (the bench still sees about one fall per bot every two minutes, mostly on the river road). A bot that respawns facing the wrong way backs round instead of looping into the river.
+- **Fair?** Note anything that feels unfair or too easy, and whether you still win most matches by a modest margin.
+
 ## 16s. Matchmaking queue: rebuild the Dispatch board (2 minutes, main editor)
 
 - **Setup:** run **Tools → Dead on Arrival → Dispatch → Build Board In Menu Scene → Replace**. Save the scene.
