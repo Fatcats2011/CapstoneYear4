@@ -37,9 +37,14 @@ public readonly struct BotProfile
     public readonly int MinStealWorth;
     /// <summary>Whether it swerves away from boosting rivals while it carries something</summary>
     public readonly bool Dodges;
+    /// <summary>How much more a package a human is racing it for is worth to it (1 is no more)</summary>
+    public readonly float ContestBonus;
+    /// <summary>Its steal appetite, at least, for a human carrying something big (golden, or worth a hard steal); 0 leaves it to the other weights</summary>
+    public readonly float HumanBigAppetite;
 
     public BotProfile(float stealAppetite, float desperateSteal, float valuePerPoint, float goldenBonus, float distancePerMetre,
-        float chaseSeconds, float desperateChase, float boostEvery, int minStealWorth, bool dodges)
+        float chaseSeconds, float desperateChase, float boostEvery, int minStealWorth, bool dodges,
+        float contestBonus, float humanBigAppetite)
     {
         StealAppetite = stealAppetite;
         DesperateSteal = desperateSteal;
@@ -51,6 +56,8 @@ public readonly struct BotProfile
         BoostEvery = boostEvery;
         MinStealWorth = minStealWorth;
         Dodges = dodges;
+        ContestBonus = contestBonus;
+        HumanBigAppetite = humanBigAppetite;
     }
 }
 
@@ -60,9 +67,9 @@ public readonly struct BotProfile
 /// </summary>
 public static class BotPersonality
 {
-    static readonly BotProfile thief = new BotProfile(1.3f, 1.5f, 1f, 0f, 0.6f, 4f, 5f, 1.5f, 0, false);
-    static readonly BotProfile hunter = new BotProfile(0f, 1.5f, 3f, 120f, 0.2f, 5f, 5f, 1.5f, StealValueRules.HARD, false);
-    static readonly BotProfile courier = new BotProfile(0f, 0f, 1f, 0f, 0.9f, 0f, 0f, 1.2f, int.MaxValue, true);
+    static readonly BotProfile thief = new BotProfile(1.3f, 1.5f, 1f, 0f, 0.6f, 4f, 5f, 1.5f, 0, false, 1.3f, 0f);
+    static readonly BotProfile hunter = new BotProfile(0f, 1.5f, 3f, 120f, 0.2f, 5f, 5f, 1.5f, StealValueRules.HARD, false, 1.3f, 1f);
+    static readonly BotProfile courier = new BotProfile(0f, 0f, 1f, 0f, 0.9f, 0f, 0f, 1.2f, int.MaxValue, true, 1.8f, 0f);
 
     /// <summary>The personality of the bot seated rank-th (0 first): one thief, then a hunter, then couriers</summary>
     public static BotKind ForRank(int rank)

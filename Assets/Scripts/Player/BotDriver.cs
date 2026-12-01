@@ -56,6 +56,9 @@ public class BotDriver : MonoBehaviour, IDriveInput
     readonly BotStuck stuck = new BotStuck();
     readonly BotChase chase = new BotChase();
     readonly List<BotOption> options = new List<BotOption>();
+    // The free orders' spots, and where each one's option is in options (Choose's contest check)
+    readonly List<Vector3> orderSpots = new List<Vector3>();
+    readonly List<int> orderOptions = new List<int>();
     readonly List<Component> targets = new List<Component>();     // each option's order, or its victim's OrderHandler
     readonly List<Transform> victimBalls = new List<Transform>(); // a steal's victim's scooter (null for an order)
     readonly List<Vector3> threats = new List<Vector3>();
@@ -172,6 +175,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
     /// <summary>Hands the scooter back to its pad</summary>
     public void Release()
     {
+        if (handler != null)
+            BotClaims.ReleaseSeat(OrderSync.SeatOf(handler));
         ReleaseDrift();
         if (driving != null && ReferenceEquals(driving.DriveInput, this))
             driving.DriveInput = null;
@@ -215,6 +220,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
         {
             FeatSync.Sank -= OnFell;
             FeatSync.Sank += OnFell;
+            // A new round: the contest rolls, races and hounds start afresh
+            BotClaims.Clear();
         }
         inRound = true;
 
@@ -969,12 +976,16 @@ public class BotDriver : MonoBehaviour, IDriveInput
         Skill = SkillNow();
 
         OrderManager orders = OrderManager.Instance;
+        orderSpots.Clear();
+        orderOptions.Clear();
         if (orders != null)
         {
             foreach (Order order in orders.ActiveOrders)
             {
                 if (!FreeToTake(order) || Barred(order))
                     continue;
+                orderSpots.Add(order.transform.position);
+                orderOptions.Add(options.Count);
                 options.Add(new BotOption
                 {
                     Kind = BotOptionKind.Order,
@@ -986,6 +997,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
                 victimBalls.Add(null);
             }
         }
+        MarkContested(position, mySeat, roster);
 
         if (roster != null)
         {
@@ -1005,7 +1017,9 @@ public class BotDriver : MonoBehaviour, IDriveInput
                     Golden = best.Value == Constants.OrderValue.Golden || best.IsLode,
                     Distance = Flat(ball.transform.position - position),
                     VictimLeads = other.Score >= leader,
-                    VictimBoosting = other.IsBoosting
+                    VictimBoosting = other.IsBoosting,
+                    VictimHuman = !slot.IsBot,
+                    Hounded = !slot.IsBot && BotClaims.HoundedByOther(slot.Index, mySeat)
                 });
                 targets.Add(other);
                 victimBalls.Add(ball.transform);
@@ -1028,6 +1042,50 @@ public class BotDriver : MonoBehaviour, IDriveInput
         Victim = chosen as OrderHandler;
         victimSeat = Victim != null ? OrderSync.SeatOf(Victim) : -1;
         chaseLimit = BotTactics.ChaseSeconds(situation);
+        ClaimPick(pick, mySeat, roster);
+    }
+
+    // The orders a human is making for that this bot may race them to (the contest is open and has room): their option's Contested
+    void MarkContested(Vector3 position, int mySeat, PlayerRoster roster)
+    {
+        if (roster == null || orderSpots.Count == 0)
+            return;
+        foreach (PlayerSlot slot in roster.Players)
+        {
+            if (slot.IsBot || slot.Index == mySeat || slot.Player == null)
+                continue;
+            BallDriving ball = slot.Player.GetComponentInChildren<BallDriving>(true);
+            if (ball == null)
+                continue;
+            Rigidbody body = ball.Sphere != null ? ball.Sphere.GetComponent<Rigidbody>() : null;
+            Vector3 humanPosition = ball.transform.position;
+            int heading = BotContest.HeadingFor(humanPosition, body != null ? body.velocity : Vector3.zero, orderSpots);
+            if (heading < 0)
+                continue;
+            int index = orderOptions[heading];
+            Order order = (Order)targets[index];
+            BotOption option = options[index];
+            if (BotClaims.ContestOpen(order.Key, () => UnityEngine.Random.value)
+                && BotContest.CanContest(option.Distance, Flat(orderSpots[heading] - humanPosition))
+                && BotClaims.HasRoom(order.Key, mySeat))
+            {
+                option.Contested = true;
+                options[index] = option;
+            }
+        }
+    }
+
+    // Takes up the places the pick calls for (racing for a package, hounding a human) and gives up the rest
+    void ClaimPick(int pick, int mySeat, PlayerRoster roster)
+    {
+        BotClaims.Leave(mySeat);
+        BotClaims.Unhound(mySeat);
+        if (pick < 0)
+            return;
+        if (options[pick].Contested && targets[pick] is Order order)
+            BotClaims.Join(order.Key, mySeat);
+        if (options[pick].VictimHuman && victimSeat >= 0)
+            BotClaims.Hound(mySeat, victimSeat);
     }
 
     // How well it drives: easing off ahead of the best human (a seat that isn't a bot), sharper behind; none seated, the base

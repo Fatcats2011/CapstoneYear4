@@ -53,5 +53,16 @@ namespace DoA.Tests
             Assert.Less(courier.BoostEvery, thief.BoostEvery);
             Assert.Less(courier.BoostEvery, hunter.BoostEvery);
         }
+
+        [Test]
+        public void Profiles_ContestBonus_CourierMost()
+        {
+            Assert.AreEqual(1.3f, BotPersonality.For(BotKind.Thief).ContestBonus);
+            Assert.AreEqual(1.3f, BotPersonality.For(BotKind.Hunter).ContestBonus);
+            Assert.AreEqual(1.8f, BotPersonality.For(BotKind.Courier).ContestBonus);
+            Assert.AreEqual(1f, BotPersonality.For(BotKind.Hunter).HumanBigAppetite);
+            Assert.AreEqual(0f, BotPersonality.For(BotKind.Thief).HumanBigAppetite);
+            Assert.AreEqual(0f, BotPersonality.For(BotKind.Courier).HumanBigAppetite);
+        }
     }
 }

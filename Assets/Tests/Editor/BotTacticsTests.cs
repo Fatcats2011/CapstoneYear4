@@ -229,5 +229,77 @@ namespace DoA.Tests
             Assert.Greater(BotTactics.ChaseSeconds(behind), BotTactics.ChaseSeconds(trailing));
             Assert.Less(BotTactics.ChaseSeconds(ahead), BotTactics.ChaseSeconds(trailing));
         }
+
+        static BotOption HumanSteal(int worth, float distance, bool golden = false, bool hounded = false)
+        {
+            return new BotOption { Kind = BotOptionKind.Steal, Worth = worth, Distance = distance, Golden = golden, VictimHuman = true, Hounded = hounded };
+        }
+
+        [Test]
+        public void Steal_HumanPreferredOverBot()
+        {
+            BotSituation s = Level(BotKind.Thief);
+            BotOption bot = Steal(StealValueRules.HARD, 20f);
+            Assert.Greater(BotTactics.Score(s, HumanSteal(StealValueRules.HARD, 20f)), BotTactics.Score(s, bot));
+        }
+
+        [Test]
+        public void Hunter_RobsAHumanCarryingBig_EvenWhenLevel()
+        {
+            BotSituation s = Level(BotKind.Hunter);
+            Assert.IsTrue(float.IsNegativeInfinity(BotTactics.Score(s, Steal(StealValueRules.HARD, 20f))), "a bot with a big one: not while level");
+            Assert.IsFalse(float.IsNegativeInfinity(BotTactics.Score(s, HumanSteal(StealValueRules.HARD, 20f))));
+            Assert.IsFalse(float.IsNegativeInfinity(BotTactics.Score(s, HumanSteal(50, 20f, golden: true))));
+        }
+
+        [Test]
+        public void Hunter_LeavesAHumanCarryingSmall_WhenLevel()
+        {
+            BotSituation s = Level(BotKind.Hunter);
+            Assert.IsTrue(float.IsNegativeInfinity(BotTactics.Score(s, HumanSteal(StealValueRules.HARD - 1, 20f))));
+        }
+
+        [Test]
+        public void Courier_NeverStealsFromHumans()
+        {
+            foreach (BotSituation s in new[] { Level(BotKind.Courier), Desperate(BotKind.Courier) })
+            {
+                Assert.IsTrue(float.IsNegativeInfinity(BotTactics.Score(s, HumanSteal(StealValueRules.HARD, 10f))));
+                Assert.IsTrue(float.IsNegativeInfinity(BotTactics.Score(s, HumanSteal(50, 10f, golden: true))));
+            }
+        }
+
+        [Test]
+        public void Hounded_OffLimits_UnlessDesperate()
+        {
+            Assert.IsTrue(float.IsNegativeInfinity(BotTactics.Score(Level(BotKind.Thief), HumanSteal(StealValueRules.HARD, 20f, hounded: true))));
+            Assert.IsFalse(float.IsNegativeInfinity(BotTactics.Score(Level(BotKind.Thief), HumanSteal(StealValueRules.HARD, 20f))));
+            Assert.IsFalse(float.IsNegativeInfinity(BotTactics.Score(Desperate(BotKind.Thief), HumanSteal(StealValueRules.HARD, 20f, hounded: true))));
+        }
+
+        [Test]
+        public void Contested_Order_ScoresHigher_MostForTheCourier()
+        {
+            BotKind[] kinds = { BotKind.Thief, BotKind.Hunter, BotKind.Courier };
+            float[] ratio = new float[3];
+            for (int i = 0; i < 3; i++)
+            {
+                BotOption plain = Order(30, 0f);
+                BotOption contested = plain;
+                contested.Contested = true;
+                BotSituation s = Level(kinds[i]);
+                ratio[i] = BotTactics.Score(s, contested) / BotTactics.Score(s, plain);
+                Assert.Greater(ratio[i], 1f);
+            }
+            Assert.Greater(ratio[2], ratio[0]);
+            Assert.Greater(ratio[2], ratio[1]);
+        }
+
+        [Test]
+        public void StealsOff_NoStealsFromHumans()
+        {
+            foreach (BotKind kind in new[] { BotKind.Thief, BotKind.Hunter, BotKind.Courier })
+                Assert.IsTrue(float.IsNegativeInfinity(BotTactics.Score(Level(kind, 0, false), HumanSteal(50, 5f, golden: true))), kind.ToString());
+        }
     }
 }

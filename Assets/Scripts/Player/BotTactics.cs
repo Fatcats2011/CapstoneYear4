@@ -22,6 +22,12 @@ public struct BotOption
     public bool VictimLeads;
     /// <summary>A steal: whether the victim is boosting (a hit would be a clash, not a steal)</summary>
     public bool VictimBoosting;
+    /// <summary>A steal: the victim is a human (not a bot)</summary>
+    public bool VictimHuman;
+    /// <summary>A steal: another bot already hounds this human</summary>
+    public bool Hounded;
+    /// <summary>An order: a human is heading for it, the contest is open and this bot may join the race</summary>
+    public bool Contested;
 }
 
 /// <summary>A CPU driver's own state, as BotTactics sees it</summary>
@@ -56,6 +62,8 @@ public static class BotTactics
     public const float BOOSTING_VICTIM = 0.2f;
     /// <summary>A rival further away than this (metres) is too far to catch at the same speed, unless they carry something golden</summary>
     public const float FURTHEST_STEAL = 60f;
+    /// <summary>A steal from a human scores this much more (the player should feel the bots)</summary>
+    public const float HUMAN_BONUS = 1.5f;
 
     /// <summary>How desperate a bot is: 0 level or leading, 1 at FULL_GAP behind the leader or more</summary>
     public static float Desperation(int myScore, int leaderScore)
@@ -80,13 +88,19 @@ public static class BotTactics
         float value = o.Worth * p.ValuePerPoint * (1f + d) + (o.Golden ? p.GoldenBonus : 0f);
         float distance = o.Distance * p.DistancePerMetre * (1f - 0.5f * d) * (Leads(s.MyScore, s.LeaderScore) ? 1.5f : 1f);
         if (o.Kind == BotOptionKind.Order)
-            return value - distance;
+            return (o.Contested ? value * p.ContestBonus : value) - distance;
 
         float appetite = p.StealAppetite + p.DesperateSteal * d;
+        // A human carrying something big draws a hunter even when it is level
+        if (o.VictimHuman && (o.Golden || o.Worth >= StealValueRules.HARD))
+            appetite = Mathf.Max(appetite, p.HumanBigAppetite);
+        // One bot at a time hounds a human, unless this one is desperate
+        if (o.Hounded && d < BotClaims.HOUND_DESPERATE)
+            return float.NegativeInfinity;
         // A golden order is big whatever its Worth (50, below an easy one's)
         if (!s.StealsOn || appetite <= 0f || (o.Worth < p.MinStealWorth && !o.Golden) || (o.Distance > FURTHEST_STEAL && !o.Golden))
             return float.NegativeInfinity;
-        return value * appetite * (o.VictimLeads ? LEADER_BONUS : 1f) * (o.VictimBoosting ? BOOSTING_VICTIM : 1f) - distance;
+        return value * appetite * (o.VictimLeads ? LEADER_BONUS : 1f) * (o.VictimBoosting ? BOOSTING_VICTIM : 1f) * (o.VictimHuman ? HUMAN_BONUS : 1f) - distance;
     }
 
     /// <summary>
