@@ -33,6 +33,12 @@ public struct Moment
     public float TimeLeft;
 
     public Vector3 Place;
+
+    /// <summary>A delivery's drop-off spot (Order.DropoffPoint) is known: DropOff holds it</summary>
+    public bool HasDropOff;
+
+    /// <summary>Where a delivery's customer stood, for the reel's drop-off marker</summary>
+    public Vector3 DropOff;
 }
 
 /// <summary>A stretch of the round worth replaying: the moments in it, scored</summary>
@@ -54,6 +60,17 @@ public class Clip
 
     /// <summary>The round clock when the clip starts</summary>
     public float TimeLeftAtStart;
+
+    /// <summary>What the key moment was</summary>
+    public MomentKind KeyKind;
+
+    /// <summary>The clip has a steal, and it is the key moment: the reel slows down on it</summary>
+    public bool Stolen;
+
+    /// <summary>The clip has a delivery with a known drop-off: DropOff holds its heaviest's</summary>
+    public bool HasDropOff;
+
+    public Vector3 DropOff;
 
     public double Length => End - Start;
 }
@@ -143,6 +160,24 @@ public static class HighlightRules
         return weight;
     }
 
+    /// <summary>A delivery, which may carry its drop-off spot</summary>
+    public static bool IsDelivery(MomentKind kind)
+    {
+        return kind == MomentKind.Delivery || kind == MomentKind.HardDelivery;
+    }
+
+    /// <summary>How a moment ranks as a clip's key before its weight is looked at: a golden steal, then a steal, then the rest</summary>
+    static int KeyRank(MomentKind kind)
+    {
+        return kind == MomentKind.GoldenSteal ? 2 : kind == MomentKind.Steal ? 1 : 0;
+    }
+
+    // A clip's key moment's rank: a clip without Stolen set ranks with the rest, whatever its KeyKind
+    static int KeyRank(Clip clip)
+    {
+        return clip.Stolen ? KeyRank(clip.KeyKind) : 0;
+    }
+
     static float Late(Moment m)
     {
         return m.TimeLeft <= LATE_SECONDS ? LATE_BONUS : 0f;
@@ -180,7 +215,9 @@ public static class HighlightRules
 
     /// <summary>
     /// Joins the moments into clips. A moment joins the open clip when it's within COMBO_WINDOW of the clip's last moment
-    /// and shares a seat with the clip; otherwise it starts a new one. The moments can come in any order.
+    /// and shares a seat with the clip; otherwise it starts a new one. The moments can come in any order. A clip's key
+    /// moment (its time, place and caption) is its first golden steal, else its first steal, else its heaviest moment;
+    /// its drop-off is its heaviest delivery's.
     /// </summary>
     public static List<Clip> Clips(IReadOnlyList<Moment> moments, GameMode mode = GameMode.Standard)
     {
@@ -201,8 +238,11 @@ public static class HighlightRules
         int count = 0;
         int mask = 0;
         float score = 0f;
-        int heaviest = 0;
+        int heaviest = 0; // the key moment so far
+        int heaviestRank = -1;
         float heaviestWeight = float.MinValue;
+        int dropOff = -1; // the heaviest delivery with a drop-off so far, or -1
+        float dropOffWeight = float.MinValue;
 
         for (int i = 0; i < sorted.Count; i++)
         {
@@ -211,24 +251,36 @@ public static class HighlightRules
             bool joins = count > 0 && m.Time - sorted[i - 1].Time <= COMBO_WINDOW && (mask & SeatsOf(m)) != 0;
             if (!joins)
             {
-                if (count > 0) clips.Add(Build(sorted, first, i - 1, mask, score * Mathf.Pow(COMBO_MULTIPLIER, count - 1), heaviest));
+                if (count > 0) clips.Add(Build(sorted, first, i - 1, mask, score * Mathf.Pow(COMBO_MULTIPLIER, count - 1), heaviest, dropOff));
                 first = i;
                 count = 0;
                 mask = 0;
                 score = 0f;
+                heaviestRank = -1;
                 heaviestWeight = float.MinValue;
+                dropOff = -1;
+                dropOffWeight = float.MinValue;
             }
 
             score += weight;
             count++;
             mask |= SeatsOf(m);
-            if (weight > heaviestWeight) { heaviestWeight = weight; heaviest = i; }
+
+            // a steal outranks any weight, and the first of a rank stays; the rest go by weight
+            int rank = KeyRank(m.Kind);
+            if (rank > heaviestRank || (rank == 0 && heaviestRank == 0 && weight > heaviestWeight))
+            {
+                heaviestRank = rank;
+                heaviestWeight = weight;
+                heaviest = i;
+            }
+            if (IsDelivery(m.Kind) && m.HasDropOff && weight > dropOffWeight) { dropOffWeight = weight; dropOff = i; }
         }
-        clips.Add(Build(sorted, first, sorted.Count - 1, mask, score * Mathf.Pow(COMBO_MULTIPLIER, count - 1), heaviest));
+        clips.Add(Build(sorted, first, sorted.Count - 1, mask, score * Mathf.Pow(COMBO_MULTIPLIER, count - 1), heaviest, dropOff));
         return clips;
     }
 
-    static Clip Build(List<Moment> moments, int first, int last, int mask, float score, int heaviest)
+    static Clip Build(List<Moment> moments, int first, int last, int mask, float score, int heaviest, int dropOff)
     {
         double start = moments[first].Time - LEAD;
         double end = moments[last].Time + TAIL;
@@ -247,61 +299,86 @@ public static class HighlightRules
             SeatsMask = mask,
             // the round clock counts down, so the start is earlier on the clock than the first moment by the lead
             TimeLeftAtStart = moments[first].TimeLeft + (float)(moments[first].Time - start),
+            KeyKind = key.Kind,
+            Stolen = KeyRank(key.Kind) > 0,
+            HasDropOff = dropOff >= 0,
+            DropOff = dropOff >= 0 ? moments[dropOff].DropOff : Vector3.zero,
         };
     }
 
     /// <summary>
     /// Chooses the clips for the reel. First each seat in <c>seats</c> gets its best clip if it scores PLAYER_MINIMUM or
     /// more (highest first, and only while the reel fits MAX_REEL), then the best of the rest that score GOOD_ENOUGH while
-    /// they fit. Clips that overlap are merged, so the reel's length is the union of what's chosen. Returned in time order.
+    /// they fit. Clips that overlap are merged, so the reel's length is the union of what's chosen, plus the slow motion
+    /// each steal gets (ShotDirector.SLOW_EXTRA). At most one clip is a fall in the water: a seat whose best clip is a
+    /// second one gets its next best that isn't, or none. Returned in time order.
     /// </summary>
     public static List<Clip> Pick(IReadOnlyList<Clip> clips, IEnumerable<int> seats)
     {
         var chosen = new List<Clip>();
         if (clips == null || clips.Count == 0) return chosen;
 
-        // each seat's best clip
-        var bests = new List<Clip>();
+        // each seat's clips that could be its one, best first
+        var choices = new List<List<Clip>>();
         foreach (int seat in seats)
         {
             int bit = Bit(seat);
-            Clip best = null;
+            var mine = new List<Clip>();
             foreach (Clip c in clips)
-                if ((c.SeatsMask & bit) != 0 && c.Score >= PLAYER_MINIMUM && (best == null || c.Score > best.Score))
-                    best = c;
-            if (best != null) bests.Add(best);
+                if ((c.SeatsMask & bit) != 0 && c.Score >= PLAYER_MINIMUM) mine.Add(c);
+            if (mine.Count == 0) continue;
+            mine.Sort((a, b) => b.Score.CompareTo(a.Score));
+            choices.Add(mine);
         }
-        bests.Sort((a, b) => b.Score.CompareTo(a.Score)); // List.Sort isn't stable, but equal scores can't change who is seen
-        foreach (Clip c in bests) TryAdd(chosen, c);
+
+        // the seat with the best clip goes first (List.Sort isn't stable, but equal scores can't change who is seen),
+        // and each gets its best that isn't a second fall in the water
+        choices.Sort((a, b) => b[0].Score.CompareTo(a[0].Score));
+        foreach (List<Clip> mine in choices)
+        {
+            Clip best = mine.Find(c => !SecondWater(chosen, c));
+            if (best != null) TryAdd(chosen, best);
+        }
 
         // fill up with the best of the rest
         var rest = new List<Clip>();
         foreach (Clip c in clips)
             if (c.Score >= GOOD_ENOUGH && !chosen.Contains(c)) rest.Add(c);
         rest.Sort((a, b) => b.Score.CompareTo(a.Score));
-        foreach (Clip c in rest) TryAdd(chosen, c);
+        foreach (Clip c in rest)
+            if (!SecondWater(chosen, c)) TryAdd(chosen, c);
 
         return Merge(chosen);
+    }
+
+    // A fall in the water when another is chosen already
+    static bool SecondWater(List<Clip> chosen, Clip c)
+    {
+        return c.Caption == Caption.Water && !chosen.Contains(c) && chosen.Exists(x => x.Caption == Caption.Water);
     }
 
     static void TryAdd(List<Clip> chosen, Clip c)
     {
         if (chosen.Contains(c)) return;
         chosen.Add(c);
-        if (UnionLength(chosen) > MAX_REEL + 1e-6) chosen.RemoveAt(chosen.Count - 1);
+        if (PlayLength(chosen) > MAX_REEL + 1e-6) chosen.RemoveAt(chosen.Count - 1);
     }
 
-    /// <summary>How many seconds the clips cover between them, overlaps counted once</summary>
-    static double UnionLength(List<Clip> clips)
+    /// <summary>
+    /// How many real seconds the clips take to play: what they cover between them (overlaps counted once), and each
+    /// merged clip with a steal its slow motion
+    /// </summary>
+    static double PlayLength(List<Clip> clips)
     {
         double total = 0;
-        foreach (Clip c in Merge(clips)) total += c.Length;
+        foreach (Clip c in Merge(clips)) total += c.Length + (c.Stolen ? ShotDirector.SLOW_EXTRA : 0f);
         return total;
     }
 
     /// <summary>
-    /// Clips that overlap in time become one: the whole range, scores added, seats combined, and the key moment and
-    /// caption of the higher-scoring one. Sorted by start; the clips given are left as they are.
+    /// Clips that overlap in time become one: the whole range, scores added, seats combined, the key moment and caption
+    /// of the one with a steal (a golden one first, else the earliest), else of the higher-scoring one, and the drop-off
+    /// of the higher-scoring one that has one. Sorted by start; the clips given are left as they are.
     /// </summary>
     static List<Clip> Merge(List<Clip> clips)
     {
@@ -310,7 +387,8 @@ public static class HighlightRules
 
         var merged = new List<Clip>();
         Clip open = null;
-        Clip openKey = null; // whichever merged clip scored highest so far
+        Clip openKey = null; // whichever merged clip's key moment leads so far
+        Clip openDropOff = null; // whichever merged clip with a drop-off scored highest so far
         foreach (Clip c in sorted)
         {
             if (open != null && c.Start < open.End)
@@ -318,12 +396,21 @@ public static class HighlightRules
                 open.End = System.Math.Max(open.End, c.End);
                 open.Score += c.Score;
                 open.SeatsMask |= c.SeatsMask;
-                if (c.Score > openKey.Score)
+                int rank = KeyRank(c), keyRank = KeyRank(openKey);
+                if (rank > keyRank || (rank == 0 && keyRank == 0 && c.Score > openKey.Score))
                 {
                     openKey = c;
                     open.KeyTime = c.KeyTime;
                     open.KeyPlace = c.KeyPlace;
                     open.Caption = c.Caption;
+                    open.KeyKind = c.KeyKind;
+                    open.Stolen = c.Stolen;
+                }
+                if (c.HasDropOff && (openDropOff == null || c.Score > openDropOff.Score))
+                {
+                    openDropOff = c;
+                    open.HasDropOff = true;
+                    open.DropOff = c.DropOff;
                 }
                 continue;
             }
@@ -332,8 +419,10 @@ public static class HighlightRules
             {
                 Start = c.Start, End = c.End, KeyTime = c.KeyTime, Score = c.Score, Caption = c.Caption,
                 SeatsMask = c.SeatsMask, KeyPlace = c.KeyPlace, TimeLeftAtStart = c.TimeLeftAtStart,
+                KeyKind = c.KeyKind, Stolen = c.Stolen, HasDropOff = c.HasDropOff, DropOff = c.DropOff,
             };
             openKey = c;
+            openDropOff = c.HasDropOff ? c : null;
             merged.Add(open);
         }
         return merged;

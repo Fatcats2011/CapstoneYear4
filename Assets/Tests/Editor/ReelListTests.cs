@@ -28,7 +28,7 @@ namespace DoA.Tests
             return new ReelClip
             {
                 Start = start, End = start + 4.0, KeyTime = start + 2.0, SeatsMask = 0b0101, Caption = Caption.Water,
-                TimeLeftAtStart = 61.5f,
+                TimeLeftAtStart = 61.5f, Stolen = true, HasDropOff = true, DropOff = new Vector3(4f, 0.5f, -6f),
                 Shots = new[] { AShot(ShotKind.Low, start, 1f), AShot(ShotKind.Behind, start + 1.7, ShotDirector.PEAK_SPEED) },
             };
         }
@@ -77,6 +77,9 @@ namespace DoA.Tests
             Assert.AreEqual(0b0101, clip.SeatsMask);
             Assert.AreEqual(Caption.Water, clip.Caption);
             Assert.AreEqual(61.5f, clip.TimeLeftAtStart);
+            Assert.IsTrue(clip.Stolen);
+            Assert.IsTrue(clip.HasDropOff);
+            Assert.AreEqual(new Vector3(4f, 0.5f, -6f), clip.DropOff);
             ReelShot peak = clip.Shots[1];
             Assert.AreEqual(ShotKind.Behind, peak.Kind);
             Assert.AreEqual(31.7, peak.Cut);
@@ -85,6 +88,41 @@ namespace DoA.Tests
             Assert.AreEqual(new Vector3(0f, 3f, -7f), peak.Offset);
             Assert.AreEqual(0b0110, peak.FramedMask);
             Assert.AreEqual(ShotDirector.PEAK_SPEED, peak.Speed);
+        }
+
+        [Test]
+        public void Equals_SeesTheStealAndTheDropOff()
+        {
+            Assert.AreNotEqual(AList(), Broken((ref ReelList l) => l.Clips[0].Stolen = false));
+            Assert.AreNotEqual(AList(), Broken((ref ReelList l) => l.Clips[0].HasDropOff = false));
+            Assert.AreNotEqual(AList(), Broken((ref ReelList l) => l.Clips[0].DropOff = Vector3.zero));
+        }
+
+        [Test]
+        public void From_CarriesTheStealAndTheDropOff()
+        {
+            var clips = new System.Collections.Generic.List<Clip>
+            {
+                new Clip { Start = 2, End = 6, KeyTime = 4, Score = 5, SeatsMask = 1, Caption = Caption.Delivery, KeyKind = MomentKind.Delivery, HasDropOff = true, DropOff = new Vector3(7f, 0f, 8f) },
+                new Clip { Start = 10, End = 14, KeyTime = 12, Score = 8, SeatsMask = 1, Caption = Caption.Theft, KeyKind = MomentKind.Steal, Stolen = true },
+            };
+
+            ReelList list = ReelList.From(clips, new ShotDirector(new ReelRecording(10), (a, b) => true), 50);
+
+            Assert.IsTrue(list.Clips[0].HasDropOff);
+            Assert.AreEqual(new Vector3(7f, 0f, 8f), list.Clips[0].DropOff);
+            Assert.IsFalse(list.Clips[0].Stolen);
+            Assert.IsTrue(list.Clips[1].Stolen);
+            Assert.IsFalse(list.Clips[1].HasDropOff);
+        }
+
+        [Test]
+        public void Sane_RejectsADropOffOutsideTheWorld()
+        {
+            Assert.IsFalse(NetChecks.Sane(Broken((ref ReelList l) => l.Clips[0].DropOff = new Vector3(float.NaN, 0f, 0f))));
+            Assert.IsFalse(NetChecks.Sane(Broken((ref ReelList l) => l.Clips[0].DropOff = new Vector3(0f, float.PositiveInfinity, 0f))));
+            Assert.IsFalse(NetChecks.Sane(Broken((ref ReelList l) => l.Clips[0].DropOff = new Vector3(0f, 0f, NetChecks.WORLD_EXTENT * 2f))));
+            Assert.IsTrue(NetChecks.Sane(Broken((ref ReelList l) => l.Clips[0].DropOff = new Vector3(-300f, 12f, 450f))));
         }
 
         [Test]

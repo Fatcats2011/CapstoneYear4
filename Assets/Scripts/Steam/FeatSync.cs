@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 /// <summary>
 /// What players do, on its way out of the game code, for achievements. SteamFeatures counts them (MatchFeats). See
@@ -11,6 +12,12 @@ public static class FeatSync
 {
     /// <summary>A player (their seat) delivered an order, and what it was worth</summary>
     public static event Action<int, Constants.OrderValue> Delivered;
+
+    /// <summary>
+    /// The machine that runs the rules: where a player (their seat) just delivered, the order's drop-off spot. Raised
+    /// right after Delivered for the same delivery (for the highlight reel)
+    /// </summary>
+    public static event Action<int, Vector3> DroppedOff;
 
     /// <summary>A player (their seat) stole an order, and whether it was the golden order</summary>
     public static event Action<int, bool> Stole;
@@ -48,6 +55,14 @@ public static class FeatSync
     public static void Deliver(int seat, Constants.OrderValue value)
     {
         Delivered?.Invoke(seat, value);
+    }
+
+    /// <summary>
+    /// A player (their seat) delivered an order at its drop-off spot
+    /// </summary>
+    public static void DropOff(int seat, Vector3 spot)
+    {
+        DroppedOff?.Invoke(seat, spot);
     }
 
     /// <summary>
@@ -114,6 +129,7 @@ public static class FeatSync
         Struck = null;
         Bumped = null;
         Delivered = null;
+        DroppedOff = null;
         Stole = null;
         Learnt = null;
         Fell = null;

@@ -7,7 +7,8 @@ using UnityEngine.VFX;
 /// <summary>
 /// The highlight reel playing on this machine: stand-in scooters act out the recording (ReelRecording) under one
 /// full-screen camera placed by each clip's shots (ShotDirector), with the hidden-camera overlay (ReelOverlay) and the
-/// cutscene's skip vote (CutsceneSkip) on top. The real players are hidden (their renderers and HUD switched off, then
+/// cutscene's skip vote (CutsceneSkip) on top. A clip with a delivery shows its drop-off, as the game's beacon marks
+/// one. The real players are hidden (their renderers and HUD switched off, then
 /// back) and left as they are. Built in the active scene, so a scene load ends it. End restores everything.
 /// See docs/superpowers/specs/2026-10-28-highlight-reel-design.md
 /// </summary>
@@ -18,6 +19,14 @@ public class HighlightReel : MonoBehaviour
     const float TRAIL_WIDTH = 0.35f;
     const float PARCEL_SIZE = 0.4f;
     static readonly Vector3 PARCEL_OFFSET = new Vector3(0f, 1.1f, -0.5f); // over the basket, from the scooter model
+
+    // The drop-off column, when there's no beacon to copy: metres, and how much brighter its glow is than its colour
+    const float COLUMN_HEIGHT = 12f;
+    const float COLUMN_WIDTH = 0.6f;
+    const float COLUMN_GLOW = 2f;
+
+    /// <summary>The drop-off beam's main colour on the game's beacon (OrderBeacon, the last of its mainColors), for the column</summary>
+    static readonly Color DROP_OFF_COLOUR = Color.white;
 
     /// <summary>Seconds the camera's aim takes to ease onto the action (critically damped): long enough to smooth the bounces, short enough to keep up</summary>
     internal const float AIM_SMOOTH_TIME = 0.4f;
@@ -50,6 +59,9 @@ public class HighlightReel : MonoBehaviour
 
     internal Camera Camera { get; private set; }
 
+    /// <summary>The drop-off marker, shown during a clip with a delivery (null: no clip has one)</summary>
+    internal GameObject DropOffMarker { get; private set; }
+
     ReelList list;
     ReelRecording recording;
     ReelOverlay overlay;
@@ -57,6 +69,7 @@ public class HighlightReel : MonoBehaviour
     readonly Actor[] standIns = new Actor[Constants.MAX_PLAYERS];
     readonly List<Renderer> hiddenRenderers = new List<Renderer>();
     readonly List<Behaviour> hiddenParts = new List<Behaviour>(); // the HUD's canvases, the headlights and logo decals
+    readonly List<Material> madeMaterials = new List<Material>(); // the drop-off column's glow
     bool restored;
     int clipShown = -1;
     int shotShown = -1;
@@ -78,6 +91,7 @@ public class HighlightReel : MonoBehaviour
             reel.list = list;
             reel.recording = recording;
             reel.BuildStandIns(); // before hiding: the copies take each renderer's on or off from the live look
+            reel.BuildDropOff();
             reel.HidePlayers();
             reel.BuildCamera();
             reel.overlay = ReelOverlay.Build(holder.transform);
@@ -200,6 +214,7 @@ public class HighlightReel : MonoBehaviour
         Clock = time;
         ReelClip clip = list.Clips[index];
         bool cut = index != clipShown;
+        ShowDropOff(clip);
         for (int seat = 0; seat < standIns.Length; seat++)
         {
             if (standIns[seat] != null)
@@ -458,6 +473,12 @@ public class HighlightReel : MonoBehaviour
             if (standIn != null && standIn.ParcelMaterial != null)
                 Destroy(standIn.ParcelMaterial);
         }
+        foreach (Material material in madeMaterials)
+        {
+            if (material != null)
+                Destroy(material);
+        }
+        madeMaterials.Clear();
     }
 
     void BuildCamera()
@@ -528,21 +549,172 @@ public class HighlightReel : MonoBehaviour
         return standIn;
     }
 
-    // Only the look stays: no scripts, physics, animation, sound or effects, and no order the player carried
-    static void Strip(GameObject copy)
+    // The drop-off marker, when a clip has a delivery: from one of the scene's order beacons (they stay in the scene,
+    // put out, after the round's orders are erased), hidden until a clip with a drop-off shows
+    void BuildDropOff()
+    {
+        bool any = false;
+        foreach (ReelClip clip in list.Clips)
+            any |= clip.HasDropOff;
+        if (!any)
+            return;
+
+        DropOffMarker = BuildDropOffMarker(SceneBeacon(), transform, madeMaterials);
+        DropOffMarker.SetActive(false);
+    }
+
+    static OrderBeacon SceneBeacon()
+    {
+        foreach (OrderBeacon beacon in FindObjectsByType<OrderBeacon>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (beacon != null && beacon.beaconFX != null && beacon.gameObject.scene.IsValid())
+                return beacon;
+        }
+        return null;
+    }
+
+    // The marker stands on the clip's drop-off, and only in a clip with one
+    void ShowDropOff(ReelClip clip)
+    {
+        if (DropOffMarker == null)
+            return;
+        if (clip.HasDropOff)
+            DropOffMarker.transform.position = clip.DropOff;
+        if (DropOffMarker.activeSelf != clip.HasDropOff)
+            DropOffMarker.SetActive(clip.HasDropOff);
+    }
+
+    /// <summary>
+    /// A drop-off marker at the parent's origin: a copy of the order beacon as the game shows a drop-off (its beam in the
+    /// beacon's drop-off colours, and its customer waiting), stripped of its scripts and physics as the stand-ins are;
+    /// with no beacon, a column glowing in the drop-off colour (its material goes in made, for the caller to destroy).
+    /// The beacon's flame is left off: it is fitted to the ground where the beacon last stood. The beacon is left as it is
+    /// </summary>
+    internal static GameObject BuildDropOffMarker(OrderBeacon beacon, Transform parent, List<Material> made = null)
+    {
+        if (beacon == null || beacon.beaconFX == null)
+            return DropOffColumn(parent, made);
+
+        // Copies are made under an inactive holder, so none of their scripts wake before they're stripped
+        GameObject staging = new GameObject("Staging");
+        staging.SetActive(false);
+        staging.transform.SetParent(parent, false);
+        try
+        {
+            GameObject marker = Instantiate(beacon.gameObject, staging.transform, false);
+            marker.name = "Drop-off";
+            marker.transform.localPosition = Vector3.zero;
+            marker.transform.localRotation = Quaternion.identity;
+
+            VisualEffect beam = Part(beacon.beaconFX.transform, beacon.transform, marker.transform).GetComponent<VisualEffect>();
+            beam.gameObject.SetActive(true);
+            beam.enabled = true;
+            if (beam.HasVector4("MainColor"))
+                beam.SetVector4("MainColor", beacon.DropoffMainColor);
+            if (beam.HasVector4("SubColor"))
+                beam.SetVector4("SubColor", beacon.DropoffSubColor);
+
+            if (beacon.Flame != null)
+            {
+                Transform flame = Twin(beacon.Flame.transform, beacon.transform, marker.transform);
+                if (flame != null)
+                    flame.gameObject.SetActive(false);
+            }
+
+            // The customer stands on the spot (SetDropoff); a put-out beacon has sent it off on its own
+            if (beacon.Customer != null)
+            {
+                Transform customer = Part(beacon.Customer.transform, beacon.transform, marker.transform);
+                customer.name = beacon.Customer.name;
+                customer.gameObject.SetActive(true);
+                customer.position = marker.transform.position;
+            }
+
+            Strip(marker, true);
+
+            // The beam was on its carrier's own layer: every part on the default one, which the reel's camera draws
+            foreach (Transform part in marker.GetComponentsInChildren<Transform>(true))
+                part.gameObject.layer = 0;
+            marker.transform.SetParent(parent, false);
+            return marker;
+        }
+        finally
+        {
+            DestroyImmediate(staging);
+        }
+    }
+
+    // The copy of a part of the original: the matching part of the copy if it is under the original, else a copy of its
+    // own made under the copy
+    static Transform Part(Transform part, Transform original, Transform copy)
+    {
+        Transform twin = Twin(part, original, copy);
+        return twin != null ? twin : Instantiate(part.gameObject, copy, false).transform;
+    }
+
+    // The part of a copy at the same place (sibling by sibling) as a part of the original, or null if it isn't under it
+    static Transform Twin(Transform part, Transform original, Transform copy)
+    {
+        var path = new List<int>();
+        for (Transform at = part; at != original; at = at.parent)
+        {
+            if (at == null)
+                return null;
+            path.Add(at.GetSiblingIndex());
+        }
+
+        Transform twin = copy;
+        for (int i = path.Count - 1; i >= 0; i--)
+        {
+            if (path[i] >= twin.childCount)
+                return null;
+            twin = twin.GetChild(path[i]);
+        }
+        return twin;
+    }
+
+    // No beacon to copy: a tall thin column glowing in the drop-off beam's colour
+    static GameObject DropOffColumn(Transform parent, List<Material> made)
+    {
+        GameObject marker = new GameObject("Drop-off");
+        marker.transform.SetParent(parent, false);
+
+        GameObject column = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        column.name = "Glow";
+        DestroyImmediate(column.GetComponent<Collider>());
+        column.transform.SetParent(marker.transform, false);
+        column.transform.localScale = new Vector3(COLUMN_WIDTH, COLUMN_HEIGHT / 2f, COLUMN_WIDTH); // a cylinder is 2 m tall
+        column.transform.localPosition = Vector3.up * (COLUMN_HEIGHT / 2f);
+
+        Renderer renderer = column.GetComponent<Renderer>();
+        var glow = new Material(renderer.sharedMaterial) { name = "Drop-off Glow", color = DROP_OFF_COLOUR };
+        glow.EnableKeyword("_EMISSION");
+        glow.SetColor("_EmissionColor", DROP_OFF_COLOUR * COLUMN_GLOW);
+        renderer.sharedMaterial = glow;
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        made?.Add(glow);
+        return marker;
+    }
+
+    // Only the look stays: no scripts, physics, animation, sound or effects (keepEffects: the visual effects stay, as
+    // the drop-off's beam), and no order the player carried
+    static void Strip(GameObject copy, bool keepEffects = false)
     {
         foreach (Order order in copy.GetComponentsInChildren<Order>(true))
         {
             if (order != null && order.gameObject != copy)
                 DestroyImmediate(order.gameObject);
         }
-        foreach (ParticleSystem particles in copy.GetComponentsInChildren<ParticleSystem>(true))
-            particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        if (!keepEffects)
+        {
+            foreach (ParticleSystem particles in copy.GetComponentsInChildren<ParticleSystem>(true))
+                particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
 
         var doomed = new List<Component>();
         foreach (Component part in copy.GetComponentsInChildren<Component>(true))
         {
-            if (Doomed(part))
+            if (Doomed(part) && !(keepEffects && part is VisualEffect))
                 doomed.Add(part);
         }
 

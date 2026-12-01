@@ -28,6 +28,18 @@ public class OrderBeacon : MonoBehaviour
     [SerializeField][ColorUsage(true, true)] private Color[] subColors;
     private Color cachedMain, cachedSub;
 
+    /// <summary>The beam's main colour at a drop-off (the last of mainColors; white with none set)</summary>
+    internal Color DropoffMainColor { get { return mainColors != null && mainColors.Length > 0 ? mainColors[mainColors.Length - 1] : Color.white; } }
+
+    /// <summary>The beam's second colour at a drop-off (the last of subColors; white with none set)</summary>
+    internal Color DropoffSubColor { get { return subColors != null && subColors.Length > 0 ? subColors[subColors.Length - 1] : Color.white; } }
+
+    /// <summary>The ghost waiting at the drop-off</summary>
+    internal OrderGhost Customer { get { return customer; } }
+
+    /// <summary>The flame on the ground under the beam</summary>
+    internal MeshRenderer Flame { get { return dissolveRend; } }
+
     [Header("Flame Logic")]
     [SerializeField] private MeshRenderer dissolveRend;
     [SerializeField] private Color[] flameColors;

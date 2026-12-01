@@ -16,6 +16,14 @@ public struct ReelClip : INetworkSerializable
     /// <summary>The round clock when the clip starts, for the caption's time</summary>
     public float TimeLeftAtStart;
 
+    /// <summary>The clip's key moment is a steal: its slow motion is kept when other slow shots are dropped (HighlightDirector.Playable)</summary>
+    public bool Stolen;
+
+    /// <summary>The clip has a delivery: the reel marks its drop-off spot, DropOff</summary>
+    public bool HasDropOff;
+
+    public Vector3 DropOff;
+
     public ReelShot[] Shots;
 
     /// <summary>
@@ -122,6 +130,11 @@ public struct ReelClip : INetworkSerializable
         }
         for (int i = 0; i < count; i++)
             serializer.SerializeValue(ref Shots[i]);
+
+        // After the shots, so the clip's first bytes keep their places
+        serializer.SerializeValue(ref Stolen);
+        serializer.SerializeValue(ref HasDropOff);
+        serializer.SerializeValue(ref DropOff);
     }
 }
 
@@ -163,6 +176,9 @@ public struct ReelList : INetworkSerializable, IEquatable<ReelList>
                 SeatsMask = (byte)clip.SeatsMask,
                 Caption = clip.Caption,
                 TimeLeftAtStart = clip.TimeLeftAtStart,
+                Stolen = clip.Stolen,
+                HasDropOff = clip.HasDropOff,
+                DropOff = clip.DropOff,
                 Shots = shots.ToArray(),
             };
             reel.Clips[i] = entry;
@@ -241,7 +257,8 @@ public struct ReelList : INetworkSerializable, IEquatable<ReelList>
     static bool SameClip(ReelClip a, ReelClip b)
     {
         if (a.Start != b.Start || a.End != b.End || a.KeyTime != b.KeyTime || a.SeatsMask != b.SeatsMask
-            || a.Caption != b.Caption || a.TimeLeftAtStart != b.TimeLeftAtStart)
+            || a.Caption != b.Caption || a.TimeLeftAtStart != b.TimeLeftAtStart || a.Stolen != b.Stolen
+            || a.HasDropOff != b.HasDropOff || a.DropOff != b.DropOff)
             return false;
         int mine = a.Shots != null ? a.Shots.Length : 0;
         int theirs = b.Shots != null ? b.Shots.Length : 0;

@@ -226,5 +226,245 @@ namespace DoA.Tests
             Assert.AreEqual(Caption.Theft, picked[0].Caption, "keeps the higher-scoring clip's caption");
             Assert.AreEqual(12.0, picked[0].KeyTime, 1e-6);
         }
+
+        // ---- Steals are the key moment, and slow down ----
+
+        [Test]
+        public void Clips_ASteal_IsTheKeyMoment_OverAHeavierOne()
+        {
+            var moments = new List<Moment>
+            {
+                M(MomentKind.Steal, 10, 0, 1),
+                M(MomentKind.LastCaught, 11, 0, 1), // 12, heavier than the steal's 8
+            };
+            List<Clip> clips = HighlightRules.Clips(moments, GameMode.Infection);
+
+            Assert.AreEqual(1, clips.Count);
+            Assert.AreEqual(Caption.Theft, clips[0].Caption);
+            Assert.AreEqual(10.0, clips[0].KeyTime, 1e-6);
+            Assert.AreEqual(MomentKind.Steal, clips[0].KeyKind);
+            Assert.IsTrue(clips[0].Stolen);
+        }
+
+        [Test]
+        public void Clips_AGoldenSteal_OutranksASteal()
+        {
+            var moments = new List<Moment>
+            {
+                M(MomentKind.Steal, 10, 0, 1, 0f, 20f), // rush hour in Gold Rush: 12, heavier than the golden steal's 10
+                M(MomentKind.GoldenSteal, 12, 1, 0, 0f, 18f),
+            };
+            List<Clip> clips = HighlightRules.Clips(moments, GameMode.GoldRush);
+
+            Assert.AreEqual(1, clips.Count);
+            Assert.AreEqual(12.0, clips[0].KeyTime, 1e-6);
+            Assert.AreEqual(MomentKind.GoldenSteal, clips[0].KeyKind);
+            Assert.IsTrue(clips[0].Stolen);
+        }
+
+        [Test]
+        public void Clips_SeveralSteals_TheFirstIsTheKey()
+        {
+            var moments = new List<Moment>
+            {
+                M(MomentKind.Steal, 10, 0, 1, 0f, 60f), // 8
+                M(MomentKind.Steal, 12, 1, 0, 0f, 20f), // rush hour: 12
+            };
+            List<Clip> clips = HighlightRules.Clips(moments, GameMode.GoldRush);
+
+            Assert.AreEqual(1, clips.Count);
+            Assert.AreEqual(10.0, clips[0].KeyTime, 1e-6);
+        }
+
+        [Test]
+        public void Clips_NoSteal_IsNotStolen()
+        {
+            List<Clip> clips = HighlightRules.Clips(new List<Moment> { M(MomentKind.Clash, 10, 0, 1) });
+
+            Assert.IsFalse(clips[0].Stolen);
+            Assert.AreEqual(Caption.Collision, clips[0].Caption);
+        }
+
+        [Test]
+        public void Pick_OverlappingClips_TheStealIsTheKey_ThoughTheOtherScoresHigher()
+        {
+            var steal = new Clip { Start = 10, End = 15, KeyTime = 12, Score = 6, SeatsMask = 1, Caption = Caption.Theft, KeyKind = MomentKind.Steal, Stolen = true };
+            var crown = new Clip { Start = 13, End = 18, KeyTime = 14, Score = 9, SeatsMask = 2, Caption = Caption.Crown, KeyKind = MomentKind.CrownTaken };
+            List<Clip> picked = HighlightRules.Pick(new List<Clip> { steal, crown }, new[] { 0, 1 });
+
+            Assert.AreEqual(1, picked.Count);
+            Assert.AreEqual(Caption.Theft, picked[0].Caption);
+            Assert.AreEqual(12.0, picked[0].KeyTime, 1e-6);
+            Assert.IsTrue(picked[0].Stolen);
+        }
+
+        static Clip Steal(double start, double end, float score, int seat)
+        {
+            Clip clip = C(start, end, score, seat);
+            clip.KeyKind = MomentKind.Steal;
+            clip.Stolen = true;
+            return clip;
+        }
+
+        [Test]
+        public void SlowExtra_IsWhatAWholeSlowStretchAdds()
+        {
+            Assert.AreEqual(ShotDirector.PEAK_LENGTH * (1f / ShotDirector.PEAK_SPEED - 1f), ShotDirector.SLOW_EXTRA, 1e-6f);
+            Assert.AreEqual(1.5f, ShotDirector.SLOW_EXTRA, 1e-6f);
+        }
+
+        [Test]
+        public void Pick_CountsEachStealsSlowMotion_InTheReelsLength()
+        {
+            // Four 5 s steal clips: 20 s of recording, but each plays 1.5 s longer slowed down
+            var clips = new List<Clip>();
+            for (int i = 0; i < 4; i++) clips.Add(Steal(i * 10, i * 10 + 5, 10, i % 2));
+            List<Clip> picked = HighlightRules.Pick(clips, new[] { 0, 1 });
+
+            Assert.AreEqual(3, picked.Count, "the fourth would play past MAX_REEL");
+            double played = Total(picked) + picked.Count * ShotDirector.SLOW_EXTRA;
+            Assert.LessOrEqual(played, HighlightRules.MAX_REEL + 1e-6);
+        }
+
+        [Test]
+        public void Pick_ManyStealsFromMoments_PlaysWithinTheReel()
+        {
+            var moments = new List<Moment>();
+            for (int i = 0; i < 12; i++) moments.Add(M(MomentKind.Steal, 10 + i * 10, i % 4, (i + 1) % 4));
+            List<Clip> picked = HighlightRules.Pick(HighlightRules.Clips(moments), new[] { 0, 1, 2, 3 });
+
+            Assert.Greater(picked.Count, 0);
+            double played = 0;
+            foreach (Clip c in picked)
+            {
+                Assert.IsTrue(c.Stolen);
+                played += c.Length + ShotDirector.SLOW_EXTRA;
+            }
+            Assert.LessOrEqual(played, HighlightRules.MAX_REEL + 1e-6);
+        }
+
+        // ---- At most one fall in the water ----
+
+        static Clip Water(double start, double end, float score, int seat)
+        {
+            Clip clip = C(start, end, score, seat);
+            clip.Caption = Caption.Water;
+            clip.KeyKind = MomentKind.Fall;
+            return clip;
+        }
+
+        static Clip Delivery(double start, double end, float score, int seat)
+        {
+            Clip clip = C(start, end, score, seat);
+            clip.Caption = Caption.Delivery;
+            clip.KeyKind = MomentKind.Delivery;
+            return clip;
+        }
+
+        static int WaterCount(List<Clip> clips)
+        {
+            return clips.FindAll(c => c.Caption == Caption.Water).Count;
+        }
+
+        [Test]
+        public void Pick_Filling_TakesOneFallInTheWaterAtMost()
+        {
+            var clips = new List<Clip> { Water(0, 3, 10, 0), Water(10, 13, 9, 0), Water(20, 23, 8, 0), Delivery(30, 33, 6, 0) };
+            List<Clip> picked = HighlightRules.Pick(clips, new[] { 0 });
+
+            Assert.AreEqual(1, WaterCount(picked), "one fall in the water");
+            Assert.AreEqual(0.0, picked.Find(c => c.Caption == Caption.Water).Start, 1e-6, "the best one");
+            Assert.IsTrue(picked.Exists(c => c.Caption == Caption.Delivery), "the room goes to something else");
+        }
+
+        [Test]
+        public void Pick_ASeatsBestIsASecondFall_ItGetsItsNextBestInstead()
+        {
+            var clips = new List<Clip> { Water(0, 3, 10, 0), Water(10, 13, 8, 1), Delivery(20, 23, 4, 1) };
+            List<Clip> picked = HighlightRules.Pick(clips, new[] { 0, 1 });
+
+            Assert.AreEqual(1, WaterCount(picked));
+            Assert.AreEqual(0.0, picked.Find(c => c.Caption == Caption.Water).Start, 1e-6, "the higher-scoring fall");
+            Assert.IsTrue(picked.Exists(c => c.Caption == Caption.Delivery && (c.SeatsMask & 2) != 0), "seat 1 is seen delivering instead");
+        }
+
+        [Test]
+        public void Pick_ASeatWithOnlyASecondFall_GetsNone()
+        {
+            var clips = new List<Clip> { Water(0, 3, 10, 0), Water(10, 13, 8, 1) };
+            List<Clip> picked = HighlightRules.Pick(clips, new[] { 0, 1 });
+
+            Assert.AreEqual(1, picked.Count);
+            Assert.AreEqual(1, WaterCount(picked));
+            Assert.AreEqual(1, picked[0].SeatsMask, "seat 0's fall");
+        }
+
+        // ---- Drop-offs ----
+
+        static Moment Delivered(MomentKind kind, double time, int seat, Vector3 spot, float timeLeft = 100f)
+        {
+            Moment m = M(kind, time, seat, -1, 0f, timeLeft);
+            m.HasDropOff = true;
+            m.DropOff = spot;
+            return m;
+        }
+
+        [Test]
+        public void Clips_ADelivery_CarriesItsDropOff()
+        {
+            var moments = new List<Moment>
+            {
+                Delivered(MomentKind.Delivery, 10, 0, new Vector3(5, 0, 5)),
+                M(MomentKind.Steal, 30, 1, 2),
+            };
+            List<Clip> clips = HighlightRules.Clips(moments);
+
+            Assert.IsTrue(clips[0].HasDropOff);
+            Assert.AreEqual(new Vector3(5, 0, 5), clips[0].DropOff);
+            Assert.IsFalse(clips[1].HasDropOff, "a clip with no delivery has no drop-off");
+        }
+
+        [Test]
+        public void Clips_TwoDeliveries_TheHeaviestsDropOff()
+        {
+            var moments = new List<Moment>
+            {
+                Delivered(MomentKind.Delivery, 10, 0, new Vector3(5, 0, 5)),
+                Delivered(MomentKind.HardDelivery, 12, 0, new Vector3(9, 0, 9)),
+                Delivered(MomentKind.Delivery, 13, 0, new Vector3(1, 0, 1)),
+            };
+            List<Clip> clips = HighlightRules.Clips(moments);
+
+            Assert.AreEqual(1, clips.Count);
+            Assert.AreEqual(new Vector3(9, 0, 9), clips[0].DropOff);
+        }
+
+        [Test]
+        public void Clips_AStealAndADelivery_StealIsKey_DropOffStays()
+        {
+            var moments = new List<Moment>
+            {
+                M(MomentKind.Steal, 10, 0, 1),
+                Delivered(MomentKind.HardDelivery, 12, 0, new Vector3(9, 0, 9), 5f),
+            };
+            List<Clip> clips = HighlightRules.Clips(moments);
+
+            Assert.AreEqual(1, clips.Count);
+            Assert.AreEqual(Caption.Theft, clips[0].Caption);
+            Assert.IsTrue(clips[0].HasDropOff);
+            Assert.AreEqual(new Vector3(9, 0, 9), clips[0].DropOff);
+        }
+
+        [Test]
+        public void Pick_OverlappingClips_KeepTheDropOff()
+        {
+            var steal = new Clip { Start = 10, End = 15, KeyTime = 12, Score = 10, SeatsMask = 1, Caption = Caption.Theft, KeyKind = MomentKind.Steal, Stolen = true };
+            var delivery = new Clip { Start = 13, End = 18, KeyTime = 14, Score = 6, SeatsMask = 2, Caption = Caption.Delivery, KeyKind = MomentKind.Delivery, HasDropOff = true, DropOff = new Vector3(3, 0, 4) };
+            List<Clip> picked = HighlightRules.Pick(new List<Clip> { steal, delivery }, new[] { 0, 1 });
+
+            Assert.AreEqual(1, picked.Count);
+            Assert.IsTrue(picked[0].HasDropOff);
+            Assert.AreEqual(new Vector3(3, 0, 4), picked[0].DropOff);
+        }
     }
 }

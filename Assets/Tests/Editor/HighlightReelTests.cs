@@ -6,6 +6,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityEngine.VFX;
 
 namespace DoA.Tests
 {
@@ -136,6 +137,159 @@ namespace DoA.Tests
             Assert.AreEqual(clips.Length, playable.Clips.Length);
             foreach (ReelClip clip in playable.Clips)
                 Assert.AreEqual(1, clip.Shots.Length, "no peak shots");
+        }
+
+        [Test]
+        public void Playable_OverTheReelCap_DropsOtherPeaksFirst_KeepsTheStealsSlowMotion()
+        {
+            // Four 4 s clips, each with a half-speed peak adding 1.5 s: 22 s. The first is a steal's: dropping the other
+            // three peaks plays it in 17.5 s
+            var clips = new ReelClip[4];
+            for (int i = 0; i < clips.Length; i++)
+                clips[i] = Clip(i * 10, i * 10 + 4, Shot(i * 10), Shot(i * 10 + 1, 0.5f));
+            clips[0].Stolen = true;
+            ReelList list = List(5, clips);
+            Assert.Greater(list.Length, HighlightRules.MAX_REEL);
+
+            ReelList playable = HighlightDirector.Playable(list);
+
+            Assert.IsTrue(NetChecks.Sane(playable));
+            Assert.AreEqual(17.5f, playable.Length, 1e-4);
+            Assert.AreEqual(2, playable.Clips[0].Shots.Length, "the steal keeps its slow motion");
+            Assert.AreEqual(0.5f, playable.Clips[0].Shots[1].Speed);
+            for (int i = 1; i < clips.Length; i++)
+                Assert.AreEqual(1, playable.Clips[i].Shots.Length, "clip " + i + "'s peak goes");
+        }
+
+        [Test]
+        public void Playable_FirstShotsOnly_StillKeepsTheStealsSlowMotion()
+        {
+            // Eight 3 s clips with a peak and a full-speed cut-away each; one a steal's. Without the other peaks: 25.5 s,
+            // over the reel's cap: down to the first shots, and the steal's slow motion (25.5 s still: every machine takes it)
+            var clips = new ReelClip[ReelList.MAX_CLIPS];
+            for (int i = 0; i < clips.Length; i++)
+                clips[i] = Clip(i * 10, i * 10 + 3, Shot(i * 10), Shot(i * 10 + 0.5), Shot(i * 10 + 1, 0.5f));
+            clips[2].Stolen = true;
+
+            ReelList playable = HighlightDirector.Playable(List(5, clips));
+
+            Assert.IsTrue(NetChecks.Sane(playable));
+            Assert.AreEqual(25.5f, playable.Length, 1e-4);
+            Assert.AreEqual(2, playable.Clips[2].Shots.Length, "the steal's first shot and its slow motion");
+            Assert.AreEqual(0.5f, playable.Clips[2].Shots[1].Speed);
+            Assert.AreEqual(1, playable.Clips[3].Shots.Length);
+        }
+
+        [Test]
+        public void ADirectorMadeReel_OfSteals_PlaysWithinTheReel_AndEveryMachineTakesIt()
+        {
+            // Twelve steals between four seats, 10 s apart, filmed by the director: each picked clip slows down on its
+            // steal, and the whole reel plays within MAX_REEL as made, peaks and all
+            ReelRecording recording = StealRecording();
+            var moments = new List<Moment>();
+            for (int i = 0; i < 12; i++)
+            {
+                double time = 10 + i * 10;
+                moments.Add(new Moment { Kind = MomentKind.Steal, Time = time, Seat = i % 4, Other = (i + 1) % 4, TimeLeft = 200f - (float)time, Place = new Vector3((float)time * 2f, 0f, 3f) });
+            }
+            List<Clip> clips = HighlightRules.Pick(HighlightRules.Clips(moments), new[] { 0, 1, 2, 3 });
+            ReelList list = ReelList.From(clips, new ShotDirector(recording, (a, b) => true), 500);
+
+            Assert.IsTrue(NetChecks.Sane(list));
+            Assert.LessOrEqual(list.Length, HighlightRules.MAX_REEL + 1e-4);
+            Assert.AreEqual(list, HighlightDirector.Playable(list), "nothing to strip");
+            foreach (ReelClip clip in list.Clips)
+            {
+                Assert.IsTrue(clip.Stolen);
+                Assert.AreEqual(Caption.Theft, clip.Caption);
+                Assert.IsTrue(System.Array.Exists(clip.Shots, shot => shot.Speed == ShotDirector.PEAK_SPEED), "slows down on the steal");
+            }
+        }
+
+        // Four seats driving along x at 2 m/s from 0 to 140 s, side by side 3 m apart
+        static ReelRecording StealRecording()
+        {
+            var recording = new ReelRecording(3000);
+            for (int i = 0; i <= 2800; i++)
+            {
+                for (int seat = 0; seat < 4; seat++)
+                {
+                    Vector3 ball = new Vector3(i / 20f * 2f, 0f, seat * 3f);
+                    recording.Add(seat, new ReelSample { Time = i / 20.0, Pose = new ScooterPose { Ball = ball, Heading = 90f, ModelPosition = ball, ModelRotation = Quaternion.identity } });
+                }
+            }
+            return recording;
+        }
+
+        // ---- The drop-off marker (Edit Mode) ----
+
+        const string ORDER = "Assets/Prefabs/Packages/Order.prefab";
+
+        [Test]
+        public void DropOffMarker_CopiesTheGamesBeacon_AsADropOff_WithoutItsScripts()
+        {
+            GameObject order = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ORDER));
+            GameObject parent = new GameObject("Reel");
+            try
+            {
+                OrderBeacon beacon = order.GetComponent<Order>().beacon;
+                Assert.IsNotNull(beacon, "the order has its beacon");
+
+                GameObject marker = HighlightReel.BuildDropOffMarker(beacon, parent.transform);
+
+                Assert.IsNotNull(marker);
+                Assert.AreSame(parent.transform, marker.transform.parent);
+                Assert.IsTrue(marker.activeInHierarchy);
+                VisualEffect beam = marker.GetComponentInChildren<VisualEffect>(true);
+                Assert.IsNotNull(beam, "the beam is copied");
+                Assert.IsTrue(beam.enabled && beam.gameObject.activeInHierarchy, "and on");
+                Assert.AreNotSame(beacon.beaconFX, beam);
+                if (beam.HasVector4("MainColor"))
+                {
+                    Assert.AreEqual((Vector4)beacon.DropoffMainColor, beam.GetVector4("MainColor"), "the drop-off's colour");
+                    Assert.AreEqual((Vector4)beacon.DropoffSubColor, beam.GetVector4("SubColor"));
+                }
+                foreach (MonoBehaviour script in marker.GetComponentsInChildren<MonoBehaviour>(true))
+                    Assert.Fail("a script is left on the marker: " + script.GetType().Name);
+                Assert.IsEmpty(marker.GetComponentsInChildren<Collider>(true), "nothing to drive into");
+                Assert.IsNotNull(beacon.Customer, "the order's beacon has its customer");
+                Transform customer = System.Array.Find(marker.GetComponentsInChildren<Transform>(true), part => part.name == beacon.Customer.name);
+                Assert.IsNotNull(customer, "the customer waits there too");
+                Assert.IsTrue(customer.gameObject.activeInHierarchy);
+                Assert.AreEqual(marker.transform.position, customer.position, "on the spot");
+                Assert.IsTrue(beacon.beaconFX != null && beacon.GetComponent<OrderBeacon>() != null, "the beacon itself is left alone");
+            }
+            finally
+            {
+                Object.DestroyImmediate(parent);
+                Object.DestroyImmediate(order);
+            }
+        }
+
+        [Test]
+        public void DropOffMarker_NoBeacon_IsAGlowingColumn()
+        {
+            GameObject parent = new GameObject("Reel");
+            var made = new List<Material>();
+            try
+            {
+                GameObject marker = HighlightReel.BuildDropOffMarker(null, parent.transform, made);
+
+                Assert.IsNotNull(marker);
+                Assert.AreSame(parent.transform, marker.transform.parent);
+                Renderer column = marker.GetComponentInChildren<Renderer>(true);
+                Assert.IsNotNull(column, "something to see");
+                Assert.Greater(column.bounds.size.y, 3f, "a tall column");
+                Assert.IsEmpty(marker.GetComponentsInChildren<Collider>(true));
+                Assert.AreEqual(1, made.Count, "its glow, for the reel to destroy");
+                Assert.AreSame(made[0], column.sharedMaterial);
+            }
+            finally
+            {
+                Object.DestroyImmediate(parent);
+                foreach (Material material in made)
+                    Object.DestroyImmediate(material);
+            }
         }
 
         [Test]
@@ -947,6 +1101,52 @@ namespace DoA.Tests
             Assert.IsNull(played, "a reel already plays");
             first.End();
             GameAuthority.Role = NetworkRole.Offline;
+        }
+
+        static readonly Vector3 DROP_OFF = new Vector3(112f, 0.5f, 56f);
+
+        [UnityTest]
+        public IEnumerator Play_ADeliveryClip_ShowsItsDropOff_OnlyInThatClip()
+        {
+            yield return InTheMenu();
+            yield return OnePlayer();
+            ReelList list = TwoClips();
+            list.Clips[0].HasDropOff = true;
+            list.Clips[0].DropOff = DROP_OFF;
+            now = START_AT + 0.5;
+            pressing = false;
+            HighlightReel reel = HighlightReel.Play(list, Recording(), true);
+            reel.Now = () => now;
+            reel.Skipper.Pressed = seat => pressing;
+            yield return null;
+
+            GameObject marker = reel.DropOffMarker;
+            Assert.IsNotNull(marker, "a clip has a drop-off: the reel has its marker");
+            Assert.IsTrue(marker.activeInHierarchy, "shown in the delivery's clip");
+            Assert.Less(Vector3.Distance(DROP_OFF, marker.transform.position), 0.01f, "on the drop-off spot");
+            Assert.IsTrue(marker.transform.IsChildOf(reel.transform), "part of the reel");
+
+            now = START_AT + 2.5; // the second clip: no delivery
+            yield return null;
+            Assert.IsFalse(marker.activeInHierarchy, "hidden in a clip without a delivery");
+
+            now = START_AT + 4.1;
+            yield return null;
+            yield return null;
+            Assert.IsTrue(reel == null, "the reel is gone");
+            Assert.IsTrue(marker == null, "and the marker with it");
+        }
+
+        [UnityTest]
+        public IEnumerator Play_NoClipWithADropOff_NoMarker()
+        {
+            yield return InTheMenu();
+            yield return OnePlayer();
+            HighlightReel reel = Play();
+            yield return null;
+
+            Assert.IsNull(reel.DropOffMarker);
+            reel.End();
         }
     }
 }

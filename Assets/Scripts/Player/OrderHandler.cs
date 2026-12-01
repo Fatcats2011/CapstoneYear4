@@ -181,6 +181,7 @@ public class OrderHandler : MonoBehaviour
                 score += order1.Worth;
                 EarnDelivery(order1);
                 FeatSync.Deliver(OrderSync.SeatOf(this), rightOrder.Value);
+                ReportDropOff(rightOrder);
             }
             AnnounceDelivery(order1);
             order1.DeliverOrder();
@@ -197,6 +198,7 @@ public class OrderHandler : MonoBehaviour
                 score += order2.Worth;
                 EarnDelivery(order2);
                 FeatSync.Deliver(OrderSync.SeatOf(this), rightOrder.Value);
+                ReportDropOff(rightOrder);
             }
             AnnounceDelivery(order2);
             order2.DeliverOrder();
@@ -215,6 +217,16 @@ public class OrderHandler : MonoBehaviour
 
         if (tutHandler != null && tutHandler.HasLearnt)
             ball.SetBoostModifier(hasOrder);
+    }
+
+    /// <summary>
+    /// Tells the highlight reel where a delivery was dropped off (the order's drop-off spot), just after the delivery
+    /// itself. Authority only, like the score
+    /// </summary>
+    private void ReportDropOff(Order order)
+    {
+        if (order.DropoffPoint != null)
+            FeatSync.DropOff(OrderSync.SeatOf(this), order.DropoffPoint.position);
     }
 
     /// <summary>

@@ -56,7 +56,7 @@ public class ShotDirector
     /// <summary>The camera's field of view, in degrees</summary>
     public const float FOV = 60f;
 
-    /// <summary>A clip scoring this much or more also gets a slow peak shot</summary>
+    /// <summary>A clip scoring this much or more also gets a slow peak shot (a clip with a steal always does)</summary>
     public const float PEAK_SCORE = 12f;
 
     /// <summary>Seconds before the clip's key moment that the peak shot cuts in</summary>
@@ -66,6 +66,9 @@ public class ShotDirector
 
     /// <summary>Seconds of clip time the peak shot plays slowed</summary>
     public const float PEAK_LENGTH = 1.5f;
+
+    /// <summary>Real seconds a whole slow stretch adds to its clip: what a steal's slow motion costs the reel (HighlightRules.Pick)</summary>
+    public const float SLOW_EXTRA = PEAK_LENGTH * (1f / PEAK_SPEED - 1f);
 
     /// <summary>How often (seconds of clip time) the first shot is looked through for a building in the way</summary>
     public const float SCAN_STEP = 0.1f;
@@ -115,8 +118,10 @@ public class ShotDirector
     /// <summary>
     /// The shots for a clip: the first, a cut-away if a building hides the players from it for BLOCK_TIME (playtest,
     /// 2026-11-02: the samples could miss one in between), plus a slow peak shot for a big clip (if Low or FixedPan,
-    /// whichever isn't showing, is valid for it). The first is the first valid kind after the previous one, going round
-    /// the fixed kinds in order; if none is valid it is the most clear, and never the previous kind.
+    /// whichever isn't showing, is valid for it). A clip with a steal always slows down on it: on the peak shot, else
+    /// on the camera showing, else (a steal at the very start) on the first shot. The first is the first valid kind
+    /// after the previous one, going round the fixed kinds in order; if none is valid it is the most clear, and never
+    /// the previous kind. A clip with a drop-off keeps that in view too.
     /// </summary>
     public List<ReelShot> Shots(Clip clip, ShotKind? previous)
     {
@@ -138,11 +143,13 @@ public class ShotDirector
                 order.Add(kind);
         }
         ReelShot first = Choose(clip, framed, clip.Start, order, true, out _);
-        shots.Add(first);
 
-        // A peak at the very start would only replace the first shot
+        // A peak at the very start would only replace the first shot: a steal there slows the first shot down instead
         double cut = clip.KeyTime - PEAK_LEAD;
-        bool peaks = clip.Score >= PEAK_SCORE && cut > clip.Start;
+        bool peaks = (clip.Stolen || clip.Score >= PEAK_SCORE) && cut > clip.Start;
+        if (clip.Stolen && !peaks)
+            first.Speed = PEAK_SPEED;
+        shots.Add(first);
 
         ReelShot showing = first;
         if (CutAway(clip, framed, first, peaks ? cut : clip.End, out ReelShot away))
@@ -165,6 +172,14 @@ public class ShotDirector
             {
                 peak.Speed = PEAK_SPEED;
                 shots.Add(peak);
+            }
+            else if (clip.Stolen)
+            {
+                // No other camera sees the steal: the one showing slows down on it, where it is
+                ReelShot slow = showing;
+                slow.Cut = cut;
+                slow.Speed = PEAK_SPEED;
+                shots.Add(slow);
             }
         }
         return shots;
@@ -219,7 +234,7 @@ public class ShotDirector
     }
 
     // The first valid kind in the order for a shot cutting in at from and lasting to the clip's end. A kind is valid
-    // when every sample is clear and in frame and its mean distance is within the band around its ideal. With none
+    // when every sample is clear and in frame (the clip's drop-off too) and its mean distance is within the band around its ideal. With none
     // valid and fallback set, the pick is the kind with the most clear samples (ties to the earlier kind).
     ReelShot Choose(Clip clip, List<int> framed, double from, List<ShotKind> order, bool fallback, out bool valid)
     {
@@ -231,6 +246,7 @@ public class ShotDirector
         Vector3 forward = Travel(framed, from);
         Vector3 right = Vector3.Cross(Vector3.up, forward);
         int subject = framed.Count > 0 ? framed[0] : 0;
+        Vector3? dropOff = clip.HasDropOff ? clip.DropOff : (Vector3?)null;
 
         valid = false;
         ReelShot best = default;
@@ -238,7 +254,7 @@ public class ShotDirector
         foreach (ShotKind kind in order)
         {
             ReelShot shot = Place(kind, from, framedMask, subject, centre, forward, right);
-            Test(shot, framed, from, clip.End, out int clearSamples, out int tested, out float meanDistance);
+            Test(shot, framed, dropOff, from, clip.End, out int clearSamples, out int tested, out float meanDistance);
             float ideal = Ideal(kind);
             if (tested > 0 && clearSamples == tested && meanDistance >= BAND_MIN * ideal && meanDistance <= BAND_MAX * ideal)
             {
@@ -283,9 +299,10 @@ public class ShotDirector
         }
     }
 
-    // Looks through the shot at SAMPLES times from..to: how many have every framed seat in view and in the open, how
-    // many had anyone recorded to look at, and the camera's mean distance to their centroid
-    void Test(ReelShot shot, List<int> framed, double from, double to, out int clearSamples, out int tested, out float meanDistance)
+    // Looks through the shot at SAMPLES times from..to: how many have every framed seat (and the drop-off, if any) in
+    // view and in the open, how many had anyone recorded to look at, and the camera's mean distance to their centroid.
+    // The camera looks at the seats, as the reel aims it: the drop-off has to be in frame beside them
+    void Test(ReelShot shot, List<int> framed, Vector3? dropOff, double from, double to, out int clearSamples, out int tested, out float meanDistance)
     {
         clearSamples = 0;
         tested = 0;
@@ -321,6 +338,12 @@ public class ShotDirector
                     ok = false;
                     break;
                 }
+            }
+            if (ok && dropOff.HasValue)
+            {
+                Vector3 spot = dropOff.Value;
+                bool inView = look.sqrMagnitude < 1e-6f || Vector3.Angle(look, spot - camera) <= FOV / 2f;
+                ok = inView && clear(camera, spot + Vector3.up);
             }
             if (ok)
                 clearSamples++;

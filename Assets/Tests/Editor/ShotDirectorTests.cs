@@ -265,5 +265,104 @@ namespace DoA.Tests
 
             Assert.AreEqual(1, director.Shots(Clip(ShotDirector.PEAK_SCORE - 0.1f), null).Count);
         }
+
+        // ---- Steals slow down ----
+
+        static Clip Stolen(float score)
+        {
+            Clip clip = Clip(score);
+            clip.Caption = Caption.Theft;
+            clip.KeyKind = MomentKind.Steal;
+            clip.Stolen = true;
+            return clip;
+        }
+
+        [Test]
+        public void Shots_ASmallStealClip_StillSlowsDownAtTheSteal()
+        {
+            var director = new ShotDirector(Recording(SLOW), Open);
+
+            var shots = director.Shots(Stolen(ShotDirector.PEAK_SCORE - 4f), null);
+
+            ReelShot slow = shots[shots.Count - 1];
+            Assert.AreEqual(2, shots.Count);
+            Assert.AreEqual(ShotDirector.PEAK_SPEED, slow.Speed);
+            Assert.AreEqual(4.0 - ShotDirector.PEAK_LEAD, slow.Cut, 1e-6, "just before the steal");
+            Assert.AreNotEqual(shots[0].Kind, slow.Kind, "a valid peak camera of another kind");
+        }
+
+        [Test]
+        public void Shots_AStealClip_NoValidPeakCamera_SlowsDownOnTheCameraShowing()
+        {
+            var director = new ShotDirector(Recording(), (a, b) => false);
+
+            var shots = director.Shots(Stolen(5f), null);
+
+            Assert.AreEqual(2, shots.Count);
+            ReelShot slow = shots[1];
+            Assert.AreEqual(shots[0].Kind, slow.Kind, "the same camera");
+            Assert.AreEqual(shots[0].Position, slow.Position, "in the same place");
+            Assert.AreEqual(shots[0].FramedMask, slow.FramedMask);
+            Assert.AreEqual(4.0 - ShotDirector.PEAK_LEAD, slow.Cut, 1e-6);
+            Assert.AreEqual(ShotDirector.PEAK_SPEED, slow.Speed);
+        }
+
+        [Test]
+        public void Shots_AStealAtTheClipsStart_SlowsFromTheStart()
+        {
+            var director = new ShotDirector(Recording(SLOW), Open);
+            Clip clip = Stolen(5f);
+            clip.KeyTime = clip.Start + 0.1;
+
+            var shots = director.Shots(clip, null);
+
+            Assert.AreEqual(1, shots.Count, "nowhere to cut to before the steal");
+            Assert.AreEqual(ShotDirector.PEAK_SPEED, shots[0].Speed, "the first shot plays slowed");
+        }
+
+        [Test]
+        public void Shots_AStealClip_FitsTheWire_WithACutAway()
+        {
+            var director = new ShotDirector(Recording(), BuildingInLowsWay);
+
+            var shots = director.Shots(Stolen(5f), null);
+
+            Assert.LessOrEqual(shots.Count, ReelList.MAX_SHOTS);
+            Assert.AreEqual(ShotDirector.PEAK_SPEED, shots[shots.Count - 1].Speed);
+        }
+
+        // ---- The drop-off stays in view ----
+
+        [Test]
+        public void Shots_ADeliveryClip_KeepsTheDropOffInView()
+        {
+            // The drop-off 12 m to the side of where they start: behind the Low camera's view (it sits ahead of them and
+            // looks back), in the HighWide camera's
+            var director = new ShotDirector(Recording(SLOW), Open);
+            Clip clip = Clip(5f);
+            clip.HasDropOff = true;
+            clip.DropOff = new Vector3(4f, 0f, 12f);
+
+            var shots = director.Shots(clip, null);
+
+            Assert.AreEqual(ShotKind.Low, director.Shots(Clip(5f), null)[0].Kind, "without the drop-off, Low");
+            Assert.AreEqual(ShotKind.HighWide, shots[0].Kind, "with it, a camera that keeps it in view");
+        }
+
+        [Test]
+        public void Shots_ADeliveryClip_TheDropOffHidden_IsNotValid()
+        {
+            // Only the line to the drop-off is blocked, from every camera: no kind is valid, the pick is the most clear
+            Vector3 spot = new Vector3(4f, 0f, 12f);
+            var director = new ShotDirector(Recording(SLOW), (a, b) => b != spot + Vector3.up);
+            Clip clip = Clip(5f);
+            clip.HasDropOff = true;
+            clip.DropOff = spot;
+
+            var shots = director.Shots(clip, null);
+
+            Assert.AreEqual(1, shots.Count);
+            Assert.AreEqual(ShotKind.Low, shots[0].Kind, "nothing fully clear: a tie goes to the first kind");
+        }
     }
 }

@@ -194,6 +194,50 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void ADelivery_ThenItsDropOff_TheMomentHasTheSpot()
+        {
+            director.OnStateApplied(GameState.Begin);
+
+            FeatSync.Deliver(0, Constants.OrderValue.Hard);
+            FeatSync.DropOff(0, new Vector3(3, 0, 4));
+
+            Assert.AreEqual(1, director.Moments.Count, "the drop-off is part of the delivery, not a moment of its own");
+            Moment moment = director.Moments[0];
+            Assert.AreEqual(MomentKind.HardDelivery, moment.Kind);
+            Assert.IsTrue(moment.HasDropOff);
+            Assert.AreEqual(new Vector3(3, 0, 4), moment.DropOff);
+            Assert.AreEqual(new Vector3(0, 0, 7), moment.Place, "where the courier was");
+        }
+
+        [Test]
+        public void ADropOff_GoesOnItsOwnSeatsDelivery_NotAnothers()
+        {
+            director.OnStateApplied(GameState.Begin);
+
+            FeatSync.Deliver(0, Constants.OrderValue.Easy);
+            FeatSync.Deliver(1, Constants.OrderValue.Easy);
+            FeatSync.DropOff(1, new Vector3(5, 0, 5));
+            FeatSync.DropOff(0, new Vector3(2, 0, 2));
+            FeatSync.DropOff(1, new Vector3(9, 0, 9)); // a second for seat 1's one delivery changes nothing
+
+            Assert.AreEqual(2, director.Moments.Count);
+            Assert.AreEqual(new Vector3(2, 0, 2), director.Moments[0].DropOff);
+            Assert.AreEqual(new Vector3(5, 0, 5), director.Moments[1].DropOff);
+        }
+
+        [Test]
+        public void ADropOff_WithNoDelivery_IsIgnored()
+        {
+            director.OnStateApplied(GameState.Begin);
+
+            FeatSync.Sink(0);
+            FeatSync.DropOff(0, new Vector3(2, 0, 2));
+
+            Assert.AreEqual(1, director.Moments.Count);
+            Assert.IsFalse(director.Moments[0].HasDropOff, "a fall has no drop-off");
+        }
+
+        [Test]
         public void Events_OnAClient_AddNoMoments()
         {
             GameAuthority.Role = NetworkRole.Client;

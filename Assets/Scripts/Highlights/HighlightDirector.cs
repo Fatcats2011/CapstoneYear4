@@ -8,7 +8,7 @@ using UnityEngine.Profiling;
 /// <summary>
 /// The highlight reel on this machine, once per launch. Through the main round it records every seat's scooter
 /// (ReelRecording), and where the rules run (this PC offline, the host online) it logs what the game raises (FeatSync:
-/// strikes, bumps, deliveries, falls) as moments for the rules to pick clips from (HighlightRules). An online client logs
+/// strikes, bumps, deliveries and their drop-offs, falls) as moments for the rules to pick clips from (HighlightRules). An online client logs
 /// none: it can only replay clips of what the host picked. Recording starts as the main round's waves do (state Begin), and stops when its
 /// time is up (OrderManager.OnMainGameFinishes, which is the scene's, so it is hooked afresh each game scene). A new
 /// match forgets the last round. Made once the first scene has loaded, as MatchAwards.
@@ -126,6 +126,7 @@ public class HighlightDirector : MonoBehaviour
         FeatSync.Struck += OnStruck;
         FeatSync.Bumped += OnBumped;
         FeatSync.Delivered += OnDelivered;
+        FeatSync.DroppedOff += OnDroppedOff;
         FeatSync.Sank += OnSank;
         ModeMatch.Happened += OnModeMoment;
         HighlightSync.Arrived += OnReelArrived;
@@ -138,6 +139,7 @@ public class HighlightDirector : MonoBehaviour
         FeatSync.Struck -= OnStruck;
         FeatSync.Bumped -= OnBumped;
         FeatSync.Delivered -= OnDelivered;
+        FeatSync.DroppedOff -= OnDroppedOff;
         FeatSync.Sank -= OnSank;
         ModeMatch.Happened -= OnModeMoment;
         HighlightSync.Arrived -= OnReelArrived;
@@ -357,7 +359,8 @@ public class HighlightDirector : MonoBehaviour
 
     /// <summary>
     /// A reel every machine accepts (NetChecks.Sane) and that plays within the spec's HighlightRules.MAX_REEL: as it
-    /// is, else with only each clip's first shot (slow shots lengthen it), else no clips at all
+    /// is, else without the slow shots of clips with no steal (slow shots lengthen it), else with only each clip's first
+    /// shot and a steal's slow motion, else no clips at all. A steal's slow motion is never dropped: Pick makes room for it
     /// </summary>
     internal static ReelList Playable(ReelList list)
     {
@@ -365,18 +368,39 @@ public class HighlightDirector : MonoBehaviour
         if (sane && list.Length <= HighlightRules.MAX_REEL)
             return list;
 
-        var plain = new ReelList { StartAt = list.StartAt, Clips = new ReelClip[list.Clips != null ? list.Clips.Length : 0] };
-        for (int i = 0; i < plain.Clips.Length; i++)
-        {
-            ReelClip clip = list.Clips[i];
-            if (clip.Shots != null && clip.Shots.Length > 1)
-                clip.Shots = new[] { clip.Shots[0] };
-            plain.Clips[i] = clip;
-            plain.Length += clip.RealLength;
-        }
+        ReelList calmer = Trimmed(list, false);
+        if (NetChecks.Sane(calmer) && calmer.Length <= HighlightRules.MAX_REEL)
+            return calmer;
+
+        ReelList plain = Trimmed(list, true);
         if (NetChecks.Sane(plain))
             return plain;
         return sane ? list : new ReelList { StartAt = list.StartAt, Clips = new ReelClip[0] };
+    }
+
+    // The list with each clip's slow shots dropped unless the clip is a steal's; firstOnly drops its other full-speed
+    // shots (cut-aways) too. A clip's first shot always stays
+    static ReelList Trimmed(ReelList list, bool firstOnly)
+    {
+        var trimmed = new ReelList { StartAt = list.StartAt, Clips = new ReelClip[list.Clips != null ? list.Clips.Length : 0] };
+        for (int i = 0; i < trimmed.Clips.Length; i++)
+        {
+            ReelClip clip = list.Clips[i];
+            if (clip.Shots != null && clip.Shots.Length > 1)
+            {
+                var kept = new List<ReelShot> { clip.Shots[0] };
+                for (int s = 1; s < clip.Shots.Length; s++)
+                {
+                    bool slow = clip.Shots[s].Speed < 1f;
+                    if (slow ? clip.Stolen : !firstOnly)
+                        kept.Add(clip.Shots[s]);
+                }
+                clip.Shots = kept.ToArray();
+            }
+            trimmed.Clips[i] = clip;
+            trimmed.Length += clip.RealLength;
+        }
+        return trimmed;
     }
 
     static List<int> RosterSeatIndices()
@@ -455,6 +479,28 @@ public class HighlightDirector : MonoBehaviour
     void OnDelivered(int seat, Constants.OrderValue value)
     {
         Log(value == Constants.OrderValue.Hard ? MomentKind.HardDelivery : MomentKind.Delivery, seat, -1, 0f);
+    }
+
+    // A delivery's drop-off comes just after it (OrderHandler.DeliverOrder): it goes on the seat's latest moment if that
+    // is a delivery without one, and nowhere else
+    void OnDroppedOff(int seat, Vector3 spot)
+    {
+        if (!active || !GameAuthority.IsAuthority)
+            return;
+
+        for (int i = Moments.Count - 1; i >= 0; i--)
+        {
+            Moment moment = Moments[i];
+            if (moment.Seat != seat)
+                continue;
+            if (HighlightRules.IsDelivery(moment.Kind) && !moment.HasDropOff)
+            {
+                moment.HasDropOff = true;
+                moment.DropOff = spot;
+                Moments[i] = moment;
+            }
+            return;
+        }
     }
 
     void OnSank(int seat)

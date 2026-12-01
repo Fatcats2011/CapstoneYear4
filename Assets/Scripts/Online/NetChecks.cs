@@ -100,7 +100,7 @@ public static class NetChecks
 
     /// <summary>
     /// The host's highlight reel: no missing arrays, no more clips or shots than the reel allows, times and places that
-    /// are finite, clips that run forwards, seats 0-3 only, enum values the game knows, a length a reel can have and a
+    /// are finite (a clip's drop-off in the world too), clips that run forwards, seats 0-3 only, enum values the game knows, a length a reel can have and a
     /// playback speed above 0 and at most 1. A clip runs at most MAX_CLIP_SPAN seconds, and the length is what the clips
     /// take to play (within LENGTH_TOLERANCE), so no list can hold a client's players hidden for long
     /// </summary>
@@ -120,6 +120,8 @@ public static class NetChecks
             if (clip.End - clip.Start > MAX_CLIP_SPAN)
                 return false;
             if ((clip.SeatsMask & ~0b1111) != 0 || !Defined(clip.Caption))
+                return false;
+            if (!InWorld(clip.DropOff))
                 return false;
 
             foreach (ReelShot shot in clip.Shots)
