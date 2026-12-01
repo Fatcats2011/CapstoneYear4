@@ -84,6 +84,16 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void SpeedAt_NoScheduleBrakes()
+        {
+            for (int i = 0; i < BotBends.PlanCount; i++)
+                foreach (float turn in BotBends.TURNS)
+                    for (float t = 0f; t <= BotBends.HORIZON; t += 0.02f)
+                        for (float heading = -10f; heading <= turn + 10f; heading += 5f)
+                            Assert.AreEqual(0f, BotBends.PlanInput(i, t, heading, turn).Brake, "schedule " + i + ": the model's brake is unfitted");
+        }
+
+        [Test]
         public void Build_IsCheap()
         {
             ScooterTuning tuning = ScooterTestTuning.Prefab();
