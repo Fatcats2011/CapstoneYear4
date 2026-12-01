@@ -193,5 +193,15 @@ namespace DoA.Tests
             Assert.AreEqual(0.5f, BotLine.RejoinWeight(0.5f), 1e-4f);
             Assert.AreEqual(1f, BotLine.RejoinWeight(2f), 1e-4f);
         }
+
+        [Test]
+        public void RejoinWeight_FacingAwayFromLine_AimsAtLineAtOnce()
+        {
+            Vector3 lineHeading = Vector3.forward;
+            Assert.AreEqual(1f, BotLine.RejoinWeight(0f, Vector3.back, lineHeading), 1e-4f, "facing backwards");
+            Assert.AreEqual(1f, BotLine.RejoinWeight(0f, new Vector3(1f, 0f, -0.2f), lineHeading), 1e-4f, "just past 90 degrees");
+            Assert.AreEqual(0f, BotLine.RejoinWeight(0f, new Vector3(1f, 0f, 0.2f), lineHeading), 1e-4f, "just inside 90 degrees: straight on");
+            Assert.AreEqual(0.5f, BotLine.RejoinWeight(0.5f, Vector3.forward, lineHeading), 1e-4f, "lined up: the usual ramp");
+        }
     }
 }

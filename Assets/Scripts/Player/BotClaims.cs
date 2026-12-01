@@ -105,6 +105,31 @@ public static class BotClaims
         return true;
     }
 
+    /// <summary>
+    /// A package a human is heading for, as this bot sees it: always HumanHeading; Full when other bots hold both its places
+    /// (no bot may then go for it at all); else Contested when the contest is open and the bot can race the human (pushed
+    /// to race). The roll decides only the push: any bot that goes for it still takes a place (ClaimsPlace)
+    /// </summary>
+    public static BotOption MarkHeading(BotOption option, int orderKey, int botSeat, bool contestOpen, bool canContest)
+    {
+        option.HumanHeading = true;
+        if (!HasRoom(orderKey, botSeat))
+        {
+            option.Full = true;
+            option.Contested = false;
+            return option;
+        }
+        if (contestOpen && canContest)
+            option.Contested = true;
+        return option;
+    }
+
+    /// <summary>Whether going for this option takes a place racing for its package: an order a human is heading for, contested or not</summary>
+    public static bool ClaimsPlace(BotOption picked)
+    {
+        return picked.Kind == BotOptionKind.Order && (picked.HumanHeading || picked.Contested);
+    }
+
     /// <summary>Whether the bot could race for the package: it has a place already or one is free (joins nothing)</summary>
     public static bool HasRoom(int orderKey, int botSeat)
     {

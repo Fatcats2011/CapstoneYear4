@@ -160,6 +160,19 @@ public static class BotLine
         return Mathf.Clamp01(sinceUpset / REJOIN_SECONDS);
     }
 
+    /// <summary>
+    /// The same, but facing more than 90 degrees from the line's heading where it is nearest (spun round, say), straight on
+    /// leads away from the line: then all of its aim comes from the line at once. Height ignored
+    /// </summary>
+    public static float RejoinWeight(float sinceUpset, Vector3 forward, Vector3 lineHeading)
+    {
+        forward.y = 0f;
+        lineHeading.y = 0f;
+        if (forward.sqrMagnitude > 1e-6f && lineHeading.sqrMagnitude > 1e-6f && Vector3.Dot(forward, lineHeading) < 0f)
+            return 1f;
+        return RejoinWeight(sinceUpset);
+    }
+
     /// <summary>Eases a sideways offset (metres) towards the one wanted, at 4 m/s</summary>
     public static float Offset(float current, float wanted, float dt)
     {

@@ -28,6 +28,10 @@ public struct BotOption
     public bool Hounded;
     /// <summary>An order: a human is heading for it, the contest is open and this bot may join the race</summary>
     public bool Contested;
+    /// <summary>An order: a human is heading for it (going for it takes one of its two racing places)</summary>
+    public bool HumanHeading;
+    /// <summary>An order: a human is heading for it and two other bots already race for it, so this bot can't go for it</summary>
+    public bool Full;
 }
 
 /// <summary>A CPU driver's own state, as BotTactics sees it</summary>
@@ -81,6 +85,9 @@ public static class BotTactics
     public static float Score(BotSituation s, BotOption o)
     {
         if (s.Held >= 2 || (s.Held == 1 && o.Distance > DETOUR))
+            return float.NegativeInfinity;
+        // At most two bots race a human for one package
+        if (o.Kind == BotOptionKind.Order && o.Full)
             return float.NegativeInfinity;
 
         BotProfile p = s.Profile;

@@ -225,6 +225,11 @@ public class BotDriver : MonoBehaviour, IDriveInput
             line.Clear();
             lateral = 0f;
             steer = accelerate = brake = 0f;
+            // Nothing carries into the next round: no backing round, and no false respawn from where it stood
+            backing = false;
+            backedFor = backRest = 0f;
+            sinceUpset = BotLine.REJOIN_SECONDS;
+            hasLastPosition = false;
             ReleaseBoost(Time.deltaTime);
             ReleaseDrift();
             return;
@@ -397,7 +402,9 @@ public class BotDriver : MonoBehaviour, IDriveInput
         sinceBoost += dt;
         // Its own boosts: lined up on a clear straight with no bend to slow for, not mid-drift, and fewer when it's weaker
         bool cruise = false;
-        if (sinceBoost >= BotSkill.BoostEvery(profile.BoostEvery, Skill) && !driftHeld)
+        // In a game mode it keeps its personality's own spacing (a fleeing crown holder must not get easier to catch)
+        float boostEvery = ModeMatch.Current != null ? profile.BoostEvery : BotSkill.BoostEvery(profile.BoostEvery, Skill);
+        if (sinceBoost >= boostEvery && !driftHeld)
         {
             float straight = StraightAhead(position, toAim, onLine && !edgeAhead);
             cruise = BotBrain.Boosts(bearing, straight) && BotBrain.BoostClear(straight, bendSpeed, speed) && !WaterAhead(position, BOOST_WATER_CLEAR);
@@ -457,7 +464,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
         forward.y = 0f;
         Vector3 straightOn = position + forward.normalized * look;
         // Straight on only where that's still road: off it, or with the road ending ahead, straight back to the line
-        float weight = BotLine.RejoinWeight(sinceUpset);
+        // Facing away from the line (spun round): straight on leads away, so it aims at the line at once
+        float weight = BotLine.RejoinWeight(sinceUpset, forward, BotLine.LookAhead(line, nearest, BotLine.SAMPLE) - line[nearest]);
         if (weight < 1f && (!onRoad || NavMesh.Raycast(here.position, straightOn, out NavMeshHit _, filter)))
             weight = 1f;
         return Vector3.Lerp(straightOn, onLine, weight);
@@ -1156,10 +1164,11 @@ public class BotDriver : MonoBehaviour, IDriveInput
         ClaimPick(pick, mySeat, roster);
     }
 
-    // The orders a human is making for that this bot may race them to (the contest is open and has room): their option's Contested
+    // The orders a human is making for: HumanHeading; Full when two other bots race for it already; Contested when this bot
+    // is pushed to race them to it (the contest is open, it has room and can get there first, or nearly)
     void MarkContested(Vector3 position, int mySeat, PlayerRoster roster)
     {
-        if (roster == null || orderSpots.Count == 0)
+        if (roster == null || orderSpots.Count == 0 || mySeat < 0)
             return;
         foreach (PlayerSlot slot in roster.Players)
         {
@@ -1176,24 +1185,23 @@ public class BotDriver : MonoBehaviour, IDriveInput
             int index = orderOptions[heading];
             Order order = (Order)targets[index];
             BotOption option = options[index];
-            if (BotClaims.ContestOpen(order.Key, () => UnityEngine.Random.value)
-                && BotContest.CanContest(option.Distance, Flat(orderSpots[heading] - humanPosition))
-                && BotClaims.HasRoom(order.Key, mySeat))
-            {
-                option.Contested = true;
-                options[index] = option;
-            }
+            bool open = BotClaims.ContestOpen(order.Key, () => UnityEngine.Random.value);
+            bool canContest = BotContest.CanContest(option.Distance, Flat(orderSpots[heading] - humanPosition));
+            options[index] = BotClaims.MarkHeading(option, order.Key, mySeat, open, canContest);
         }
     }
 
-    // Takes up the places the pick calls for (racing for a package, hounding a human) and gives up the rest
+    // Takes up the places the pick calls for (racing for a package a human is heading for, contested or not; hounding a
+    // human) and gives up the rest. A scooter with no seat claims nothing
     void ClaimPick(int pick, int mySeat, PlayerRoster roster)
     {
+        if (mySeat < 0)
+            return;
         BotClaims.Leave(mySeat);
         BotClaims.Unhound(mySeat);
         if (pick < 0)
             return;
-        if (options[pick].Contested && targets[pick] is Order order)
+        if (BotClaims.ClaimsPlace(options[pick]) && targets[pick] is Order order)
             BotClaims.Join(order.Key, mySeat);
         if (options[pick].VictimHuman && victimSeat >= 0)
             BotClaims.Hound(mySeat, victimSeat);

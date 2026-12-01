@@ -147,5 +147,67 @@ namespace DoA.Tests
             Assert.IsTrue(BotContest.CanContest(48.9f, 30f), "30 * 1.3 + 10 is 49");
             Assert.IsFalse(BotContest.CanContest(50f, 30f));
         }
+
+        static BotOption Package(int worth, float distance)
+        {
+            return new BotOption { Kind = BotOptionKind.Order, Worth = worth, Distance = distance };
+        }
+
+        static BotSituation Even()
+        {
+            return new BotSituation { Profile = BotPersonality.For(BotKind.Thief), MyScore = 0, LeaderScore = 0, Held = 0, StealsOn = true };
+        }
+
+        [Test]
+        public void MarkHeading_OpenWithRoom_Contested()
+        {
+            BotOption o = BotClaims.MarkHeading(Package(100, 20f), 1, 10, true, true);
+            Assert.IsTrue(o.HumanHeading);
+            Assert.IsTrue(o.Contested);
+            Assert.IsFalse(o.Full);
+        }
+
+        [Test]
+        public void MarkHeading_RollClosed_NotPushedButStillHumanHeading()
+        {
+            BotOption o = BotClaims.MarkHeading(Package(100, 20f), 1, 10, false, true);
+            Assert.IsTrue(o.HumanHeading);
+            Assert.IsFalse(o.Contested, "the roll decides whether bots are pushed to race");
+            Assert.IsFalse(o.Full);
+        }
+
+        [Test]
+        public void ThirdBot_CannotTakeAFullPackage()
+        {
+            BotClaims.Join(1, 10);
+            BotClaims.Join(1, 11);
+            BotOption o = BotClaims.MarkHeading(Package(100, 20f), 1, 12, true, true);
+            Assert.IsTrue(o.Full);
+            Assert.IsFalse(o.Contested);
+            Assert.IsTrue(float.IsNegativeInfinity(BotTactics.Score(Even(), o)), "not even on plain value");
+            var options = new List<BotOption> { o };
+            Assert.AreEqual(-1, BotTactics.Choose(Even(), options, -1));
+            Assert.IsFalse(BotClaims.MarkHeading(Package(100, 20f), 1, 10, true, true).Full, "a racer keeps its own place");
+        }
+
+        [Test]
+        public void PlainValuePick_OfAHumansPackage_TakesAPlace()
+        {
+            // Contest closed: the bot goes for it on value alone, and still takes one of the two places
+            BotOption a = BotClaims.MarkHeading(Package(100, 20f), 1, 10, false, true);
+            Assert.IsTrue(BotClaims.ClaimsPlace(a));
+            Assert.IsTrue(BotClaims.Join(1, 10));
+            BotOption b = BotClaims.MarkHeading(Package(100, 20f), 1, 11, false, true);
+            Assert.IsTrue(BotClaims.ClaimsPlace(b));
+            Assert.IsTrue(BotClaims.Join(1, 11));
+            Assert.IsTrue(BotClaims.MarkHeading(Package(100, 20f), 1, 12, false, true).Full, "two plain-value racers fill it");
+        }
+
+        [Test]
+        public void ClaimsPlace_OnlyForAHumansPackage()
+        {
+            Assert.IsFalse(BotClaims.ClaimsPlace(Package(100, 20f)), "no human heads for it");
+            Assert.IsFalse(BotClaims.ClaimsPlace(new BotOption { Kind = BotOptionKind.Steal, HumanHeading = true }));
+        }
     }
 }
