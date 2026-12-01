@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using NUnit.Framework;
@@ -199,6 +199,8 @@ namespace DoA.Tests
         class Drive
         {
             public float Seconds, Distance, FurthestOff, EndOff, DriftSeconds, CounterSeconds, LongestDrift;
+            /// <summary>The furthest left (most negative lateral) it went</summary>
+            public float MostLeft;
             public int Failures, Plans;
             public readonly List<int> ReleaseTiers = new List<int>();
             public float AverageSpeed => Distance / Seconds;
@@ -254,7 +256,9 @@ namespace DoA.Tests
                     if (!input.Drift)
                         drive.ReleaseTiers.Add(ScooterModel.Tier(pointsBefore, tuning.DriftBoostThreshold));
                 }
-                drive.FurthestOff = Mathf.Max(drive.FurthestOff, Mathf.Abs(Lateral(line, s.Position)));
+                float lateral = Lateral(line, s.Position);
+                drive.FurthestOff = Mathf.Max(drive.FurthestOff, Mathf.Abs(lateral));
+                drive.MostLeft = Mathf.Min(drive.MostLeft, lateral);
                 since += BotPlanner.STEP;
             }
             drive.EndOff = Mathf.Abs(Lateral(line, s.Position));
@@ -301,9 +305,15 @@ namespace DoA.Tests
         // The best score among the candidates that drift (or do not)
         static float BestWhere(BotPlanner planner, bool drifting)
         {
+            return BestWhere(planner, p => (p.DriftSide != 0) == drifting);
+        }
+
+        // The best score among the candidates whose decision passes the test
+        static float BestWhere(BotPlanner planner, Func<PlanShape, bool> which)
+        {
             float best = float.NegativeInfinity;
             for (int i = 0; i < planner.Candidates; i++)
-                if ((planner.ShapeOf(i).DriftSide != 0) == drifting)
+                if (which(planner.ShapeOf(i)))
                     best = Mathf.Max(best, Nz(planner.ScoreOf(i)));
             return best;
         }
@@ -339,6 +349,9 @@ namespace DoA.Tests
             planner = new BotPlanner();
             Assert.IsTrue(Plan(planner, charged, line, pond));
             Assert.IsFalse(planner.Input(0f).Boost, "water within 70 m: no boost" + Top(planner));
+            for (int i = 0; i < planner.Candidates; i++)
+                if (planner.ShapeOf(i).Boost)
+                    Assert.IsTrue(float.IsNaN(planner.ScoreOf(i)), "the boost plan is ruled out by the water straight on");
             foreach (Vector2 p in Predicted(planner))
                 Assert.Less(p.y, 60f, "the chosen plan itself stays short of the pond");
         }
@@ -394,23 +407,34 @@ namespace DoA.Tests
             Assert.Less(MostCounter(planner, 1), -0.2f, "counter-steers within REPLAN_SLOW: " + top);
         }
 
-        [TestCase(15f, false)]
-        [TestCase(25f, true)]
-        public void Plan_GentleBend_MidDrift_HeadingOffLine15And25_CounterSteersRatherThanReleasing(float heading, bool overTurned)
+        [Test]
+        public void Plan_MidDrift_GentleBend_NotOverTurned_KeepsTheDrift()
         {
-            // drifting right on a line that bends 15 degrees right over 30 m, 5 points short of tier 1. Both keep the drift for
-            // its boost rather than letting go. Turned 25 degrees in, the drift is turning too much and the tail counter-steers;
-            // at 15 it is not (the drift's push is 18 degrees outside its heading), so it holds the stick neutral or in
+            // drifting right on a line that bends 15 degrees right over 30 m, turned 15 degrees in, 5 points short of tier 1: it
+            // keeps the drift for its boost rather than letting go. (Not turned too far, so the tail holds the stick neutral or
+            // in, not counter: the drift's push is 18 degrees outside its heading.) Weight-sensitive (W_CHARGE)
             var line = Bend(5f, 15f, 30f, 60f);
-            ScooterState s = Drifting(At(0f, 0f, 20f, heading, 0f), 1, NEAR_TIER_1);
+            ScooterState s = Drifting(At(0f, 0f, 20f, 15f, 0f), 1, NEAR_TIER_1);
             var planner = new BotPlanner();
             Assert.IsTrue(Plan(planner, s, line, Corridor(line, RoadHit.Wall, RoadHit.Wall)));
-            ScooterInput input = planner.Input(0f);
             string top = Top(planner) + " held " + BestWhere(planner, true) + " let go " + BestWhere(planner, false);
-            Assert.IsTrue(input.Drift, "keeps the drift: " + top);
+            Assert.IsTrue(planner.Input(0f).Drift, "keeps the drift: " + top);
             Assert.AreEqual(1, planner.Chosen.DriftSide, top);
-            if (overTurned)
-                Assert.Less(MostCounter(planner, 1), -0.2f, "counter-steers within REPLAN_SLOW: " + top);
+        }
+
+        [Test]
+        public void Plan_MidDrift_FewPoints_GentleBend_ReleasesRatherThanRunWide()
+        {
+            // the same bend turned 25 degrees in with only 15 points: counter-steering charges 13 points a second and still turns
+            // the heading 34 degrees a second at 20 m/s, so a held drift runs wide into the wall before tier 1. The model lets go
+            var line = Bend(5f, 15f, 30f, 60f);
+            ScooterState s = Drifting(At(0f, 0f, 20f, 25f, 0f), 1, 15f);
+            var planner = new BotPlanner();
+            Assert.IsTrue(Plan(planner, s, line, Corridor(line, RoadHit.Wall, RoadHit.Wall)));
+            float held = BestWhere(planner, true), letGo = BestWhere(planner, false);
+            string text = "held " + held.ToString("F2") + ", let go " + letGo.ToString("F2") + Top(planner);
+            Assert.IsFalse(planner.Input(0f).Drift, text);
+            Assert.Greater(letGo, held, text);
         }
 
         [Test]
@@ -439,27 +463,192 @@ namespace DoA.Tests
         }
 
         [Test]
-        public void Plan_LongStraight_ChainsADriftForTheBoost_WhenItPays()
+        public void ClosedLoop_LongStraight_DoesNotDrift_BecauseItDoesNotPay()
         {
-            // the person drifts on near-straights (34% of their drifts turn under 30 degrees). Whether that pays in the model:
-            // 6 s on a long straight in a wide corridor, the full planner against one that may not drift
+            // the person drifts on near-straights (34% of their drifts turn under 30 degrees). In the model it does not pay on a
+            // dead straight: 6 s from 20 m/s in a wide corridor, the planner never drifts, and covers at least as much ground as
+            // a scripted drift chain (drift in, hold to tier 1, let go, straighten, the other way, repeat)
             var line = Straight(400f);
             var road = Corridor(line, RoadHit.Wall, RoadHit.Wall, null, 15f);
-            Drive free = DriveLoop(line, road, At(0f, 10f, 20f, 0f), 6f);
-            Drive never = DriveLoop(line, road, At(0f, 10f, 20f, 0f), 6f, 0.2f);
-            string text = "\nplanner: " + free + "\nno drift: " + never;
-            Assert.AreEqual(0f, never.DriftSeconds, text);
-            if (free.DriftSeconds > 0f)
-                Assert.GreaterOrEqual(free.Distance, never.Distance - 1f, "drifting must not lose ground:" + text);
-            // and what one plan makes of drifting there, at the start's 20 m/s and at the 30.7 m/s the straight settles at
-            foreach (float speed in new[] { 20f, 30.7f })
+            ScooterState start = At(0f, 10f, 20f, 0f);
+            Drive drive = DriveLoop(line, road, start, 6f);
+            float chained;
+            int boosts;
+            DriftChain(start, 6f, out chained, out boosts);
+            string text = "planner " + drive + "; scripted drift chain " + chained.ToString("F1") + " m with " + boosts + " drift boosts";
+            Assert.AreEqual(0f, drive.DriftSeconds, text);
+            Assert.GreaterOrEqual(drive.Distance, chained, text);
+        }
+
+        // A scripted drift chain down a straight along +z: press a drift with the stick in, hold the stick in (counter past 20
+        // degrees) until tier 1, let go, steer straight for 0.4 s, then the same the other way. Out: metres gained along +z
+        static void DriftChain(ScooterState s, float seconds, out float distance, out int boosts)
+        {
+            ScooterTuning tuning = ScooterTestTuning.Prefab();
+            float startZ = s.Position.y, phase = 0f;
+            int side = 1;
+            bool drifting = true;
+            boosts = 0;
+            for (int k = 0; k < Mathf.RoundToInt(seconds / BotPlanner.STEP); k++)
             {
-                var planner = new BotPlanner();
-                Assert.IsTrue(Plan(planner, At(0f, 10f, speed, 0f), line, road));
-                text += "\nat " + speed + " m/s best drift plan " + BestWhere(planner, true).ToString("F2") + ", best without "
-                    + BestWhere(planner, false).ToString("F2");
+                var input = new ScooterInput { Accelerate = 1f };
+                if (drifting)
+                {
+                    input.Drift = true;
+                    input.Steer = s.DriftSide == 0 || side * Mathf.DeltaAngle(0f, s.Heading) < 20f ? side : -side;
+                    if (s.DriftSide != 0 && ScooterModel.Tier(s.DriftPoints, tuning.DriftBoostThreshold) >= 1)
+                    {
+                        input.Drift = false;
+                        drifting = false;
+                        phase = 0f;
+                        boosts++;
+                    }
+                }
+                else
+                {
+                    input.Steer = Mathf.Clamp((-Mathf.DeltaAngle(0f, s.Heading) - 2f * s.Position.x) / 25f, -1f, 1f);
+                    phase += BotPlanner.STEP;
+                    if (phase >= 0.4f)
+                    {
+                        drifting = true;
+                        side = -side;
+                    }
+                }
+                ScooterModel.Step(ref s, input, tuning, ScooterFit.Default, BotPlanner.STEP);
             }
-            Assert.Pass("drifted " + (free.DriftSeconds > 0f) + text);
+            distance = s.Position.y - startZ;
+        }
+
+        [Test]
+        public void Margin_GrowsWithTime_NotWithThePlansHorizon()
+        {
+            // the model's errors were measured at 1.5 s, so a check t seconds in widens by error x t / 1.5 whatever the plan's
+            // own horizon (strength 0 looks ahead 0.6 s, strength 1 1.5 s). Seen from the road check: on the line, straight on,
+            // the first check (0.3 s in) of the first plan is widened by the median margin for 0.3 s at either strength
+            Assert.AreEqual(ScooterFit.MEDIAN_ERROR * 0.3f / ScooterFit.TRUSTED_HORIZON, BotPlanner.Margin(0.3f, false), 1e-6f);
+            Assert.AreEqual(ScooterFit.RELEASE_ERROR * 0.3f / ScooterFit.TRUSTED_HORIZON, BotPlanner.Margin(0.3f, true), 1e-6f);
+            var line = Straight(200f);
+            foreach (float strength in new[] { 1f, 0f })
+            {
+                float first = float.NaN;
+                Func<Vector3, Vector3, RoadHit> road = (from, to) =>
+                {
+                    if (float.IsNaN(first))
+                        first = to.x;
+                    return RoadHit.Clear;
+                };
+                var planner = new BotPlanner();
+                Assert.IsTrue(Plan(planner, At(0f, 10f, 20f, 0f), line, road, strength));
+                Assert.AreEqual(BotPlanner.Margin(BotPlanner.ROAD_CHECK_EVERY, false), Mathf.Abs(first), 1e-4f, "strength " + strength);
+            }
+        }
+
+        [Test]
+        public void Plan_ReleasingADriftNearWater_IsRuledOut_WhereHoldingOrNotDriftingIsNot()
+        {
+            // a right-hand bend with water a varying distance outside the line (left) and a wall 6 m inside. Somewhere, a plan
+            // that lets go of a drift is ruled out though its own path keeps more than the median margin (the most a plan that
+            // does not let go is widened by) clear of the water, while a held drift or no drift is still allowed: the release
+            // margin is what ruled it out. The chosen plan is never one ruled out
+            var line = Bend(20f, 90f, 20f, 60f);
+            ScooterState s = Drifting(At(0f, 6f, 22f, 15f, 0f), 1, 80f);
+            string found = null;
+            for (float water = 3f; water <= 15f && found == null; water += 0.25f)
+            {
+                float edge = water;
+                Func<Vector3, Vector3, RoadHit> road = (from, to) =>
+                {
+                    RoadHit worst = RoadHit.Clear;
+                    Vector2 a = new Vector2(from.x, from.z), b = new Vector2(to.x, to.z);
+                    int samples = Mathf.Max(1, Mathf.CeilToInt((b - a).magnitude));
+                    for (int n = 1; n <= samples; n++)
+                    {
+                        float lateral = Lateral(line, Vector2.Lerp(a, b, (float)n / samples));
+                        RoadHit hit = lateral < -edge ? RoadHit.Water : lateral > HALF_WIDTH ? RoadHit.Wall : RoadHit.Clear;
+                        if (hit > worst)
+                            worst = hit;
+                    }
+                    return worst;
+                };
+                var planner = new BotPlanner();
+                if (!Plan(planner, s, line, road))
+                    continue;
+                bool otherAllowed = false;
+                for (int i = 0; i < planner.Candidates; i++)
+                {
+                    PlanShape p = planner.ShapeOf(i);
+                    if (!float.IsNaN(planner.ScoreOf(i)) && (p.DriftSide == 0 && p.OpeningFor == 0f && p.LiftFor == 0f || p.ReleaseTier == PlanShape.NEVER))
+                        otherAllowed = true;
+                }
+                for (int i = 0; i < planner.Candidates && otherAllowed; i++)
+                {
+                    PlanShape p = planner.ShapeOf(i);
+                    if (p.DriftSide != 1 || p.ReleaseTier == PlanShape.NEVER || !float.IsNaN(planner.ScoreOf(i)))
+                        continue;
+                    float clearance = float.MaxValue;
+                    for (int k = 0; k <= planner.StepsOf(i); k++)
+                        clearance = Mathf.Min(clearance, edge + Lateral(line, planner.PathPointOf(i, k)));
+                    if (clearance > BotPlanner.Margin(BotPlanner.HORIZON, false))
+                        found = "water " + edge + " m out: plan " + i + " (let go at tier " + p.ReleaseTier + ") ruled out with "
+                            + clearance.ToString("F2") + " m clear" + Top(planner);
+                }
+                Assert.IsFalse(float.IsNaN(planner.Score));
+            }
+            Assert.IsNotNull(found, "no water distance where only the release margin rules a release out");
+        }
+
+        [Test]
+        public void ClosedLoop_BendWithWaterOutside_NeverLeavesTheRoad()
+        {
+            // 50 seeded starts driven closed-loop for 3 s through a right-hand bend with water 6 m outside (left) and a wall
+            // inside: the simulated scooter, not the planner's prediction, never goes into the water
+            var line = Bend(20f, 90f, 20f, 60f);
+            var road = Corridor(line, RoadHit.Water, RoadHit.Wall);
+            var random = new System.Random(20261202);
+            for (int n = 0; n < 50; n++)
+            {
+                int index = random.Next(0, 10);
+                Vector3 on = line[index], next = line[index + 1];
+                Vector2 dir = new Vector2(next.x - on.x, next.z - on.z).normalized;
+                Vector2 right = new Vector2(dir.y, -dir.x);
+                Vector2 p = new Vector2(on.x, on.z) + right * (float)(random.NextDouble() * 4.0 - 2.0);
+                float travel = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg + (float)(random.NextDouble() * 20.0 - 10.0);
+                ScooterState s = At(p.x, p.y, 12f + (float)random.NextDouble() * 14f, travel);
+                if (random.NextDouble() < 0.5)
+                    s.BoostRechargeLeft = 0f;
+                if (random.NextDouble() < 0.3)
+                {
+                    s = Drifting(s, 1, (float)random.NextDouble() * 60f);
+                    s.Heading += 20f;
+                }
+                Drive drive = DriveLoop(line, road, s, 3f);
+                Assert.GreaterOrEqual(drive.MostLeft, -HALF_WIDTH, "start " + n + ": " + drive);
+            }
+        }
+
+        [Test]
+        public void Plan_Lift_ChosenWhenTooFastForANearBend()
+        {
+            // 30 m/s with a 90 degree bend over 8 m 10 m ahead: lifting now (not only when the bend speeds say) is the best plan
+            var line = Track(10f, 90f, 8f, 60f, 0f, 0f);
+            var planner = new BotPlanner();
+            Assert.IsTrue(Plan(planner, At(0f, 0f, 30f, 0f), line, Corridor(line, RoadHit.Wall, RoadHit.Wall)));
+            string text = "best without a lift " + BestWhere(planner, p => p.LiftFor == 0f).ToString("F2") + Top(planner);
+            Assert.Greater(planner.Chosen.LiftFor, 0f, text);
+            Assert.AreEqual(0f, planner.Input(0f).Accelerate, text);
+        }
+
+        [Test]
+        public void Plan_DelayedPress_ChosenWhenTheBendIsFurther()
+        {
+            // 30 m/s with the same bend 45 m ahead: a drift into it, pressed later rather than now, is the best plan
+            var line = Track(45f, 90f, 8f, 60f, 0f, 0f);
+            var planner = new BotPlanner();
+            Assert.IsTrue(Plan(planner, At(0f, 0f, 30f, 0f), line, Corridor(line, RoadHit.Wall, RoadHit.Wall)));
+            string text = "best pressed now " + BestWhere(planner, p => p.DriftSide != 0 && p.DriftAt == 0f).ToString("F2") + Top(planner);
+            Assert.AreEqual(1, planner.Chosen.DriftSide, text);
+            Assert.Greater(planner.Chosen.DriftAt, 0f, text);
+            Assert.IsFalse(planner.Input(0f).Drift, text);
         }
 
         [Test]

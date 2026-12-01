@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -130,6 +130,7 @@ public sealed class BotPlanner
 
     readonly PlanShape[] shapes = new PlanShape[MAX_CANDIDATES];
     readonly float[] scores = new float[MAX_CANDIDATES];
+    readonly int[] rolled = new int[MAX_CANDIDATES];
     readonly Vector2[] paths = new Vector2[MAX_CANDIDATES * (MAX_STEPS + 1)];
     readonly ScooterInput[] inputs = new ScooterInput[MAX_CANDIDATES * KEPT_STEPS];
     readonly Vector2[] carriedPath = new Vector2[MAX_STEPS + 1];
@@ -173,6 +174,10 @@ public sealed class BotPlanner
     /// <summary>The chosen plan's predicted positions, one a step from now (0) to the horizon (PathSteps)</summary>
     public int PathSteps => HasPlan ? carriedSteps : 0;
     public Vector2 PathPoint(int k) => carriedPath[k];
+    /// <summary>Plan i's rolled positions, one a step (tests): up to where it was ruled out for one that was</summary>
+    public Vector2 PathPointOf(int i, int k) => paths[i * (MAX_STEPS + 1) + k];
+    /// <summary>How many steps plan i was rolled (its path has one more point): fewer than the horizon's when ruled out</summary>
+    public int StepsOf(int i) => rolled[i];
 
     /// <summary>How often (seconds) to re-plan: REPLAN_SLOW at strength 0 to REPLAN_FAST at 1</summary>
     public float ReplanEvery(float strength)
@@ -367,6 +372,7 @@ public sealed class BotPlanner
                 released = true;
             travelled += (s.Position - before).magnitude;
             paths[row + k + 1] = s.Position;
+            rolled[i] = k + 1;
 
             float tEnd = (k + 1) * STEP;
             if (tEnd >= nextCheck - 0.001f || k == steps - 1)
@@ -473,20 +479,29 @@ public sealed class BotPlanner
             outward = Vector2.Dot(velocity, right) >= 0f ? right : -right;
         }
 
-        // the model's error grows over its trusted horizon, whatever this plan's own horizon
-        float grown = t / ScooterFit.TRUSTED_HORIZON;
         Vector3 start = Ground(from, roadY);
-        Vector3 end = Ground(to + outward * (ScooterFit.MEDIAN_ERROR * grown), roadY);
+        Vector3 end = Ground(to + outward * Margin(t, false), roadY);
         RoadChecks++;
         if (!released)
             return road(start, end);
 
-        RoadHit wide = road(start, Ground(to + outward * (ScooterFit.RELEASE_ERROR * grown), roadY));
+        RoadHit wide = road(start, Ground(to + outward * Margin(t, true), roadY));
         if (wide != RoadHit.Wall)
             return wide;
         // the wider margin is for water only: a wall is judged at the median margin
         RoadChecks++;
         return road(start, end);
+    }
+
+    /// <summary>
+    /// How far (metres) a road check widens a plan's point t seconds in: the model's median error, or after a drift release its
+    /// release error, times t / ScooterFit.TRUSTED_HORIZON. The errors were measured at TRUSTED_HORIZON (1.5 s), so an error
+    /// t seconds in scales by t / 1.5 whatever the plan's own horizon: a weaker driver's shorter look ahead does not make the
+    /// model less sure of where it will be after the same time
+    /// </summary>
+    public static float Margin(float t, bool afterRelease)
+    {
+        return (afterRelease ? ScooterFit.RELEASE_ERROR : ScooterFit.MEDIAN_ERROR) * t / ScooterFit.TRUSTED_HORIZON;
     }
 
     static Vector3 Ground(Vector2 p, float y)
