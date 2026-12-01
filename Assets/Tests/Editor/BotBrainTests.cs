@@ -80,6 +80,45 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void DriftHold_StartsIntoASharpBendAtSpeed()
+        {
+            Assert.IsTrue(BotBrain.DriftHold(false, 18f, 70f, 10f, 0f, false, false, true));
+        }
+
+        [Test]
+        public void DriftHold_ReleasesOnTheExit()
+        {
+            Assert.IsFalse(BotBrain.DriftHold(true, 18f, 0f, 50f, 5f, false, false, true), "lined up again past the bend");
+            Assert.IsTrue(BotBrain.DriftHold(true, 18f, 0f, 50f, 40f, false, false, true), "still turning through it");
+        }
+
+        [Test]
+        public void DriftHold_NotWhileBoostingOrReversing()
+        {
+            Assert.IsFalse(BotBrain.DriftHold(false, 18f, 70f, 10f, 0f, true, false, true), "boosting");
+            Assert.IsFalse(BotBrain.DriftHold(false, 18f, 70f, 10f, 0f, false, true, true), "reversing");
+            Assert.IsFalse(BotBrain.DriftHold(false, 18f, 70f, 10f, 0f, false, false, false), "in the air");
+            Assert.IsFalse(BotBrain.DriftHold(true, 18f, 70f, 10f, 40f, true, false, true), "boosting drops a held drift");
+        }
+
+        [Test]
+        public void DriftHold_NotSlowOrGentle()
+        {
+            Assert.IsFalse(BotBrain.DriftHold(false, 10f, 70f, 10f, 0f, false, false, true), "too slow");
+            Assert.IsFalse(BotBrain.DriftHold(false, 18f, 30f, 10f, 0f, false, false, true), "too gentle");
+            Assert.IsFalse(BotBrain.DriftHold(false, 18f, 70f, 30f, 0f, false, false, true), "bend too far off");
+        }
+
+        [Test]
+        public void BoostClear_StraightOnly()
+        {
+            Assert.IsTrue(BotBrain.BoostClear(40f, float.PositiveInfinity, 20f), "long straight, no bend");
+            Assert.IsTrue(BotBrain.BoostClear(40f, 30f, 20f), "a bend it can take 10 m/s faster");
+            Assert.IsFalse(BotBrain.BoostClear(10f, float.PositiveInfinity, 20f), "road ends soon");
+            Assert.IsFalse(BotBrain.BoostClear(40f, 25f, 20f), "a bend ahead to slow for");
+        }
+
+        [Test]
         public void Stuck_NoProgressForAWhile_BacksOut()
         {
             BotStuck stuck = new BotStuck();

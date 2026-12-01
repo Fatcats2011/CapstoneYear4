@@ -185,5 +185,13 @@ namespace DoA.Tests
             Assert.AreEqual(2f, BotLine.Offset(0f, 3f, 0.5f), 1e-4f);
             Assert.AreEqual(3f, BotLine.Offset(2.9f, 3f, 0.5f), 1e-4f, "no overshoot");
         }
+
+        [Test]
+        public void RejoinWeight_RampsOverASecond()
+        {
+            Assert.AreEqual(0f, BotLine.RejoinWeight(0f), 1e-4f);
+            Assert.AreEqual(0.5f, BotLine.RejoinWeight(0.5f), 1e-4f);
+            Assert.AreEqual(1f, BotLine.RejoinWeight(2f), 1e-4f);
+        }
     }
 }

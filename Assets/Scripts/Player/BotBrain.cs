@@ -125,6 +125,42 @@ public static class BotBrain
         return Mathf.Abs(bearing) <= BOOST_ANGLE && distance > BOOST_DISTANCE;
     }
 
+    /// <summary>It drifts only this fast (m/s)...</summary>
+    public const float DRIFT_SPEED = 14f;
+    /// <summary>...into a bend turning at least this much (degrees)...</summary>
+    public const float DRIFT_BEND = 50f;
+    /// <summary>...this near (metres)</summary>
+    public const float DRIFT_NEAR = 12f;
+    /// <summary>A held drift lasts while it's still this far off its aim (degrees): lined up again, it lets go for the drift boost</summary>
+    public const float DRIFT_KEEP = 15f;
+
+    /// <summary>
+    /// Whether to hold the drift button this frame: it starts at DRIFT_SPEED or faster with a bend of DRIFT_BEND degrees
+    /// or more (bendAhead, signed) within DRIFT_NEAR metres, and keeps holding while it's DRIFT_KEEP degrees or more off its
+    /// aim (bearing) or still entering the bend. Never while boosting, reversing or in the air (the game wouldn't drift)
+    /// </summary>
+    public static bool DriftHold(bool holding, float speed, float bendAhead, float distanceToBend, float bearing, bool boosting, bool reversing, bool grounded)
+    {
+        if (boosting || reversing || !grounded)
+            return false;
+        bool into = speed >= DRIFT_SPEED && Mathf.Abs(bendAhead) >= DRIFT_BEND && distanceToBend <= DRIFT_NEAR;
+        if (!holding)
+            return into;
+        return into || Mathf.Abs(bearing) >= DRIFT_KEEP;
+    }
+
+    /// <summary>The road must let it go this much faster (m/s) than now for a boost to be worth it</summary>
+    public const float BOOST_SPARE = 10f;
+
+    /// <summary>
+    /// Whether the road ahead is clear for a boost: straight on for BOOST_DISTANCE metres or more, and no bend ahead that
+    /// needs a speed (bendSpeed, m/s) under BOOST_SPARE more than it's going now
+    /// </summary>
+    public static bool BoostClear(float straightAhead, float bendSpeed, float speed)
+    {
+        return straightAhead >= BOOST_DISTANCE && bendSpeed >= speed + BOOST_SPARE;
+    }
+
     static Vector3 Flat(Vector3 v)
     {
         return new Vector3(v.x, 0f, v.z);

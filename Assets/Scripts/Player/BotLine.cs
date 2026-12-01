@@ -20,6 +20,9 @@ public static class BotLine
     /// <summary>How far ahead (metres) it considers bends to brake for</summary>
     public const float BRAKE_SPAN = 60f;
 
+    /// <summary>How long (seconds) it takes to blend back on to the line after a bump, a spin-out or a respawn</summary>
+    public const float REJOIN_SECONDS = 1f;
+
     const int SEARCH_AHEAD = 30;
     const float OFFSET_RATE = 4f, PASS_SIDE = 3f, PASS_WIDTH = 2.5f;
 
@@ -149,6 +152,12 @@ public static class BotLine
             limit = Mathf.Min(limit, BotBrain.SpeedFor(d, turn, cornerSpeed));
         }
         return limit;
+    }
+
+    /// <summary>How much of its aim comes from the line (0 to 1), this long (seconds) after it was knocked off it: none at once, all after REJOIN_SECONDS</summary>
+    public static float RejoinWeight(float sinceUpset)
+    {
+        return Mathf.Clamp01(sinceUpset / REJOIN_SECONDS);
     }
 
     /// <summary>Eases a sideways offset (metres) towards the one wanted, at 4 m/s</summary>

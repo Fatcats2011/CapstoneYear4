@@ -44,6 +44,10 @@ public class BotDriver : MonoBehaviour, IDriveInput
     const float JUMP_BOOST_ANGLE = 12f, JUMP_BOOST_SPEED = 12f; // lined up this well and this fast, it boosts off the lip
     const float PARTIAL_GIVE_UP = 10f; // a path that stops short of its order, this close to the stop (metres): it can't be got at
     const float DODGE_MOST = 6f;      // the most the courier's swerve moves its aim, in metres (more leaves the road)
+    const float OFF_LINE = 4f;        // further than this from its line (metres) it has been knocked off it, and blends back
+    const float RESPAWN_JUMP = 10f;   // moved this far (metres) in one frame: a respawn put it somewhere else
+    const float LOOK_LEAST = 4f;      // the least it looks ahead on its line when the road won't let it see further, in metres
+    const float DRIFT_SPAN = 16f;    // a bend's heading change is measured across this much line (metres): a smoothed corner is spread out
 
     BallDriving driving;
     Rigidbody ballBody;
@@ -66,6 +70,16 @@ public class BotDriver : MonoBehaviour, IDriveInput
     float sinceChoice = REPATH_EVERY;
     readonly List<Vector3> corners = new List<Vector3>();
     readonly Vector3[] cornerBuffer = new Vector3[MAX_CORNERS];
+    readonly List<Vector3> line = new List<Vector3>(); // the racing line through corners (BotLine), else the corners themselves
+    bool lineSmooth;                  // whether line is smoothed (false: that left the road, so it's the raw corners)
+    int nearest = -1;                 // the line point nearest the scooter
+    float sinceUpset = BotLine.REJOIN_SECONDS; // since a bump, spin-out, respawn or running off its line (seconds)
+    bool offLine;
+    Vector3 lastPosition;
+    bool hasLastPosition;
+    float lateral;                    // how far right of its line it drives (metres; passing a rival)
+    bool driftHeld;
+    float driftSide;
     NavMeshPath path;
     int corner;                       // which of corners it's steering at
     float sincePath = REPATH_EVERY;
@@ -85,8 +99,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
     internal bool OnlyInRound;
 
     public event Action<bool> BoostButton;
-#pragma warning disable 67 // a bot neither drifts nor emotes (yet): there for IDriveInput
     public event Action<bool> DriftButton;
+#pragma warning disable 67 // a bot doesn't emote (yet): there for IDriveInput
     public event Action<Vector2> EmotePad;
 #pragma warning restore 67
 
@@ -109,14 +123,17 @@ public class BotDriver : MonoBehaviour, IDriveInput
     /// <summary>Where it's heading now (tests, gizmos); null with nothing to do</summary>
     public Vector3? Target { get; private set; }
 
-    /// <summary>What it steers at: the next corner of its path to Target, or Target itself without a path</summary>
+    /// <summary>How well it drives this frame, 0 to 1 (BotSkill, from its score against the best human's): cornering speed, look-ahead, boosts</summary>
+    public float Skill { get; private set; } = BotSkill.BASE;
+
+    /// <summary>What it steers at: a point ahead on its racing line to Target, or Target itself without a path or near it</summary>
     public Vector3 Aim { get; private set; }
 
     /// <summary>Whether it has a path on the NavMesh to Target, rather than driving straight at it</summary>
     public bool HasPath => corners.Count > 0;
 
     /// <summary>Its path, for tests and the log: complete or partial, the corners, which one it's steering at</summary>
-    internal string PathReport => HasPath ? path.status + " " + corners.Count + " corners, at " + corner + " " + Aim.ToString("0") : "no path";
+    internal string PathReport => HasPath ? path.status + " " + corners.Count + " corners (" + (lineSmooth ? "smooth" : "raw") + " line), at " + corner + " " + Aim.ToString("0") : "no path";
 
     /// <summary>Takes over a scooter</summary>
     public void Drive(BallDriving scooter)
@@ -128,15 +145,23 @@ public class BotDriver : MonoBehaviour, IDriveInput
         scooter.DriveInput = this;
         FeatSync.Sank -= OnFell;
         FeatSync.Sank += OnFell;
+        if (handler != null)
+        {
+            handler.GotHit -= Upset;
+            handler.GotHit += Upset;
+        }
     }
 
     /// <summary>Hands the scooter back to its pad</summary>
     public void Release()
     {
+        ReleaseDrift();
         if (driving != null && ReferenceEquals(driving.DriveInput, this))
             driving.DriveInput = null;
         driving = null;
         FeatSync.Sank -= OnFell;
+        if (handler != null)
+            handler.GotHit -= Upset;
     }
 
     void OnDestroy()
@@ -161,8 +186,10 @@ public class BotDriver : MonoBehaviour, IDriveInput
             Forget();
             Target = null;
             corners.Clear();
+            line.Clear();
             steer = accelerate = brake = 0f;
             ReleaseBoost(Time.deltaTime);
+            ReleaseDrift();
             return;
         }
         // Steam's features reset FeatSync as they start: it listens again each round
@@ -186,14 +213,22 @@ public class BotDriver : MonoBehaviour, IDriveInput
 
         Vector3 position = driving.transform.position;
         float dt = Time.deltaTime;
+        // Somewhere else all at once: it respawned
+        if (hasLastPosition && Flat(position - lastPosition) > RESPAWN_JUMP)
+            Upset();
+        lastPosition = position;
+        hasLastPosition = true;
+        sinceUpset += dt;
         Target = PickTarget(position, dt);
         BotProfile profile = BotPersonality.For(Kind);
 
         if (Target == null)
         {
             corners.Clear();
+            line.Clear();
             steer = accelerate = brake = 0f;
             ReleaseBoost(dt);
+            ReleaseDrift();
             return;
         }
 
@@ -206,7 +241,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         }
         corner = BotBrain.NextCorner(position, corners, corner);
         // A corner counts as reached from a few metres off, and paths hug the road's edge. If the straight line on to the
-        // next one leaves the road (off a bridge, over the water), it goes on to the one it nearly reached first
+        // next one leaves the road (off a bridge, over the water), it isn't past the one it nearly reached yet
         if (corner > 1 && ScooterAgent(out int roadAgent) && NavMesh.SamplePosition(position, out NavMeshHit onRoad, EDGE_SNAP, Filter(roadAgent))
             && NavMesh.Raycast(onRoad.position, corners[corner], out NavMeshHit _, Filter(roadAgent)))
             corner--;
@@ -215,7 +250,13 @@ public class BotDriver : MonoBehaviour, IDriveInput
         // A rival or a place to run to isn't: straight at it can mean straight over the water
         bool last = corner >= 0 && corner == corners.Count - 1 && path.status == NavMeshPathStatus.PathComplete
             && victimBall == null && ModeMatch.Current == null;
-        Aim = corner < 0 || last ? Target.Value : corners[corner];
+
+        Vector3 velocity = Velocity();
+        float speed = new Vector2(velocity.x, velocity.z).magnitude;
+        nearest = BotLine.Nearest(line, position, nearest);
+        // Along its racing line: a point ahead on it, further the faster it goes and the better it drives
+        bool onLine = corner >= 0 && !last && nearest >= 0;
+        Aim = onLine ? LineAim(position, BotLine.LookDistance(speed, Skill)) : Target.Value;
         if (profile.Dodges && handler != null && handler.HeldCount > 0)
             Aim += Vector3.ClampMagnitude(BotTactics.Dodge(position, Aim, BoostingRivals()) - Aim, DODGE_MOST);
 
@@ -231,8 +272,6 @@ public class BotDriver : MonoBehaviour, IDriveInput
                 GiveUp();
         }
 
-        Vector3 velocity = Velocity();
-        float speed = new Vector2(velocity.x, velocity.z).magnitude;
         if (corner < 0 && ToRoad(position, out Vector3 road))
             Aim = road;
 
@@ -250,6 +289,12 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if (edgeAhead)
             Aim = awayFromEdge;
 
+        // As fast as the line's bends ahead allow for its skill, and no faster than an edge or its target allow
+        float bendSpeed = BotLine.BendSpeed(line, nearest, BotSkill.CornerSpeed(Skill));
+        float limit = Mathf.Min(bendSpeed, TargetLimit(position));
+        if (edgeAhead)
+            limit = Mathf.Min(limit, water ? WATER_SPEED : WALL_SPEED);
+
         Vector3 toAim = Aim - position;
         float bearing = BotBrain.Bearing(driving.transform.forward, toAim);
         if (stuck.Tick(position, dt))
@@ -265,13 +310,15 @@ public class BotDriver : MonoBehaviour, IDriveInput
         else
         {
             steer = BotBrain.Steer(driving.transform.forward, toAim);
-            BotBrain.Pedals(speed, edgeAhead ? (water ? WATER_SPEED : WALL_SPEED) : CornerLimit(position), bearing, out accelerate, out brake);
+            BotBrain.Pedals(speed, limit, bearing, out accelerate, out brake);
             if (jumping)
             {
                 accelerate = 1f;
                 brake = 0f;
             }
         }
+
+        Drift(onLine && !jumping && !edgeAhead, speed, bearing);
 
         // Chasing: a boost into the victim when close and lined up, whenever it can (the game's boost rules still apply)
         bool hit = false;
@@ -281,9 +328,15 @@ public class BotDriver : MonoBehaviour, IDriveInput
             hit = BotTactics.BoostToHit(BotBrain.Bearing(driving.transform.forward, toVictim), new Vector2(toVictim.x, toVictim.z).magnitude, driving.Boosting);
         }
         sinceBoost += dt;
+        // Its own boosts: lined up on a clear straight with no bend to slow for, not mid-drift, and fewer when it's weaker
+        bool cruise = false;
+        if (sinceBoost >= BotSkill.BoostEvery(profile.BoostEvery, Skill) && !driftHeld)
+        {
+            float straight = StraightAhead(position, toAim, onLine && !edgeAhead);
+            cruise = BotBrain.Boosts(bearing, straight) && BotBrain.BoostClear(straight, bendSpeed, speed);
+        }
         if (UsesBoost && boostHeld < 0f && !stuck.Reversing && !(edgeAhead && water)
-            && (hit || (jumping && Mathf.Abs(bearing) <= JUMP_BOOST_ANGLE && speed >= JUMP_BOOST_SPEED)
-                || (sinceBoost >= profile.BoostEvery && BotBrain.Boosts(bearing, StraightAhead(position, toAim)))))
+            && (hit || (jumping && Mathf.Abs(bearing) <= JUMP_BOOST_ANGLE && speed >= JUMP_BOOST_SPEED) || cruise))
         {
             boostHeld = 0f;
             sinceBoost = 0f;
@@ -292,6 +345,102 @@ public class BotDriver : MonoBehaviour, IDriveInput
             BoostButton?.Invoke(true);
         }
         ReleaseBoost(dt);
+    }
+
+    // Where on its line it steers: the look-ahead point, set off sideways to pass a rival. Just knocked off the line (a
+    // bump, a spin-out, a respawn, run wide), it blends back over a second from straight on rather than snapping round
+    Vector3 LineAim(Vector3 position, float look)
+    {
+        // The straight on to the look-ahead point must stay on the road, as the line does: on a bend beside the water the
+        // chord cuts over it, so it looks less far ahead there (bench, 2026-12-01: bots drove off on the chord)
+        NavMeshHit here = default;
+        bool onRoad = ScooterAgent(out int agent) && NavMesh.SamplePosition(position, out here, EDGE_SNAP, Filter(agent));
+        NavMeshQueryFilter filter = onRoad ? Filter(agent) : default;
+        if (onRoad)
+        {
+            while (look > LOOK_LEAST && NavMesh.Raycast(here.position, BotLine.LookAhead(line, nearest, look), out NavMeshHit _, filter))
+                look = Mathf.Max(LOOK_LEAST, look * 0.5f);
+        }
+        Vector3 onLine = BotLine.LookAhead(line, nearest, look);
+        if (lateral != 0f)
+        {
+            Vector3 along = BotLine.LookAhead(line, nearest, look + BotLine.SAMPLE) - onLine;
+            along.y = 0f;
+            if (along.sqrMagnitude < 1e-4f)
+                along = new Vector3(onLine.x - position.x, 0f, onLine.z - position.z);
+            if (along.sqrMagnitude > 1e-4f)
+                onLine += Vector3.Cross(Vector3.up, along.normalized) * lateral;
+        }
+
+        // Running off it counts once, as it goes: a line it can't get near (a path from off the road) still steers it
+        bool off = Flat(line[nearest] - position) > OFF_LINE;
+        if (off && !offLine)
+            Upset();
+        offLine = off;
+
+        Vector3 forward = driving.transform.forward;
+        forward.y = 0f;
+        Vector3 straightOn = position + forward.normalized * look;
+        // Straight on only where that's still road: off it, or with the road ending ahead, straight back to the line
+        float weight = BotLine.RejoinWeight(sinceUpset);
+        if (weight < 1f && (!onRoad || NavMesh.Raycast(here.position, straightOn, out NavMeshHit _, filter)))
+            weight = 1f;
+        return Vector3.Lerp(straightOn, onLine, weight);
+    }
+
+    // Knocked off its line (a bump, a spin-out, a respawn): it blends back on to it
+    void Upset()
+    {
+        sinceUpset = 0f;
+    }
+
+    // Holds the drift button through a sharp bend on its line and lets go on the exit, for the drift boost. It starts only
+    // when already steering the bend's way (the game sets the drift's side as it starts), and lets go if it swings past its aim
+    void Drift(bool may, float speed, float bearing)
+    {
+        float bend = 0f, bendDistance = float.PositiveInfinity;
+        if (may)
+            BendAhead(out bend, out bendDistance);
+        bool hold = BotBrain.DriftHold(driftHeld, speed, bend, bendDistance, bearing, driving.Boosting, stuck.Reversing, driving.Grounded);
+        if (hold && !driftHeld && (!may || Mathf.Abs(steer) < 0.05f || Mathf.Sign(steer) != Mathf.Sign(bend)))
+            hold = false;
+        if (hold && driftHeld && Mathf.Abs(bearing) >= BotBrain.DRIFT_KEEP && Mathf.Sign(bearing) != driftSide)
+            hold = false;
+        if (hold == driftHeld)
+            return;
+        driftHeld = hold;
+        if (hold)
+            driftSide = Mathf.Sign(bend);
+        DriftButton?.Invoke(hold);
+    }
+
+    void ReleaseDrift()
+    {
+        if (!driftHeld)
+            return;
+        driftHeld = false;
+        DriftButton?.Invoke(false);
+    }
+
+    // The sharpest bend on its line starting within BotBrain.DRIFT_NEAR metres: its heading change (degrees, positive
+    // right) across DRIFT_SPAN metres of line, and how far ahead it starts
+    void BendAhead(out float turn, out float distance)
+    {
+        turn = 0f;
+        distance = float.PositiveInfinity;
+        if (nearest < 0 || line.Count < 3)
+            return;
+        for (float d = 0f; d <= BotBrain.DRIFT_NEAR; d += BotLine.SAMPLE)
+        {
+            Vector3 headIn = BotLine.LookAhead(line, nearest, d + BotLine.SAMPLE) - BotLine.LookAhead(line, nearest, d);
+            Vector3 headOut = BotLine.LookAhead(line, nearest, d + DRIFT_SPAN + BotLine.SAMPLE) - BotLine.LookAhead(line, nearest, d + DRIFT_SPAN);
+            float t = BotBrain.Bearing(headIn, headOut);
+            if (Mathf.Abs(t) > Mathf.Abs(turn))
+            {
+                turn = t;
+                distance = d;
+            }
+        }
     }
 
     Vector3 jumpLanding;
@@ -409,16 +558,6 @@ public class BotDriver : MonoBehaviour, IDriveInput
         return !Physics.Raycast(spot + Vector3.up * DROP_ABOVE, Vector3.down, out RaycastHit _, DROP_ABOVE + DROP_DEPTH, GROUND, QueryTriggerInteraction.Ignore);
     }
 
-    // How fast it should go for the next corner of its path
-    float CornerLimit(Vector3 position)
-    {
-        if (corner < 0 || corner + 1 >= corners.Count)
-            return TargetLimit(position);
-        Vector3 toCorner = corners[corner] - position;
-        Vector3 afterwards = corners[corner + 1] - corners[corner];
-        return BotBrain.SpeedFor(new Vector2(toCorner.x, toCorner.z).magnitude, BotBrain.Bearing(toCorner, afterwards));
-    }
-
     // How fast it should go for its target: flat out, unless the road ends just past it (an order on a river bank), where
     // it comes in slowly enough to stop rather than sailing over it into the water
     float TargetLimit(Vector3 position)
@@ -441,7 +580,10 @@ public class BotDriver : MonoBehaviour, IDriveInput
     void OnFell(int seat)
     {
         if (handler != null && seat == OrderSync.SeatOf(handler))
+        {
             GiveUp();
+            Upset();
+        }
     }
 
     // What it went for can't be got at from here, for now
@@ -459,17 +601,11 @@ public class BotDriver : MonoBehaviour, IDriveInput
 
     bool Barred(Order order) => barredOrders.TryGetValue(order, out float until) && Time.time < until;
 
-    // How far it can run straight on from here: to the aim, on past a corner gentle enough to keep going, and never beyond
-    // where the NavMesh ends the way it's facing
-    float StraightAhead(Vector3 position, Vector3 toAim)
+    // How far it can run straight on from here: along its line until that bends more than gently (or to the aim, off the
+    // line), and never beyond where the NavMesh ends the way it's facing
+    float StraightAhead(Vector3 position, Vector3 toAim, bool alongLine)
     {
-        float straight = new Vector2(toAim.x, toAim.z).magnitude;
-        if (corner >= 0 && corner + 1 < corners.Count)
-        {
-            Vector3 afterwards = corners[corner + 1] - corners[corner];
-            if (Mathf.Abs(BotBrain.Bearing(toAim, afterwards)) <= BotBrain.GENTLE_TURN)
-                straight += new Vector2(afterwards.x, afterwards.z).magnitude;
-        }
+        float straight = alongLine ? LineStraight() : new Vector2(toAim.x, toAim.z).magnitude;
         if (!ScooterAgent(out int agent))
             return straight;
         NavMeshQueryFilter filter = Filter(agent);
@@ -481,6 +617,26 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if (NavMesh.Raycast(here.position, boostEnd, out NavMeshHit edge, filter))
             straight = Mathf.Min(straight, Vector3.Distance(here.position, edge.position));
         return straight;
+    }
+
+    // How far its line runs on from the nearest point before it has turned more than BotBrain.GENTLE_TURN degrees
+    float LineStraight()
+    {
+        Vector3 heading = Vector3.zero;
+        float run = 0f;
+        for (int i = Mathf.Max(nearest, 0); i < line.Count - 1 && run < BotLine.BRAKE_SPAN; i++)
+        {
+            Vector3 segment = line[i + 1] - line[i];
+            segment.y = 0f;
+            if (segment.sqrMagnitude < 1e-6f)
+                continue;
+            if (heading == Vector3.zero)
+                heading = segment;
+            else if (Vector3.Angle(heading, segment) > BotBrain.GENTLE_TURN)
+                break;
+            run += segment.magnitude;
+        }
+        return run;
     }
 
     static bool InRound()
@@ -514,6 +670,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
     void FindPath(Vector3 from, Vector3 to)
     {
         corners.Clear();
+        line.Clear();
+        nearest = -1;
         corner = 1;
         if (!ScooterAgent(out int agent))
             return;
@@ -530,6 +688,28 @@ public class BotDriver : MonoBehaviour, IDriveInput
         int count = path.GetCornersNonAlloc(cornerBuffer);
         for (int i = 0; i < count; i++)
             corners.Add(cornerBuffer[i]);
+        BuildLine(filter);
+    }
+
+    // The racing line through the path's corners (BotLine), unless that leaves the road somewhere (a narrow bridge, a
+    // bend beside the water): then the corners themselves, which the NavMesh keeps on it, at the same spacing
+    void BuildLine(NavMeshQueryFilter filter)
+    {
+        BotLine.Build(corners, line);
+        lineSmooth = BotLine.OnRoad(line, (a, b) => !NavMesh.Raycast(a, b, out NavMeshHit _, filter));
+        if (!lineSmooth)
+        {
+            line.Clear();
+            line.Add(corners[0]);
+            for (int i = 1; i < corners.Count; i++)
+            {
+                int steps = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(corners[i - 1], corners[i]) / BotLine.SAMPLE));
+                for (int step = 1; step <= steps; step++)
+                    line.Add(Vector3.Lerp(corners[i - 1], corners[i], (float)step / steps));
+            }
+        }
+        nearest = 0;
+        offLine = false;
     }
 
     static bool ScooterAgent(out int id)
@@ -554,6 +734,9 @@ public class BotDriver : MonoBehaviour, IDriveInput
         Gizmos.color = Color.cyan;
         for (int i = 1; i < corners.Count; i++)
             Gizmos.DrawLine(corners[i - 1], corners[i]);
+        Gizmos.color = lineSmooth ? Color.green : Color.yellow;
+        for (int i = 1; i < line.Count; i++)
+            Gizmos.DrawLine(line[i - 1], line[i]);
     }
 
     // What it goes for, chosen afresh every REPATH_EVERY and at once when that's gone (taken, delivered, dropped) or a
@@ -692,16 +875,26 @@ public class BotDriver : MonoBehaviour, IDriveInput
         int mySeat = OrderSync.SeatOf(handler);
         int myScore = handler != null ? handler.Score : 0;
         int leader = myScore;
+        int bestHuman = 0;
+        bool anyHuman = false;
         PlayerRoster roster = PlayerInstantiate.Instance != null ? PlayerInstantiate.Instance.Roster : null;
         if (roster != null)
         {
             foreach (PlayerSlot slot in roster.Players)
             {
                 OrderHandler other = slot.Player != null ? slot.Player.GetComponentInChildren<OrderHandler>(true) : null;
-                if (other != null)
-                    leader = Mathf.Max(leader, other.Score);
+                if (other == null)
+                    continue;
+                leader = Mathf.Max(leader, other.Score);
+                if (!slot.IsBot)
+                {
+                    bestHuman = anyHuman ? Mathf.Max(bestHuman, other.Score) : other.Score;
+                    anyHuman = true;
+                }
             }
         }
+        // How well it drives: easing off ahead of the best human, sharper behind (none seated: the base)
+        Skill = BotSkill.For(myScore, bestHuman, anyHuman);
 
         OrderManager orders = OrderManager.Instance;
         if (orders != null)
