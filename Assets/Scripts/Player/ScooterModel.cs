@@ -23,8 +23,10 @@ public struct ScooterTuning
 }
 
 /// <summary>
-/// How the model's slide and drag are fitted to the real scooter (Task 3 fits these from recorded drives). The numbers in
-/// Default are placeholders until then
+/// How the model's slide and drag are fitted to the real scooter. Default is fitted to the person's own recorded driving
+/// (ScooterFitTests, clips cut by tools/make_clips.py). The scooter is a ball with no tyres: it keeps its sideways speed
+/// (Grip and DriftGrip fit to 0), the pedals' push reaches it only in part, and it slides on the ground, which takes a
+/// steady few metres a second off its speed
 /// </summary>
 public struct ScooterFit
 {
@@ -36,8 +38,22 @@ public struct ScooterFit
     public float DriftGrip;
     /// <summary>Multiplies the ball's drag</summary>
     public float DragScale;
+    /// <summary>How much of the pedals' push reaches the ball (it rolls as well as slides); the boosts' pushes are whole</summary>
+    public float PushScale;
+    /// <summary>Metres a second, each second, the ball's sliding on the ground takes off its speed</summary>
+    public float Friction;
 
-    public static readonly ScooterFit Default = new ScooterFit { FacingLag = 0.08f, Grip = 6f, DriftGrip = 3f, DragScale = 1f };
+    public static readonly ScooterFit Default = new ScooterFit
+    {
+        FacingLag = 0.02f, Grip = 0f, DriftGrip = 0f, DragScale = 0.925f, PushScale = 0.9f, Friction = 6.117f,
+    };
+
+    /// <summary>Seconds ahead the model is trusted: the fit meets its target (median 2 m, worst clip 4 m) this far ahead</summary>
+    public const float TRUSTED_HORIZON = 1.5f;
+    /// <summary>The model's median position error (metres) over the replay clips at TRUSTED_HORIZON, with Default</summary>
+    public const float MEDIAN_ERROR = 0.724f;
+    /// <summary>The model's worst clip's position error (metres) at TRUSTED_HORIZON, with Default</summary>
+    public const float WORST_ERROR = 3.256f;
 }
 
 /// <summary>Where the scooter is and what it is doing. Y is ignored: Position and Velocity are (x, z)</summary>
@@ -71,7 +87,7 @@ public struct ScooterInput
 /// <summary>
 /// A pure, fast copy of how the scooter (BallDriving) handles, to roll forward in the planner and try input plans. It
 /// follows BallDriving.Update then FixedUpdate: drift rules, boost, steering by the speed curve, the push, then slide and
-/// drag. Slide, drag and facing lag are fitted (ScooterFit); everything else is the game's own numbers
+/// drag. Slide, push, friction, drag and facing lag are fitted (ScooterFit); everything else is the game's own numbers
 /// </summary>
 public static class ScooterModel
 {
@@ -83,7 +99,8 @@ public static class ScooterModel
     public const float DRIFT_MIN_SPEED = 6f;
     /// <summary>What a drift boost leaves of the speed before adding its push (BallDriving.FixedUpdate)</summary>
     public const float DRIFT_BOOST_KEEP = 0.65f;
-    /// <summary>Extra decay per second at full brake: a stand-in for the ball's braking friction, not fitted yet</summary>
+    /// <summary>Extra decay per second at full brake: a stand-in for the ball's braking friction, not fitted (the person brakes
+    /// so rarely that the recordings have no clean braking to fit it to)</summary>
     public const float BRAKE_DECAY = 1.5f;
     /// <summary>The slowest speed (m/s) the game lets the ball coast to a stop from, with the throttle off</summary>
     const float STOP_SPEED = 1f;
@@ -221,7 +238,7 @@ public static class ScooterModel
 
         // 5. The push
         float throttle = boosting ? 1f : Mathf.Max(input.Accelerate - input.Brake, 0f);
-        float force = t.AccelerationPower * throttle;
+        float force = t.AccelerationPower * throttle * fit.PushScale;
         float headRad = s.Heading * Mathf.Deg2Rad;
         Vector2 forward = new Vector2(Mathf.Sin(headRad), Mathf.Cos(headRad));
         Vector2 right = new Vector2(Mathf.Cos(headRad), -Mathf.Sin(headRad));
@@ -242,18 +259,22 @@ public static class ScooterModel
             s.Velocity += dir * (t.BoostPower * SUBSTEP * t.ForceScale);
         s.Velocity += dir * (force * t.ForceScale * h);
 
-        // 6. Slide across the push direction, then drag
+        // 6. Slide across the push direction, the ground's friction, then drag
         float along = Vector2.Dot(s.Velocity, dir);
         Vector2 across = s.Velocity - dir * along;
         across *= Mathf.Exp(-(drifting ? fit.DriftGrip : fit.Grip) * h);
         s.Velocity = dir * along + across;
+
+        float sliding = s.Velocity.magnitude;
+        if (sliding > 0f)
+            s.Velocity *= Mathf.Max(0f, sliding - fit.Friction * h) / sliding;
 
         float after = s.Velocity.magnitude;
         float drag = boosting
             ? t.BoostingDrag * fit.DragScale
             : t.Drag * fit.DragScale * (1f + Mathf.Clamp01(1f - after / DRAG_RAMP_SPEED));
         drag += input.Brake * BRAKE_DECAY;
-        s.Velocity *= Mathf.Exp(-drag * h);
+        s.Velocity *= 1f / (1f + drag * h); // as Unity applies a rigidbody's drag each physics step
 
         // the game lets the ball settle to a stop when it is slow and barely pushed
         if (s.Velocity.magnitude < STOP_SPEED && t.AccelerationPower * throttle < STOP_FORCE)
