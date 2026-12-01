@@ -163,6 +163,23 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void BendSpeed_WithTable_UsesIt()
+        {
+            List<Vector3> line = new List<Vector3>();
+            for (int i = 0; i <= 15; i++)
+                line.Add(new Vector3(0, 0, i * 2f));
+            for (int i = 1; i <= 15; i++)
+                line.Add(new Vector3(i * 2f, 0, 30f));
+
+            BotBends table = new BotBends(ScooterTestTuning.Prefab(), ScooterFit.Default);
+            float expected = BotBrain.SpeedFor(30f, 90f, table.SpeedAt);
+            float got = BotLine.BendSpeed(line, 0, table.SpeedAt);
+            Assert.AreEqual(expected, got, 1.5f, "the 90 degree bend 30 m ahead");
+            Assert.Less(got, float.PositiveInfinity);
+            Assert.AreEqual(BotBrain.SpeedFor(30f, 90f, (System.Func<float, float>)(_ => 12f)), Mathf.Sqrt(144f + 2f * BotBrain.SLOWING * 30f), 1e-3f);
+        }
+
+        [Test]
         public void Avoid_RivalDeadAhead_ShiftsAway()
         {
             List<Vector3> rivals = new List<Vector3> { new Vector3(0.5f, 0, 10) };

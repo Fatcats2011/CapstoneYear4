@@ -139,19 +139,41 @@ public static class BotLine
         float limit = float.PositiveInfinity;
         if (line.Count < 3)
             return limit;
-        float half = BEND_WINDOW * 0.5f;
         for (float d = 0f; d <= BRAKE_SPAN; d += SAMPLE)
         {
-            Vector3 before = LookAhead(line, nearest, Mathf.Max(d - half, 0f));
-            Vector3 at = LookAhead(line, nearest, d);
-            Vector3 after = LookAhead(line, nearest, d + half);
-            Vector3 headIn = Flat(at - before), headOut = Flat(after - at);
-            if (headIn.sqrMagnitude < 1e-6f || headOut.sqrMagnitude < 1e-6f)
-                continue;
-            float turn = Vector3.Angle(headIn, headOut);
-            limit = Mathf.Min(limit, BotBrain.SpeedFor(d, turn, cornerSpeed));
+            float turn = TurnAt(line, nearest, d);
+            if (turn >= 0f)
+                limit = Mathf.Min(limit, BotBrain.SpeedFor(d, turn, cornerSpeed));
         }
         return limit;
+    }
+
+    /// <summary>BendSpeed with the speed a bend can be entered at (m/s) taken from a function of its turn (degrees), such as BotBends.SpeedAt</summary>
+    public static float BendSpeed(IReadOnlyList<Vector3> line, int nearest, Func<float, float> speedAtBend)
+    {
+        float limit = float.PositiveInfinity;
+        if (line.Count < 3)
+            return limit;
+        for (float d = 0f; d <= BRAKE_SPAN; d += SAMPLE)
+        {
+            float turn = TurnAt(line, nearest, d);
+            if (turn >= 0f)
+                limit = Mathf.Min(limit, BotBrain.SpeedFor(d, turn, speedAtBend));
+        }
+        return limit;
+    }
+
+    // The heading change (degrees) across BEND_WINDOW metres centred d metres ahead; -1 where the line has no length to measure
+    static float TurnAt(IReadOnlyList<Vector3> line, int nearest, float d)
+    {
+        float half = BEND_WINDOW * 0.5f;
+        Vector3 before = LookAhead(line, nearest, Mathf.Max(d - half, 0f));
+        Vector3 at = LookAhead(line, nearest, d);
+        Vector3 after = LookAhead(line, nearest, d + half);
+        Vector3 headIn = Flat(at - before), headOut = Flat(after - at);
+        if (headIn.sqrMagnitude < 1e-6f || headOut.sqrMagnitude < 1e-6f)
+            return -1f;
+        return Vector3.Angle(headIn, headOut);
     }
 
     /// <summary>How much of its aim comes from the line (0 to 1), this long (seconds) after it was knocked off it: none at once, all after REJOIN_SECONDS</summary>

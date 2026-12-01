@@ -20,6 +20,22 @@ public struct ScooterTuning
 
     /// <summary>The speed the steering curve peaks around (the game's scaledVelocityMax): golden order and lode excluded, as in the game</summary>
     public float TopSpeed => AccelerationPower * SpeedScale * BallDriving.CSV_RATIO;
+
+    /// <summary>
+    /// Whether every field is the same as the other's. A field added to this struct must be added here too:
+    /// BotBendsTests.SameAs_EveryTuningField_IsCompared fails until it is
+    /// </summary>
+    public bool SameAs(in ScooterTuning o)
+    {
+        return AccelerationPower == o.AccelerationPower && SteeringPower == o.SteeringPower
+            && BoostingSteerModifier == o.BoostingSteerModifier && BoostPower == o.BoostPower
+            && BoostDuration == o.BoostDuration && BoostRecharge == o.BoostRecharge
+            && DriftTurnScalar == o.DriftTurnScalar && DriftTurnMinimum == o.DriftTurnMinimum
+            && DriftSidewaysScalar == o.DriftSidewaysScalar && DriftBoostThreshold == o.DriftBoostThreshold
+            && DriftBoostMode == o.DriftBoostMode && DriftBoost1 == o.DriftBoost1 && DriftBoost2 == o.DriftBoost2
+            && DriftBoost3 == o.DriftBoost3 && Drag == o.Drag && BoostingDrag == o.BoostingDrag
+            && SpeedScale == o.SpeedScale && ForceScale == o.ForceScale && TurnScale == o.TurnScale;
+    }
 }
 
 /// <summary>

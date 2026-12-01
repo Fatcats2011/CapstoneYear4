@@ -44,6 +44,16 @@ public static class BotBrain
         return Mathf.Sqrt(atCorner * atCorner + 2f * SLOWING * Mathf.Max(distance, 0f));
     }
 
+    /// <summary>SpeedFor with the speed it can be going at the corner (m/s) taken from a function of the turn (degrees), such as BotBends.SpeedAt</summary>
+    public static float SpeedFor(float distance, float turn, System.Func<float, float> speedAtBend)
+    {
+        float off = Mathf.Abs(turn);
+        if (off <= GENTLE_TURN)
+            return float.PositiveInfinity;
+        float atCorner = speedAtBend(off);
+        return Mathf.Sqrt(atCorner * atCorner + 2f * SLOWING * Mathf.Max(distance, 0f));
+    }
+
     /// <summary>
     /// Pedals to hold a speed limit: full ahead (or as the bearing says) under it; lifting within SPEED_MARGIN of it; on
     /// the brake over it
