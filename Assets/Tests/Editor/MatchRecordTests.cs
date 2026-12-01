@@ -41,5 +41,20 @@ namespace DoA.Tests
 
             Assert.AreEqual("s,1,2,1,3,4,5,6,7,8,0.5,1,0,1,0,1,90,1,55", line);
         }
+
+        [Test]
+        public void Sample_EndsWithDriftSidePointsTierYawAndBoostReady()
+        {
+            string line = MatchRecord.Sample(1f, 2, true, new Vector3(3f, 4f, 5f), new Vector3(6f, 0f, 7f), 8f, 0.5f, 1f, 0f, true, false, true, 90, 1, 55, -1, 45.5f, 1, 12.25f, true);
+
+            StringAssert.EndsWith(",-1,45.5,1,12.25,1", line);
+            Assert.AreEqual(24, line.Split(',').Length);
+        }
+
+        [Test]
+        public void Rate_IsAnFLine()
+        {
+            Assert.AreEqual("f,143.6", MatchRecord.Rate(143.6f));
+        }
     }
 }

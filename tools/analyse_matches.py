@@ -14,6 +14,10 @@ import sys
 from collections import defaultdict
 
 DEFAULT = os.path.expandvars(r"%USERPROFILE%\AppData\LocalLow\*\*\matches")
+COUNTER_STEER = 0.2  # stick against the drift's side by more than this counts as counter-steering
+OFF_CENTRE = 0.1  # the stick has chosen a side beyond this
+DRIFT_MIN, DRIFT_MAX = 0.3, 1.4  # how much the stick leans into the drift, worst to best (the scooter's drift turn limits)
+TIER_POINTS = (30, 60, 90)  # charge for tier 1, 2 and 3
 TURN_BANDS = [("straight", 0, 15), ("gentle", 15, 45), ("sharp", 45, 1000)]  # degrees per second of heading change
 
 
@@ -24,6 +28,10 @@ def files(where):
     for folder in glob.glob(where):
         found += glob.glob(os.path.join(folder, "match-*.csv"))
     return sorted(found)
+
+
+def last_dt(prev, t):
+    return 0 < t - prev["t"] < 1
 
 
 def new_totals():
@@ -38,6 +46,8 @@ def read(path, totals):
     first = {}
     kinds = {}
     scores = {}
+    drift = {}  # per seat: the drift in progress (side, charge points), which a 19-column row has to estimate
+    fps = None
     with open(path, newline="", encoding="utf-8") as f:
         for row in csv.reader(f):
             if not row:
@@ -47,6 +57,8 @@ def read(path, totals):
                 golden = len(row) > 4 and row[4] == "golden"
             elif row[0] == "e" and row[3].lstrip("-").isdigit() and int(row[3]) in kinds:
                 totals[kinds[int(row[3])]][row[2]] += 1
+            elif row[0] == "f" and len(row) > 1:
+                fps = float(row[1])
             elif row[0] == "s":
                 t, seat = float(row[1]), int(row[2])
                 kind = "bot" if row[3] == "1" else "person"
@@ -75,14 +87,36 @@ def read(path, totals):
                                 t_[name + "_speed"] += speed * dt
                     if row[13] == "1" and not prev["boost"]:
                         t_["boosts"] += 1
-                last[seat] = {"t": t, "x": x, "z": z, "heading": heading, "boost": row[13] == "1"}
+                    if prev["drifting"]:
+                        t_["drift_seconds"] += dt
+                        if prev["stick"] * prev["side"] < -COUNTER_STEER:
+                            t_["counter_steering"] += dt
+                        if row[14] != "1" and prev["tier"] > 0:
+                            t_["drift_boosts"] += 1
+                stick = float(row[10])
+                drifting = row[14] == "1"
+                state = drift.setdefault(seat, {"side": 0, "points": 0.0})
+                if len(row) >= 24:  # the recorder's own count of the drift
+                    side, tier = int(row[19]), int(row[21])
+                else:  # estimated: the side is the first off-centre stick, the charge builds with how far the stick leans into it
+                    if not drifting:
+                        state["side"], state["points"] = 0, 0.0
+                    else:
+                        if state["side"] == 0 and abs(stick) > OFF_CENTRE:
+                            state["side"] = 1 if stick > 0 else -1
+                        if prev and last_dt(prev, t) and state["side"] != 0:
+                            strength = DRIFT_MIN + (DRIFT_MAX - DRIFT_MIN) * (state["side"] * stick + 1) / 2
+                            state["points"] += (1.2 + 40 * strength) * (t - prev["t"])
+                    side = state["side"]
+                    tier = sum(state["points"] > limit for limit in TIER_POINTS)
+                last[seat] = {"t": t, "x": x, "z": z, "heading": heading, "boost": row[13] == "1", "drifting": drifting, "stick": stick, "side": side, "tier": tier}
     # Scores carry on through the golden round, so its file would count the main round's twice
     for seat, score in scores.items():
         if not golden:
             totals[kinds[seat]]["score"] += score
             totals[kinds[seat]]["seats"] += 1
             totals[kinds[seat]]["main_seconds"] += last[seat]["t"] - first[seat]
-    return mode, {seat: (kinds[seat], score) for seat, score in scores.items()}
+    return mode, {seat: (kinds[seat], score) for seat, score in scores.items()}, fps
 
 
 # The user's own driving (20 matches, Nov 14-25), and what bots should reach: docs/superpowers/specs/2026-12-01-bot-driving-and-presence-design.md
@@ -124,8 +158,9 @@ def main():
         return
     totals = defaultdict(new_totals)
     for path in paths:
-        mode, seats = read(path, totals)
-        print(os.path.basename(path), mode, ", ".join("seat %d %s $%d" % (s, k, v) for s, (k, v) in sorted(seats.items())))
+        mode, seats, fps = read(path, totals)
+        print(os.path.basename(path), mode, ", ".join("seat %d %s $%d" % (s, k, v) for s, (k, v) in sorted(seats.items())),
+              "" if fps is None else "(%.0f fps)" % fps)
 
     if only:
         bots_only(totals)
@@ -153,6 +188,8 @@ def main():
     line("% full throttle", share("full_throttle"), "%.0f")
     line("% braking", share("braking"), "%.0f")
     line("% drifting", share("drifting"), "%.0f")
+    line("drift boosts per minute", lambda t: t["drift_boosts"] / minutes(t))
+    line("% of drift counter-steering", lambda t: 100.0 * t["counter_steering"] / max(t["drift_seconds"], 1e-6), "%.0f")
     line("% stopped", share("still"), "%.0f")
 
 

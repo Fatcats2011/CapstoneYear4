@@ -36,6 +36,20 @@ public static class MatchRecord
             boosting ? 1 : 0, drifting ? 1 : 0, grounded ? 1 : 0, score, held, bestWorth);
     }
 
+    /// <summary>One moment of one scooter, with its drift: side (-1 left, 1 right), charge, tier, the model's yaw and whether a boost is ready</summary>
+    public static string Sample(float time, int seat, bool bot, Vector3 at, Vector3 velocity, float heading, float steer, float accelerate, float brake, bool boosting, bool drifting, bool grounded, int score, int held, int bestWorth,
+        int driftSide, float driftPoints, int driftTier, float modelYaw, bool boostReady)
+    {
+        return Sample(time, seat, bot, at, velocity, heading, steer, accelerate, brake, boosting, drifting, grounded, score, held, bestWorth)
+            + "," + string.Join(",", driftSide, N(driftPoints), driftTier, N(modelYaw), boostReady ? 1 : 0);
+    }
+
+    /// <summary>The average frame rate over the file, written once as it closes</summary>
+    public static string Rate(float averageFps)
+    {
+        return "f," + N(averageFps);
+    }
+
     /// <summary>One order that's out, and what a driver could see of it</summary>
     public static string OrderLine(float time, int key, int worth, bool lode, Vector3 at, Vector3 dropoff, int holder, bool free)
     {
@@ -66,6 +80,8 @@ public class MatchRecorder : MonoBehaviour
     StreamWriter writer;
     float nextSample, nextOrders;
     bool looked, wanted; // whether this launch records, looked up once
+    int frames; // frames drawn while the file is open, and the time they took, for its frame-rate line
+    float openSeconds;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Make()
@@ -114,7 +130,17 @@ public class MatchRecorder : MonoBehaviour
     void Close()
     {
         if (writer != null)
+        {
+            try
+            {
+                if (openSeconds > 0f && frames > 0)
+                    writer.WriteLine(MatchRecord.Rate(frames / openSeconds));
+            }
+            catch (IOException)
+            {
+            }
             writer.Dispose();
+        }
         writer = null;
     }
 
@@ -134,6 +160,8 @@ public class MatchRecorder : MonoBehaviour
         if (writer == null && !Open())
             return;
 
+        frames++;
+        openSeconds += Time.unscaledDeltaTime;
         if (Time.time >= nextSample)
         {
             nextSample = Time.time + SAMPLE_EVERY;
@@ -164,6 +192,8 @@ public class MatchRecorder : MonoBehaviour
             bool golden = GameManager.Instance.MainState == GameState.FinalPackage;
             writer = new StreamWriter(Path.Combine(folder, "match-" + now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + (golden ? "-golden" : "") + ".csv"));
             writer.WriteLine(MatchRecord.Header(HouseRules.Playing.Mode, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name, now, golden));
+            frames = 0;
+            openSeconds = 0f;
             return true;
         }
         catch (Exception problem) when (problem is IOException || problem is UnauthorizedAccessException)
@@ -188,7 +218,8 @@ public class MatchRecorder : MonoBehaviour
             Order best = handler.GetBestOrder();
             Write(MatchRecord.Sample(Time.time, slot.Index, input is BotDriver, ball.Sphere.transform.position, body != null ? body.velocity : Vector3.zero,
                 ball.transform.eulerAngles.y, input != null ? input.Steer : 0f, input != null ? input.Accelerate : 0f, input != null ? input.Brake : 0f,
-                ball.Boosting, ball.Drifting, ball.Grounded, handler.Score, handler.HeldCount, best != null ? best.Worth : 0));
+                ball.Boosting, ball.Drifting, ball.Grounded, handler.Score, handler.HeldCount, best != null ? best.Worth : 0,
+                ball.DriftDirection, ball.DriftPoints, ball.DriftTier, ball.ModelYaw, ball.BoostReady));
         }
     }
 

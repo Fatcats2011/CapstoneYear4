@@ -244,6 +244,14 @@ public class BallDriving : MonoBehaviour
     public bool Boosting => boosting;
     private bool boostAble = true;
     public bool BoostAble { set { boostAble = value; } }
+    public bool BoostReady => boostAble;
+
+    // Read-only views of the drift, for the match recorder
+    public int DriftDirection => driftDirection;
+    public float DriftPoints => driftPoints;
+    public int DriftTier => driftTier;
+    /// <summary>The model's yaw relative to the control object, degrees; 0 is straight (the model rests at local yaw 90)</summary>
+    public float ModelYaw => Mathf.DeltaAngle(90f, scooterModel.parent.localEulerAngles.y);
     private bool phasing = false;
     public bool Phasing => phasing;
     private float boostElapsedTime = 0f;
