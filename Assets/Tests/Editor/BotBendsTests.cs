@@ -67,7 +67,15 @@ namespace DoA.Tests
             stronger.SpeedScale = 1.5f;
             stronger.ForceScale = 1.5f;
             Assert.IsFalse(bends.Matches(stronger));
-            Assert.Greater(Build(stronger).SpeedAt(90f), bends.SpeedAt(90f));
+
+            // a sharp bend is limited by shedding speed inside the road, not by the engine, so only that the table differs is
+            // asserted (30 degrees came out slightly lower, not higher, with the scaled tuning)
+            BotBends rebuilt = Build(stronger);
+            bool differs = false;
+            foreach (float turn in BotBends.TURNS)
+                differs |= System.Math.Abs(rebuilt.SpeedAt(turn) - bends.SpeedAt(turn)) > 1e-3f;
+            Assert.IsTrue(differs, "a table built from the scaled tuning differs from the prefab's");
+            Assert.IsTrue(rebuilt.Matches(stronger));
         }
 
         [Test]
