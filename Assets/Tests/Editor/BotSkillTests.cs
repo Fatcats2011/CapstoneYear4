@@ -48,8 +48,10 @@ namespace DoA.Tests
         public void BoostEvery_LowSkillWaitsLonger()
         {
             Assert.Greater(BotSkill.BoostEvery(10f, 0f), BotSkill.BoostEvery(10f, 1f));
-            Assert.AreEqual(16f, BotSkill.BoostEvery(10f, 0f), 1e-4f);
-            Assert.AreEqual(10f, BotSkill.BoostEvery(10f, 1f), 1e-4f);
+            Assert.AreEqual(1.5f * BotSkill.BOOST_SPACING_LOW, BotSkill.BoostEvery(1.5f, 0f), 1e-4f);
+            Assert.AreEqual(1.5f * BotSkill.BOOST_SPACING_HIGH, BotSkill.BoostEvery(1.5f, 1f), 1e-4f);
+            // A bot at the base skill, with the slowest personality interval, boosts at most about three times a minute
+            Assert.GreaterOrEqual(BotSkill.BoostEvery(1.5f, BotSkill.BASE), 60f / 3.5f);
         }
     }
 }

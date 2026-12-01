@@ -31,7 +31,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
     const float DROP_NEAR = 3f, DROP_FAR = 8f; // how far past the edge it looks for water, in metres
     const float DROP_ABOVE = 1.5f, DROP_DEPTH = 3f; // ground counts from this far above the road's level to this far below
     const float EDGE_SNAP = 3f;       // this close to the NavMesh it counts as on it, in metres
-    const float EDGE_MIN_SPEED = 8f;  // slower than this (m/s) it can't run off
+    const float EDGE_MIN_SPEED = 8f;  // slower than this (m/s) it can't run into a wall hard enough to matter
+    const float WATER_LEAST_LOOK = 6f; // however slow, it watches this far ahead for water (metres): bots crawled off the river bank
     const float EDGE_BACK_IN = 8f;    // how far along and in from an edge it heads, in metres
     const int GIVE_UP_AFTER = 2;      // stuck this many times running, it chooses again
     const float ROAM_NEAR = 15f;      // with nothing to do, a rival this close is close enough
@@ -640,22 +641,28 @@ public class BotDriver : MonoBehaviour, IDriveInput
     }
 
     // Whether where it's going soon leaves the NavMesh: then a point back in from the edge, on its way to what it aims at.
-    // Water is watched for from far off; a wall only costs a bump, so it keeps its speed until close
+    // Water is watched for from far off, and at any speed (bench, 2026-12-01: most falls were bots crawling off the river
+    // bank at 6 to 12 m/s); a wall only costs a bump, so it keeps its speed until close, and below EDGE_MIN_SPEED ignores it
     bool EdgeAhead(Vector3 position, Vector3 velocity, float speed, out Vector3 away, out bool water)
     {
         away = position;
         water = false;
-        if (speed < EDGE_MIN_SPEED || !ScooterAgent(out int agent))
+        if (!ScooterAgent(out int agent))
             return false;
         NavMeshQueryFilter filter = Filter(agent);
         if (!NavMesh.SamplePosition(position, out NavMeshHit here, EDGE_SNAP, filter))
             return false;
 
-        Vector3 ahead = here.position + new Vector3(velocity.x, 0f, velocity.z) * WATER_LOOK;
+        // The way it's moving, or facing when it barely is
+        Vector3 heading = speed >= 1f ? new Vector3(velocity.x, 0f, velocity.z) / speed : driving.transform.forward;
+        heading.y = 0f;
+        if (heading.sqrMagnitude < 1e-4f)
+            return false;
+        Vector3 ahead = here.position + heading.normalized * Mathf.Max(speed * WATER_LOOK, WATER_LEAST_LOOK);
         if (!NavMesh.Raycast(here.position, ahead, out NavMeshHit edge, filter))
             return false;
         water = WaterPast(edge);
-        if (!water && edge.distance > speed * WALL_LOOK)
+        if (!water && (speed < EDGE_MIN_SPEED || edge.distance > speed * WALL_LOOK))
             return false;
 
         // Already steering clear of it: the path handles this

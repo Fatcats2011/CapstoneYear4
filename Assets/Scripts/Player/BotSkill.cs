@@ -40,11 +40,15 @@ public static class BotSkill
     }
 
     /// <summary>
-    /// How long between a bot's boosts, in seconds: its personality's interval, stretched up to 1.6 times at skill 0
-    /// (fewer, better boosts when it's weaker), and the personality's own interval at skill 1
+    /// How long between a bot's own boosts, in seconds: its personality's interval (which sets how the personalities
+    /// compare) times BOOST_SPACING_LOW at skill 0 down to BOOST_SPACING_HIGH at skill 1. Fewer, better boosts: the user
+    /// boosts about twice a minute, and bots boosting whenever the horn was charged boosted 6.5 times (bench, 2026-12-01)
     /// </summary>
     public static float BoostEvery(float personalityBoostEvery, float skill)
     {
-        return personalityBoostEvery * Mathf.Lerp(1.6f, 1f, skill);
+        return personalityBoostEvery * Mathf.Lerp(BOOST_SPACING_LOW, BOOST_SPACING_HIGH, skill);
     }
+
+    /// <summary>How many personality intervals a bot of skill 0, and of skill 1, waits between its own boosts</summary>
+    public const float BOOST_SPACING_LOW = 20f, BOOST_SPACING_HIGH = 12f;
 }
