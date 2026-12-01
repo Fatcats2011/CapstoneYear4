@@ -59,6 +59,11 @@ public class BotDriver : MonoBehaviour, IDriveInput
     // The free orders' spots, and where each one's option is in options (Choose's contest check)
     readonly List<Vector3> orderSpots = new List<Vector3>();
     readonly List<int> orderOptions = new List<int>();
+    readonly HashSet<int> freeKeys = new HashSet<int>();
+    // The seat it claims under, kept: the roster has let go of it by the time the bot is destroyed
+    int claimSeat = -1;
+    // The round (its DrivingFrom) the shared claims were last cleared for, by whichever bot got there first
+    static float clearedFor = float.NaN;
     readonly List<Component> targets = new List<Component>();     // each option's order, or its victim's OrderHandler
     readonly List<Transform> victimBalls = new List<Transform>(); // a steal's victim's scooter (null for an order)
     readonly List<Vector3> threats = new List<Vector3>();
@@ -175,8 +180,9 @@ public class BotDriver : MonoBehaviour, IDriveInput
     /// <summary>Hands the scooter back to its pad</summary>
     public void Release()
     {
-        if (handler != null)
-            BotClaims.ReleaseSeat(OrderSync.SeatOf(handler));
+        // The roster has let go of the seat by the time it is destroyed: use the one it kept
+        if (claimSeat >= 0)
+            BotClaims.ReleaseSeat(claimSeat);
         ReleaseDrift();
         if (driving != null && ReferenceEquals(driving.DriveInput, this))
             driving.DriveInput = null;
@@ -221,7 +227,11 @@ public class BotDriver : MonoBehaviour, IDriveInput
             FeatSync.Sank -= OnFell;
             FeatSync.Sank += OnFell;
             // A new round: the contest rolls, races and hounds start afresh
-            BotClaims.Clear();
+            if (!Mathf.Approximately(clearedFor, PlayerInstantiate.DrivingFrom))
+            {
+                clearedFor = PlayerInstantiate.DrivingFrom;
+                BotClaims.Clear();
+            }
         }
         inRound = true;
 
@@ -961,6 +971,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
         victimBalls.Clear();
 
         int mySeat = OrderSync.SeatOf(handler);
+        if (mySeat >= 0)
+            claimSeat = mySeat;
         int myScore = handler != null ? handler.Score : 0;
         int leader = myScore;
         PlayerRoster roster = PlayerInstantiate.Instance != null ? PlayerInstantiate.Instance.Roster : null;
@@ -978,10 +990,13 @@ public class BotDriver : MonoBehaviour, IDriveInput
         OrderManager orders = OrderManager.Instance;
         orderSpots.Clear();
         orderOptions.Clear();
+        freeKeys.Clear();
         if (orders != null)
         {
             foreach (Order order in orders.ActiveOrders)
             {
+                if (FreeToTake(order))
+                    freeKeys.Add(order.Key);
                 if (!FreeToTake(order) || Barred(order))
                     continue;
                 orderSpots.Add(order.transform.position);
@@ -997,6 +1012,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
                 victimBalls.Add(null);
             }
         }
+        // A package taken or gone rolls afresh the next time it appears
+        BotClaims.Sweep(freeKeys);
         MarkContested(position, mySeat, roster);
 
         if (roster != null)
@@ -1057,9 +1074,9 @@ public class BotDriver : MonoBehaviour, IDriveInput
             BallDriving ball = slot.Player.GetComponentInChildren<BallDriving>(true);
             if (ball == null)
                 continue;
-            Rigidbody body = ball.Sphere != null ? ball.Sphere.GetComponent<Rigidbody>() : null;
+            // Moved by position: an online human scooter is kinematic, so its Rigidbody never has a velocity
             Vector3 humanPosition = ball.transform.position;
-            int heading = BotContest.HeadingFor(humanPosition, body != null ? body.velocity : Vector3.zero, orderSpots);
+            int heading = BotContest.HeadingFor(humanPosition, BotClaims.VelocityOf(slot.Index, humanPosition, Time.time), orderSpots);
             if (heading < 0)
                 continue;
             int index = orderOptions[heading];
@@ -1114,6 +1131,11 @@ public class BotDriver : MonoBehaviour, IDriveInput
     // Nothing chosen, nobody chased (out of the round)
     void Forget()
     {
+        if (claimSeat >= 0)
+        {
+            BotClaims.Leave(claimSeat);
+            BotClaims.Unhound(claimSeat);
+        }
         chosen = null;
         victimBall = null;
         Victim = null;

@@ -32,6 +32,44 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void ContestOpen_NewRollAfterForget()
+        {
+            Assert.IsFalse(BotClaims.ContestOpen(3, () => 0.9f));
+            BotClaims.Forget(3);
+            Assert.IsTrue(BotClaims.ContestOpen(3, () => 0.1f));
+        }
+
+        [Test]
+        public void Sweep_ForgetsPackagesNoLongerFree()
+        {
+            BotClaims.ContestOpen(1, () => 0.9f);
+            BotClaims.ContestOpen(2, () => 0.9f);
+            BotClaims.Join(1, 5);
+            BotClaims.Join(1, 6);
+            BotClaims.Sweep(new HashSet<int> { 2 });
+            Assert.IsTrue(BotClaims.ContestOpen(1, () => 0.1f), "1 rolls afresh");
+            Assert.IsFalse(BotClaims.ContestOpen(2, () => 0.1f), "2 stays as rolled");
+            Assert.IsTrue(BotClaims.Join(1, 7));
+            Assert.IsTrue(BotClaims.Join(1, 8));
+        }
+
+        [Test]
+        public void Velocity_FromMovement_NotRespawns()
+        {
+            Assert.AreEqual(new Vector3(0f, 0f, 10f), BotContest.Velocity(Vector3.zero, new Vector3(0f, 0f, 5f), 0.5f));
+            Assert.AreEqual(Vector3.zero, BotContest.Velocity(Vector3.zero, new Vector3(0f, 0f, 5f), 0f), "no time passed");
+            Assert.AreEqual(Vector3.zero, BotContest.Velocity(Vector3.zero, new Vector3(0f, 0f, 300f), 0.5f), "a respawn");
+        }
+
+        [Test]
+        public void VelocityOf_SharedPerSeat()
+        {
+            Assert.AreEqual(Vector3.zero, BotClaims.VelocityOf(0, Vector3.zero, 10f), "first sight");
+            Assert.AreEqual(new Vector3(0f, 0f, 10f), BotClaims.VelocityOf(0, new Vector3(0f, 0f, 5f), 10.5f));
+            Assert.AreEqual(new Vector3(0f, 0f, 10f), BotClaims.VelocityOf(0, new Vector3(0f, 0f, 5.1f), 10.6f), "inside the sample gap: the last estimate");
+        }
+
+        [Test]
         public void Join_AtMostTwo()
         {
             Assert.IsTrue(BotClaims.Join(1, 10));

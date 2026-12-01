@@ -33,6 +33,62 @@ public static class BotClaims
         return open;
     }
 
+    /// <summary>The package is taken, delivered or back in the pool: its roll and its racers go, so the next one rolls afresh</summary>
+    public static void Forget(int orderKey)
+    {
+        rolled.Remove(orderKey);
+        contenders.Remove(orderKey);
+    }
+
+    /// <summary>Forgets every roll and race of a package that is not free to take now (freeKeys: the ones that are)</summary>
+    public static void Sweep(ICollection<int> freeKeys)
+    {
+        List<int> gone = new List<int>();
+        foreach (int key in rolled.Keys)
+        {
+            if (!freeKeys.Contains(key))
+                gone.Add(key);
+        }
+        foreach (int key in contenders.Keys)
+        {
+            if (!freeKeys.Contains(key) && !gone.Contains(key))
+                gone.Add(key);
+        }
+        foreach (int key in gone)
+            Forget(key);
+    }
+
+    /// <summary>How often a human velocity is re-estimated, in seconds</summary>
+    public const float SAMPLE_EVERY = 0.2f;
+
+    struct Sample
+    {
+        public Vector3 Position;
+        public float Time;
+        public Vector3 Velocity;
+    }
+
+    static readonly Dictionary<int, Sample> seen = new Dictionary<int, Sample>();
+
+    /// <summary>
+    /// A human velocity, estimated from how far their scooter moved since the last sample (online humans are moved by
+    /// transform, so a Rigidbody says nothing). Shared by every bot: re-sampled at most every SAMPLE_EVERY seconds, the
+    /// last estimate between. Zero on the first sight
+    /// </summary>
+    public static Vector3 VelocityOf(int seat, Vector3 position, float time)
+    {
+        if (!seen.TryGetValue(seat, out Sample before))
+        {
+            seen[seat] = new Sample { Position = position, Time = time };
+            return Vector3.zero;
+        }
+        if (time - before.Time < SAMPLE_EVERY)
+            return before.Velocity;
+        Vector3 velocity = BotContest.Velocity(before.Position, position, time - before.Time);
+        seen[seat] = new Sample { Position = position, Time = time, Velocity = velocity };
+        return velocity;
+    }
+
     /// <summary>Takes a place racing for the package: true when it has one already or one is free</summary>
     public static bool Join(int orderKey, int botSeat)
     {
@@ -87,6 +143,7 @@ public static class BotClaims
     public static void ReleaseSeat(int seat)
     {
         Leave(seat);
+        seen.Remove(seat);
         hounds.Remove(seat);
         List<int> hunters = null;
         foreach (KeyValuePair<int, int> pair in hounds)
@@ -111,6 +168,7 @@ public static class BotClaims
         rolled.Clear();
         contenders.Clear();
         hounds.Clear();
+        seen.Clear();
     }
 }
 
@@ -149,6 +207,18 @@ public static class BotContest
             }
         }
         return best;
+    }
+
+    /// <summary>The fastest a scooter really goes, in m/s; a move faster than this was a respawn or a teleport</summary>
+    public const float MAX_SPEED = 60f;
+
+    /// <summary>Velocity from a move between two samples dt seconds apart; zero when dt is not positive or the move was a jump</summary>
+    public static Vector3 Velocity(Vector3 before, Vector3 now, float dt)
+    {
+        if (dt <= 0f)
+            return Vector3.zero;
+        Vector3 velocity = (now - before) / dt;
+        return velocity.magnitude > MAX_SPEED ? Vector3.zero : velocity;
     }
 
     /// <summary>Whether a bot at myDistance can race a human at humanDistance: first, or nearly</summary>
