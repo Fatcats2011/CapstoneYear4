@@ -55,11 +55,12 @@ public class BotDriver : MonoBehaviour, IDriveInput
     const float DRIFT_SPAN = 16f;    // a bend's heading change is measured across this much line (metres): a smoothed corner is spread out
     const float BACK_ROOM = 8f;       // backing round needs this much road behind it, not water (metres)
     const float BOOST_WATER_CLEAR = 70f; // it boosts at no water this near ahead: a boost carries it 40 m and then it can't stop (metres)
-    const float BACK_REST = 2f;
+    const float BACK_REST = 2f;       // after backing round it drives on for this long before it may again (seconds)
     const float TARGET_HANDOVER = 5f; // within this (m/s) of the speed its target allows, the old block drives, to slow for it
     const float STOP_LOOK = 2f;       // a wall stops the scooter at an edge if something stands this near past it (metres)
     const float STOP_HEIGHT = 0.6f;   // looked for at about the ball's height above the road (metres)
-    const float STOP_INSIDE = 0.5f;   // from this far inside the edge (metres)       // after backing round it drives on for this long before it may again (seconds)
+    const float STOP_INSIDE = 0.5f;   // from this far inside the edge (metres)
+    const int STOP_HITS = 8;          // the most colliders the wall test looks through for one that stays put
     const float DRIFT_WATER_CLEAR = 8f; // it starts no drift with water this near, ahead or to the side (metres)
     static readonly float[] DRIFT_WATER_TURNS = { 0f, 45f, -45f, 90f, -90f }; // degrees off the way it's going
 
@@ -422,7 +423,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
         }
         lateral = BotLine.Offset(lateral, wanted, dt);
 
-        // Worked out only where they are used (the old block and its cruise boost), not on the planner's frames
+        // The bend speed is worked out only where it is used (the old block and its cruise boost), not on the planner's
+        // frames; the target's limit (below) every frame, as the planner's hand-over needs it
         float bendSpeed = float.NaN;
         // Closing on a target with the road ending just past it (an order on a bank, a victim at the edge) once the speed
         // it allows comes within TARGET_HANDOVER of the speed: the old block, which slows for it, drives; the planner knows
@@ -804,8 +806,12 @@ public class BotDriver : MonoBehaviour, IDriveInput
         return StopsAt(edge) ? RoadHit.Wall : RoadHit.Water;
     }
 
-    /// <summary>Whether something would stop the scooter at this road edge: a solid collider on the ground layers just past
-    /// it, at the ball's height (tests read it to tell a wall from an open edge)</summary>
+    static readonly RaycastHit[] stopHits = new RaycastHit[STOP_HITS];
+
+    /// <summary>Whether something that stays put would stop the scooter at this road edge: a collider on the ground layers
+    /// just past it, at the ball's height, with no Rigidbody (a scooter's ball, a can, anything that moves or can be
+    /// knocked away is not a wall: judged by it, an open bank would read as a wall because a rival stood beside it).
+    /// Triggers are ignored. Tests read it to tell a wall from an open edge</summary>
     internal static bool StopsAt(NavMeshHit edge)
     {
         const int SOLID = (1 << 0) | (1 << 9) | (1 << 29);
@@ -814,7 +820,11 @@ public class BotDriver : MonoBehaviour, IDriveInput
             return true; // no way across to look along: left a wall, as before
         outward.Normalize();
         Vector3 start = edge.position - outward * STOP_INSIDE + Vector3.up * STOP_HEIGHT;
-        return Physics.Raycast(start, outward, STOP_LOOK + STOP_INSIDE, SOLID, QueryTriggerInteraction.Ignore);
+        int hits = Physics.RaycastNonAlloc(start, outward, stopHits, STOP_LOOK + STOP_INSIDE, SOLID, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < hits; i++)
+            if (stopHits[i].rigidbody == null)
+                return true;
+        return false;
     }
 
     // The bend speed table for this tuning, built when none kept fits

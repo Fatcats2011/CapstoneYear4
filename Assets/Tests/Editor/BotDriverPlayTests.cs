@@ -933,6 +933,70 @@ namespace DoA.Tests
             Assert.AreEqual(checkedWalls, asWalls, "every one reads as a wall: " + seen);
         }
 
+        // An open edge (not water, nothing standing past it) with no wall to stop the scooter
+        static bool IsOpenEdge(NavMeshHit edge) => !BotDriver.WaterPast(edge) && !BotDriver.StopsAt(edge) && !IsBuildingEdge(edge);
+
+        // A ball just past an open edge: a sphere with a Rigidbody (kinematic, so it stays put for the test)
+        static GameObject BallAt(Vector3 spot, int layer, bool rigidbody)
+        {
+            GameObject sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            sphere.layer = layer;
+            sphere.transform.position = spot;
+            if (rigidbody)
+                sphere.AddComponent<Rigidbody>().isKinematic = true;
+            return sphere;
+        }
+
+        // A scooter (or anything else that moves) beside an open edge does not make it a wall: the edge is still ruled out
+        [UnityTest]
+        public IEnumerator Road_OpenEdge_WithAScooterBesideIt_IsStillRuledOut()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            yield return IntoMatch(1);
+            NavMeshQueryFilter filter = ScooterFilter();
+            BotDriver checker = RoadChecker();
+            int ballLayer = ScooterIn(0).Sphere.layer;
+            string seen = "";
+            int tried = 0;
+            foreach (NavMeshHit edge in EdgesWhere(filter, IsOpenEdge, 10))
+            {
+                if (!Inward(edge, filter, 4f, out Vector3 inward, out Vector3 spot))
+                    continue;
+                Vector3 to = edge.position - inward * 4f;
+                // the ray from in on the road must meet this open edge
+                if (!NavMesh.Raycast(spot, to, out NavMeshHit met, filter) || Vector3.Distance(met.position, edge.position) > 1f
+                    || checker.RoadCheck(spot, to) != RoadHit.Water)
+                    continue;
+                // 1 m out past the edge the road check meets, at the ball's height
+                Vector3 outward = new Vector3(-met.normal.x, 0f, -met.normal.z).normalized;
+                Vector3 past = met.position + outward * 1f + Vector3.up * 0.6f;
+                // a scooter's ball on its own layer, and a loose prop on the default layer: both have Rigidbodies
+                GameObject scooterBall = BallAt(past, ballLayer, true);
+                GameObject prop = BallAt(past + Vector3.up * 0.01f, 0, true);
+                Physics.SyncTransforms();
+                RoadHit withBalls = checker.RoadCheck(spot, to);
+                bool stopsWithBalls = BotDriver.StopsAt(met);
+                Object.DestroyImmediate(scooterBall);
+                Object.DestroyImmediate(prop);
+                // the same sphere with no Rigidbody (a bollard) is a wall: the test sees what it places
+                GameObject bollard = BallAt(past, 0, false);
+                Physics.SyncTransforms();
+                bool stopsWithBollard = BotDriver.StopsAt(met);
+                Object.DestroyImmediate(bollard);
+                Physics.SyncTransforms();
+                tried++;
+                seen += "[" + edge.position.ToString("0") + " with balls " + withBalls + (stopsWithBalls ? " stops" : "") + ", bollard " + (stopsWithBollard ? "stops" : "does not stop") + "] ";
+                Assert.AreEqual(RoadHit.Water, withBalls, "still ruled out with balls beside it: " + seen);
+                Assert.IsTrue(stopsWithBollard, "a fixed post there is a wall: " + seen);
+                if (tried >= 3)
+                    break;
+            }
+            Object.Destroy(checker.gameObject);
+            Debug.Log("Open edges with a ball beside them: " + seen);
+            Assert.GreaterOrEqual(tried, 1, "open edges found: " + seen);
+        }
+
         // Where EdgeAhead's water test says water, so does the planner's road check
         [UnityTest]
         public IEnumerator Road_AgreesWithEdgeAhead_OnWater()
