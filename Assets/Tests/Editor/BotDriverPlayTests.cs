@@ -1217,5 +1217,86 @@ namespace DoA.Tests
             Debug.Log(cost);
             Assert.LessOrEqual(milliseconds, 3.0, cost);
         }
+
+        // The last leg to a target with road running on past it is the planner's too (Task 7b), and it still gets there: in
+        // a real match, a bot picks up an order with the planner driving some of its last legs
+        [UnityTest]
+        public IEnumerator Planner_LastLegToAnOpenTarget_PlannerDrives_AndPicksUp()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            yield return IntoMatch(1);
+            BotDriver bot = BotOn(0);
+            BallDriving scooter = ScooterIn(0);
+            OrderHandler handler = OrderSync.HandlerIn(0);
+            yield return UntilPlannerDrives(bot, scooter, 30f);
+            int lastLegFrames = 0, plannerLastLeg = 0, pickups = 0, held = handler.HeldCount;
+            for (float until = Time.realtimeSinceStartup + 120f; Time.realtimeSinceStartup < until && (pickups < 2 || plannerLastLeg == 0); )
+            {
+                yield return null;
+                if (bot.OnLastLeg)
+                {
+                    lastLegFrames++;
+                    if (bot.PlannerDriving)
+                        plannerLastLeg++;
+                }
+                if (handler.HeldCount > held)
+                    pickups++;
+                held = handler.HeldCount;
+            }
+            string seen = "last-leg frames " + lastLegFrames + ", the planner drove " + plannerLastLeg + ", pickups " + pickups;
+            Debug.Log("Last leg: " + seen);
+            Assert.Greater(plannerLastLeg, 0, "the planner drove the last leg: " + seen);
+            Assert.GreaterOrEqual(pickups, 1, "it still picked up: " + seen);
+        }
+
+        /// <summary>
+        /// The streets' widths where the bots drive (Task 7b): for every 20th moving bot sample of the match recordings named
+        /// by DOA_WIDTHS (files separated by ';'), the Scooter NavMesh to either side, square to the way it was going, and
+        /// what each edge is (W water, S a wall that stops it, O open). Writes the first file's name + ".widths.txt". The
+        /// NavMesh stops the agent's radius short of a kerb or wall. Only runs with DOA_WIDTHS set
+        /// </summary>
+        [UnityTest]
+        public IEnumerator Road_Widths_WhereTheBotsDrive()
+        {
+            string files = System.Environment.GetEnvironmentVariable("DOA_WIDTHS");
+            if (string.IsNullOrEmpty(files))
+                Assert.Ignore("set DOA_WIDTHS to bench match files to measure the streets");
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            yield return IntoMatch(1);
+            // the domain reloaded entering Play Mode: read the switch again
+            files = System.Environment.GetEnvironmentVariable("DOA_WIDTHS");
+            NavMeshQueryFilter filter = ScooterFilter();
+            var text = new System.Text.StringBuilder("x z left right leftKind rightKind\n");
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            int n = 0;
+            foreach (string file in files.Split(';'))
+                foreach (string row in System.IO.File.ReadLines(file))
+                {
+                    string[] f = row.Split(',');
+                    if (f[0] != "s" || f.Length < 9 || n++ % 20 != 0)
+                        continue;
+                    Vector3 p = new Vector3(float.Parse(f[4], culture), float.Parse(f[5], culture), float.Parse(f[6], culture));
+                    Vector3 v = new Vector3(float.Parse(f[7], culture), 0f, float.Parse(f[8], culture));
+                    if (v.magnitude < 8f || !NavMesh.SamplePosition(p, out NavMeshHit here, 2f, filter))
+                        continue;
+                    Vector3 right = Vector3.Cross(Vector3.up, v.normalized);
+                    text.Append(here.position.x.ToString("0.0", culture)).Append(' ').Append(here.position.z.ToString("0.0", culture));
+                    foreach (float side in new[] { -1f, 1f })
+                    {
+                        bool hit = NavMesh.Raycast(here.position, here.position + right * side * 40f, out NavMeshHit edge, filter);
+                        text.Append(' ').Append(hit ? edge.distance.ToString("0.00", culture) : "40");
+                    }
+                    foreach (float side in new[] { -1f, 1f })
+                    {
+                        bool hit = NavMesh.Raycast(here.position, here.position + right * side * 40f, out NavMeshHit edge, filter);
+                        text.Append(' ').Append(!hit ? "-" : BotDriver.WaterPast(edge) ? "W" : BotDriver.StopsAt(edge) ? "S" : "O");
+                    }
+                    text.Append('\n');
+                }
+            System.IO.File.WriteAllText(files.Split(';')[0] + ".widths.txt", text.ToString());
+            Assert.Pass("written " + files.Split(';')[0] + ".widths.txt");
+        }
     }
 }

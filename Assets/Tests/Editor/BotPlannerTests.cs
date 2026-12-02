@@ -651,19 +651,28 @@ namespace DoA.Tests
             Assert.IsFalse(planner.Input(0f).Drift, text);
         }
 
+        // The map's streets where the bots drive (Task 7b, BotDriverPlayTests.Road_Widths_WhereTheBotsDrive over three bench
+        // matches, 614 samples): the Scooter NavMesh square to the way a bot was going is 11.2 m wide at the 10th
+        // percentile, 12.8 m at the 25th, 23.3 m at the median. The NavMesh stops the agent's radius (1 m) short of a kerb or
+        // wall, so the street itself is 2 m wider. The lap's corridor is the 25th percentile street: its road check meets a
+        // wall at the NavMesh's edge, LAP_ROAD_HALF either side, and the scooter has left the street past LAP_STREET_HALF
+        const float LAP_ROAD_HALF = 6.4f, LAP_STREET_HALF = 7.4f;
+
         [Test]
         public void ClosedLoop_Lap_BeatsOpenLoopBaseline()
         {
-            // a square circuit (four 90 degree bends, 15 m arcs, 60 m straights) driven for 20 s from 20 m/s. The person
-            // averages 24.3 m/s overall and 23.8 in sharp turns
+            // a square circuit (four 90 degree bends, 15 m arcs, 60 m straights) driven for 20 s from 20 m/s, on a street as
+            // wide as a narrow one of the map's (LAP_ROAD_HALF). It never leaves the street and beats 20 m/s. The line runs
+            // on for 2.5 laps (780 m), past where 20 s at 30 m/s and a plan's reach take it: at its end the planner has
+            // nothing to follow. The person averages 24.3 m/s overall and 23.8 in sharp turns
             var line = Track(30f, 90f, 15f, 60f, 90f, 15f, 60f, 90f, 15f, 60f, 90f, 15f, 60f, 90f, 15f, 60f, 90f, 15f,
-                60f, 90f, 15f, 60f, 90f, 15f, 60f, 0f, 0f);
-            var road = Corridor(line, RoadHit.Wall, RoadHit.Wall);
+                60f, 90f, 15f, 60f, 90f, 15f, 60f, 90f, 15f, 60f, 90f, 15f, 60f, 0f, 0f);
+            var road = Corridor(line, RoadHit.Wall, RoadHit.Wall, null, LAP_ROAD_HALF);
             Drive drive = DriveLoop(line, road, At(0f, 2f, 20f, 0f), 20f);
             string text = drive + ", drift boosts a minute " + (drive.Boosts * 3f).ToString("F1")
                 + ", counter-steering " + (drive.DriftSeconds > 0f ? drive.CounterSeconds / drive.DriftSeconds * 100f : 0f).ToString("F0") + "% of drift time";
             Assert.Greater(drive.AverageSpeed, 20f, text);
-            Assert.LessOrEqual(drive.FurthestOff, HALF_WIDTH, text);
+            Assert.LessOrEqual(drive.FurthestOff, LAP_STREET_HALF, text);
             Assert.Pass(text);
         }
 

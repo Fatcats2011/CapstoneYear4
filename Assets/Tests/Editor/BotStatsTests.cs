@@ -69,9 +69,37 @@ namespace DoA.Tests
 
             Assert.AreEqual("Bot seat 1 driven by: planner 50.0% 25.0 m/s 75% throttle; target 0.0% 0.0 m/s 0% throttle; "
                 + "no plan 0.0% 0.0 m/s 0% throttle; last leg 50.0% 10.0 m/s 50% throttle; off line 0.0% 0.0 m/s 0% throttle; "
-                + "jump 0.0% 0.0 m/s 0% throttle; backing 0.0% 0.0 m/s 0% throttle; "
+                + "jump 0.0% 0.0 m/s 0% throttle; backing 0.0% 0.0 m/s 0% throttle; planner last leg 0.0% 0.0 m/s 0% throttle; "
                 + "drift plans 3, kept 1, let go with every keep ruled out 1, drifts pressed 1; candidates ruled out 25.0%; "
-                + "let go by <1 m 1, 1-3 m 0, 3-10 m 1, 10+ m 0", stats.DrivenByLine(1));
+                + "let go by <1 m 1, 1-3 m 0, 3-10 m 1, 10+ m 0; targets passed without reaching them 0; "
+                + "no plan: off the NavMesh 0, every plan ruled out 0, no line ahead 0, in the air 0, waiting 0", stats.DrivenByLine(1));
+        }
+
+        [Test]
+        public void DrivenByLine_PlannerOnTheLastLeg_AndTargetsPassed()
+        {
+            BotStats stats = new BotStats();
+            stats.Frame(true, false, true);
+            stats.DrivenBy(BotStats.PLANNER_LAST_LEG, 24f, 1f);
+            stats.Frame(true, false, true);
+            stats.DrivenBy(0, 20f, 1f);
+            stats.PassedTarget();
+            stats.PassedTarget();
+            StringAssert.Contains("planner last leg 50.0% 24.0 m/s 100% throttle;", stats.DrivenByLine(2));
+            StringAssert.Contains("; targets passed without reaching them 2;", stats.DrivenByLine(2));
+        }
+
+        [Test]
+        public void DrivenByLine_WhyThereWasNoPlan()
+        {
+            BotStats stats = new BotStats();
+            stats.NoPlan(BotStats.NoPlanWhy.OffTheNavMesh);
+            stats.NoPlan(BotStats.NoPlanWhy.AllRuledOut);
+            stats.NoPlan(BotStats.NoPlanWhy.AllRuledOut);
+            stats.NoPlan(BotStats.NoPlanWhy.NoLineAhead);
+            stats.NoPlan(BotStats.NoPlanWhy.InTheAir);
+            stats.NoPlan(BotStats.NoPlanWhy.Waiting);
+            StringAssert.EndsWith("; no plan: off the NavMesh 1, every plan ruled out 2, no line ahead 1, in the air 1, waiting 1", stats.DrivenByLine(0));
         }
 
         [Test]

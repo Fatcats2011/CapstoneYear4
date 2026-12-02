@@ -63,6 +63,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
     const int STOP_HITS = 8;          // the most colliders the wall test looks through for one that stays put
     const float DRIFT_WATER_CLEAR = 8f; // it starts no drift with water this near, ahead or to the side (metres)
     static readonly float[] DRIFT_WATER_TURNS = { 0f, 45f, -45f, 90f, -90f }; // degrees off the way it's going
+    const float RUN_ON = 60f;         // the planner's line on the last leg runs on this far past the target (metres): a plan's reach
+    const float PASS_NEAR = 6f, PASS_AWAY = 8f; // a target passed: came this near (metres), then got this much further off
 
     BallDriving driving;
     Rigidbody ballBody;
@@ -154,6 +156,17 @@ public class BotDriver : MonoBehaviour, IDriveInput
     bool roadSampled;                 // the last road check's start, put on the NavMesh: the first check of every plan starts
     Vector3 roadFrom;                 // at the scooter, so it is looked up once a plan
     NavMeshHit roadStart;
+    readonly List<Vector3> runOn = new List<Vector3>(); // the planner's line on the last leg (RunOn)
+    BotStats.NoPlanWhy noPlanWhy;     // why PlanDrive last found no plan (BotStats), and whether its last plan found one
+    bool planFound;
+    Vector3 passTarget;               // the target a pass is watched for, the nearest it has come, and whether it was counted
+    float passClosest = float.PositiveInfinity;
+    bool passCounted;
+    // The bench's plan dump (BotPlanDump, off in play): what last changed the drift button, what the dump last saw, and
+    // until when plans are written after a press or release
+    string driftWhy = "";
+    bool dumpHeld, dumpDrifting;
+    float dumpUntil;
 
     /// <summary>Whether the planner drove this frame (on the ground, or holding its last inputs in the air); tests</summary>
     internal bool PlannerDriving { get; private set; }
@@ -170,6 +183,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
     /// <summary>Whether it holds the drift button down now, and the side it pressed it for; tests</summary>
     internal bool HoldsDrift => driftHeld;
     internal float PressedSide => driftSide;
+    /// <summary>Whether it is on the last leg to a target with road running on past it, where the planner may drive; tests</summary>
+    internal bool OnLastLeg { get; private set; }
     /// <summary>Whether the old block drives this frame to slow for a target with the road ending past it; tests</summary>
     internal bool SlowingForTarget { get; private set; }
     internal float TargetSpeedLimit { get; private set; }
@@ -290,6 +305,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
                 if (UsePlanner)
                     Debug.Log(Stats.PlannerLine(OrderSync.SeatOf(handler)));
                 Debug.Log(Stats.DrivenByLine(OrderSync.SeatOf(handler)));
+                if (BotPlanDump.On)
+                    BotPlanDump.Flush();
                 Stats = new BotStats();
                 inRound = false;
             }
@@ -439,6 +456,14 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if (forTarget && !SlowingForTarget)
             planner.Drop();
         SlowingForTarget = forTarget;
+        // The last leg to a target with the road running on past it (not on a bank: its limit is none): the planner drives
+        // it too, along its line carried on straight past the target, so it drives through the target rather than easing
+        // off for the line's end. A bank-side target's last leg stays the old block's
+        bool lastLeg = UsePlanner && last && nearest >= 0 && float.IsPositiveInfinity(targetLimit);
+        if (lastLeg != OnLastLeg)
+            planner.Drop();
+        OnLastLeg = lastLeg;
+        WatchPass(position, last);
 
         Vector3 toAim = Aim - position;
         float bearing = BotBrain.Bearing(driving.transform.forward, toAim);
@@ -462,7 +487,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         }
         // The look-ahead planner drives along its line; off the road, without a usable line, or with every plan ruled out,
         // the block below (the edge code and all) drives this frame
-        else if (UsePlanner && onLine && !jumping && !forTarget && PlanDrive(position, plannedBefore, dt))
+        else if (UsePlanner && (onLine || lastLeg) && !jumping && !forTarget && PlanDrive(position, plannedBefore, dt))
             planned = true;
         else
         {
@@ -492,8 +517,18 @@ public class BotDriver : MonoBehaviour, IDriveInput
         // still waiting for one)
         sawDrift = driftHeld && (sawDrift || driving.Drifting);
         PlannerDriving = planned;
-        Stats.Frame(planned, forTarget, UsePlanner && onLine && !jumping && !forTarget && !stuck.Reversing && !backing);
-        Stats.DrivenBy(planned ? 0 : UsePlanner && forTarget && onLine && !jumping ? 1 : stuck.Reversing || backing ? 6 : jumping ? 5
+        if (BotPlanDump.On && (driftHeld != dumpHeld || driving.Drifting != dumpDrifting))
+        {
+            BotPlanDump.Event(OrderSync.SeatOf(handler), driftHeld != dumpHeld ? driftWhy : "game", driftHeld, driving.Drifting, driving.DriftPoints, planned);
+            dumpHeld = driftHeld;
+            dumpDrifting = driving.Drifting;
+            dumpUntil = Time.time + BotPlanDump.AFTER;
+        }
+        bool plannerWanted = UsePlanner && (onLine || lastLeg) && !jumping && !forTarget && !stuck.Reversing && !backing;
+        Stats.Frame(planned, forTarget, plannerWanted);
+        if (plannerWanted && !planned)
+            Stats.NoPlan(noPlanWhy);
+        Stats.DrivenBy(planned ? lastLeg ? BotStats.PLANNER_LAST_LEG : 0 : UsePlanner && forTarget && onLine && !jumping ? 1 : stuck.Reversing || backing ? 6 : jumping ? 5
             : onLine ? 2 : corner >= 0 && last ? 3 : 4, speed, accelerate);
 
         // Chasing: a boost into the victim when close and lined up, whenever it can (the game's boost rules still apply)
@@ -665,10 +700,14 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if (!driving.Grounded)
         {
             PlannerInAir = plannedBefore;
+            noPlanWhy = BotStats.NoPlanWhy.InTheAir;
             return plannedBefore;
         }
         if (!ScooterAgent(out int agent) || !NavMesh.SamplePosition(position, out NavMeshHit _, EDGE_SNAP, Filter(agent)))
+        {
+            noPlanWhy = BotStats.NoPlanWhy.OffTheNavMesh;
             return false;
+        }
 
         // The game dropped the drift (too slow, the throttle lifted, a knock): let the button up, or the next press would
         // only be a hold, and plan afresh from not drifting
@@ -676,6 +715,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         {
             driftHeld = false;
             sawDrift = false;
+            driftWhy = "gamedrop";
             DriftButton?.Invoke(false);
             planner.Drop();
             replanNow = true;
@@ -692,7 +732,13 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if ((replanNow || sincePlan >= every) && plannedFrame != Time.frameCount)
             Plan();
         if (!planner.HasPlan)
+        {
+            // its last plan found none (no candidates: no line ahead to plan along), or its plan was dropped (an upset, the
+            // game dropping a drift) and another bot planned this frame
+            noPlanWhy = planFound ? BotStats.NoPlanWhy.Waiting
+                : planner.Candidates == 0 ? BotStats.NoPlanWhy.NoLineAhead : BotStats.NoPlanWhy.AllRuledOut;
             return false;
+        }
 
         ScooterInput input = planner.Input(sincePlan);
         // The game takes a drift's side from the stick it read last frame when the button goes down: a press with the
@@ -708,6 +754,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
             driftHeld = input.Drift;
             if (driftHeld)
                 driftSide = Mathf.Sign(input.Steer);
+            driftWhy = "plan";
             DriftButton?.Invoke(driftHeld);
         }
         planBoost = input.Boost;
@@ -731,12 +778,13 @@ public class BotDriver : MonoBehaviour, IDriveInput
         long started = Stopwatch.GetTimestamp();
         bool found;
         using (PlanMarker.Auto())
-            found = planner.Plan(now, tuning, ScooterFit.Default, line, nearest, lateral, bends, RoadForTests ?? roadCheck, Strength, RoadHeight());
+            found = planner.Plan(now, tuning, ScooterFit.Default, OnLastLeg ? RunOn() : line, nearest, lateral, bends, RoadForTests ?? roadCheck, Strength, RoadHeight());
         long took = Stopwatch.GetTimestamp() - started;
         PlanTicks += took;
         PlanRoadChecks += planner.RoadChecks;
         Plans++;
         PlannedFrom = now;
+        planFound = found;
         if (!found)
             FailedPlans++;
         Stats.Planned(found, took);
@@ -762,6 +810,52 @@ public class BotDriver : MonoBehaviour, IDriveInput
             Stats.Decided(now.DriftSide != 0, chose.DriftSide == now.DriftSide, !keepAlive, chose.DriftSide != 0 && chose.DriftAt <= 0f);
             if (now.DriftSide != 0 && chose.DriftSide != now.DriftSide && keepAlive)
                 Stats.LetGoBy(planner.Score - bestKeep);
+        }
+        if (BotPlanDump.On && (now.DriftSide != 0 || driftHeld || (found && planner.Chosen.DriftSide != 0) || Time.time < dumpUntil))
+        {
+            BotPlanDump.Plan(OrderSync.SeatOf(handler), planner, now, found, lateral, driftHeld, sawDrift, driving.Drifting, Strength);
+            if (now.DriftSide != 0 || (found && planner.Chosen.DriftSide != 0 && planner.Chosen.DriftAt <= 0f))
+                dumpUntil = Time.time + BotPlanDump.AFTER;
+        }
+    }
+
+    // Its line carried on straight past its end (the target) for RUN_ON metres, a point every BotLine.SAMPLE: the planner's
+    // line on the last leg. Built into one list kept for it
+    List<Vector3> RunOn()
+    {
+        runOn.Clear();
+        runOn.AddRange(line);
+        int n = line.Count;
+        Vector3 along = n >= 2 ? line[n - 1] - line[n - 2] : Vector3.zero;
+        along.y = 0f;
+        if (along.sqrMagnitude < 1e-4f)
+            return runOn;
+        along.Normalize();
+        for (float d = BotLine.SAMPLE; d <= RUN_ON + 0.001f; d += BotLine.SAMPLE)
+            runOn.Add(line[n - 1] + along * d);
+        return runOn;
+    }
+
+    // Counts a target passed on the last leg: it came within PASS_NEAR of it and then got PASS_AWAY further off without
+    // reaching it (a new target, a pickup or a delivery starts the watch again)
+    void WatchPass(Vector3 position, bool last)
+    {
+        if (Target == null)
+            return;
+        if ((Target.Value - passTarget).sqrMagnitude > RETARGET * RETARGET)
+        {
+            passTarget = Target.Value;
+            passClosest = float.PositiveInfinity;
+            passCounted = false;
+        }
+        if (!last)
+            return;
+        float distance = Flat(Target.Value - position);
+        passClosest = Mathf.Min(passClosest, distance);
+        if (!passCounted && passClosest < PASS_NEAR && distance > passClosest + PASS_AWAY)
+        {
+            passCounted = true;
+            Stats.PassedTarget();
         }
     }
 
@@ -828,12 +922,19 @@ public class BotDriver : MonoBehaviour, IDriveInput
             roadFrom = from;
             roadSampled = NavMesh.SamplePosition(from, out roadStart, EDGE_SNAP, filter);
             if (!roadSampled)
+            {
+                BotPlanner.ExplainLastWater = false;
                 return RoadHit.Water;
+            }
         }
         if (!NavMesh.Raycast(roadStart.position, to, out NavMeshHit edge, filter))
             return RoadHit.Clear;
         if (WaterPast(edge))
+        {
+            BotPlanner.ExplainLastWater = true;
             return RoadHit.Water;
+        }
+        BotPlanner.ExplainLastWater = false;
         return StopsAt(edge) ? RoadHit.Wall : RoadHit.Water;
     }
 
@@ -922,6 +1023,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         driftHeld = hold;
         if (hold)
             driftSide = Mathf.Sign(bend);
+        driftWhy = "block";
         DriftButton?.Invoke(hold);
     }
 
@@ -968,6 +1070,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if (!driftHeld)
             return;
         driftHeld = false;
+        driftWhy = "release";
         DriftButton?.Invoke(false);
     }
 

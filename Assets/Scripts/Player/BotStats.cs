@@ -21,11 +21,20 @@ public class BotStats
     int driftPlans, driftKept, driftLetGoKeepsRuledOut, driftStarts;
     long candidates, ruledOut;
     readonly int[] letGoBy = new int[4]; // a drift let go with a keep still allowed: by how much the chosen plan beat the best keep
+    int passedTargets;
+    readonly int[] noPlan = new int[5];
+
+    /// <summary>Why a frame the planner was wanted for had no plan: off the NavMesh, every plan ruled out (open edges and
+    /// water), no line ahead to plan along (at its end), in the air with no plan held from the ground, its plan dropped and
+    /// waiting for its turn to plan (one bot plans a frame)</summary>
+    public enum NoPlanWhy { OffTheNavMesh, AllRuledOut, NoLineAhead, InTheAir, Waiting }
 
     /// <summary>Who drove a frame, for the bench's breakdown: the planner, the old block for a target, the old block where
     /// the planner found no plan, the old block on the last leg to its target, off its line (no path, or not near it), a
-    /// jump, backing out or round</summary>
-    public static readonly string[] DRIVE_BY = { "planner", "target", "no plan", "last leg", "off line", "jump", "backing" };
+    /// jump, backing out or round, the planner on the last leg to its target</summary>
+    public static readonly string[] DRIVE_BY = { "planner", "target", "no plan", "last leg", "off line", "jump", "backing", "planner last leg" };
+    /// <summary>DRIVE_BY's index for the planner on the last leg</summary>
+    public const int PLANNER_LAST_LEG = 7;
 
     /// <summary>It boosted into a victim</summary>
     public void Tried()
@@ -117,7 +126,20 @@ public class BotStats
         letGoBy[metres < 1f ? 0 : metres < 3f ? 1 : metres < 10f ? 2 : 3]++;
     }
 
-    /// <summary>Who drove the round in a line: each one's share of frames, average speed and throttle; and the drift decisions</summary>
+    /// <summary>It came near its target on the last leg and went on away from it without reaching it</summary>
+    public void PassedTarget()
+    {
+        passedTargets++;
+    }
+
+    /// <summary>A frame the planner was wanted for but had no plan, and why</summary>
+    public void NoPlan(NoPlanWhy why)
+    {
+        noPlan[(int)why]++;
+    }
+
+    /// <summary>Who drove the round in a line: each one's share of frames, average speed and throttle; the drift decisions;
+    /// the targets passed without reaching them; and why frames had no plan</summary>
     public string DrivenByLine(int seat)
     {
         var text = new System.Text.StringBuilder("Bot seat " + seat + " driven by:");
@@ -128,6 +150,9 @@ public class BotStats
             driftPlans, driftKept, driftLetGoKeepsRuledOut, driftStarts);
         text.AppendFormat(CultureInfo.InvariantCulture, "; candidates ruled out {0:0.0}%; let go by <1 m {1}, 1-3 m {2}, 3-10 m {3}, 10+ m {4}",
             candidates > 0 ? 100.0 * ruledOut / candidates : 0.0, letGoBy[0], letGoBy[1], letGoBy[2], letGoBy[3]);
+        text.Append("; targets passed without reaching them ").Append(passedTargets);
+        text.AppendFormat(CultureInfo.InvariantCulture, "; no plan: off the NavMesh {0}, every plan ruled out {1}, no line ahead {2}, in the air {3}, waiting {4}",
+            noPlan[0], noPlan[1], noPlan[2], noPlan[3], noPlan[4]);
         return text.ToString();
     }
 

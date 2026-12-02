@@ -63,10 +63,11 @@ public sealed class BotPlanner
 {
     /// <summary>The longest look ahead (seconds), its step, and the shortest look ahead (strength 0)</summary>
     public const float HORIZON = 1.5f, STEP = 0.05f, HORIZON_LEAST = 0.6f;
-    /// <summary>How often (seconds) it re-plans at full strength and at none (slower reactions). Full strength 0.15, not
-    /// 0.1: re-planning every 0.1 s let a drift pressed in one plan go in the next, before it paid (bench, Task 7: strength
-    /// 0.5, re-planning every 0.2 s, drove faster than strength 1 with 60% more drift boosts); at 0.2 the test bend with
-    /// water outside runs into the water</summary>
+    /// <summary>How often (seconds) it re-plans at full strength and at none (slower reactions). Measured on the bench
+    /// (Task 7b, 5 runs each, 59-85 fps): 0.15 s averaged 20.2 m/s (runs 19.8-20.9), 0.1 s 19.8 m/s (19.3-20.0); the
+    /// difference is within the spread between identical runs (up to 1.3 m/s). 0.15 s is kept because at 0.1 s the lap test
+    /// (ClosedLoop_Lap_BeatsOpenLoopBaseline, in Unity) runs 12.4 m off the line, out of its 7.4 m street; at 0.15 s 6.0 m.
+    /// At 0.2 s the test bend with water outside runs into the water</summary>
     public const float REPLAN_FAST = 0.15f, REPLAN_SLOW = 0.3f;
     /// <summary>How often (seconds of a plan) the road along it is checked</summary>
     public const float ROAD_CHECK_EVERY = 0.3f;
@@ -152,6 +153,42 @@ public sealed class BotPlanner
     Func<float, float> speedAtBend;
 
     PlanShape chosen;
+
+    /// <summary>One plan's score split by term (diagnostics, Explain): progress along the line, end speed, unpaid drift charge,
+    /// heading, off the line, the wall cost and the cost of ending too fast for the bends ahead (each as it adds to the score:
+    /// costs negative); the step it was ruled out at (-1 when not; the horizon's steps for the horn's 70 m check)</summary>
+    public struct PlanTerms
+    {
+        public float Progress, Speed, Charge, Heading, OffLine, Wall, Overspeed;
+        public int RuledAt;
+        /// <summary>The first step a check met a wall (-1 none); for a plan ruled out, whether the check that did it was the
+        /// release's wider one, and what the same stretch gave with no widening at all</summary>
+        public int WallAt;
+        public bool RuledWide, RuledByWater;
+        public RoadHit RuledBare;
+        public ScooterState End;
+    }
+
+    /// <summary>Diagnostics for the bench (Task 7b): when on, Plan keeps every plan's terms (TermsOf), rolled states
+    /// (StateOf) and every step's inputs (StepInputOf). Off in play: it costs time and memory</summary>
+    public static bool Explain;
+    PlanTerms[] terms;
+    ScooterState[] states;
+    ScooterInput[] stepInputs;
+    bool explainWide, explainWater;
+    /// <summary>Diagnostics: the road check sets this, for a Water it returns, to whether it was real water (not an open dry edge)</summary>
+    public static bool ExplainLastWater;
+
+    /// <summary>Plan i's terms (Explain only)</summary>
+    public PlanTerms TermsOf(int i) => terms[i];
+    /// <summary>Plan i's state after k steps, 0 the start (Explain only; up to StepsOf(i))</summary>
+    public ScooterState StateOf(int i, int k) => states[i * (MAX_STEPS + 1) + k];
+    /// <summary>The inputs plan i asked for in step k (Explain only; up to StepsOf(i) - 1)</summary>
+    public ScooterInput StepInputOf(int i, int k) => stepInputs[i * MAX_STEPS + k];
+    /// <summary>The window of line the last plan was scored on: points, their bend speeds (diagnostics)</summary>
+    public int WindowCount => windowCount;
+    public Vector2 WindowPoint(int k) => window[k];
+    public float WindowBendSpeed(int k) => windowBend[k];
 
     public bool HasPlan { get; private set; }
     /// <summary>The chosen plan's score</summary>
@@ -246,6 +283,13 @@ public sealed class BotPlanner
         int maxTier = MaxTier(strength);
 
         // the decision carried from last time, moved on by the time since, unless the scooter is no longer where it predicted
+        if (Explain && terms == null)
+        {
+            terms = new PlanTerms[MAX_CANDIDATES];
+            states = new ScooterState[MAX_CANDIDATES * (MAX_STEPS + 1)];
+            stepInputs = new ScooterInput[MAX_CANDIDATES * MAX_STEPS];
+        }
+
         int count = 0;
         bool carried = false;
         if (HasPlan)
@@ -269,6 +313,8 @@ public sealed class BotPlanner
             float score = Roll(i, steps, now, tuning, fit, road, maxTier, roadY, out endSpeed, out endIndex);
             if (!float.IsNaN(score) && carried && i == 0)
                 score += KEEP_BONUS;
+            if (Explain)
+                terms[i].Overspeed = float.IsNaN(score) ? 0f : -W_OVERSPEED * Mathf.Max(0f, endSpeed - BendSpeedAt(endIndex));
             // ending too fast only costs: a plan already no better than the best so far needs no bend speed
             if (score > bestScore)
                 score -= W_OVERSPEED * Mathf.Max(0f, endSpeed - BendSpeedAt(endIndex));
@@ -361,6 +407,11 @@ public sealed class BotPlanner
         int hint = nearestInWindow;
         endSpeed = 0f;
         endIndex = windowStart;
+        if (Explain)
+        {
+            terms[i] = new PlanTerms { RuledAt = -1, WallAt = -1 };
+            states[row] = s;
+        }
 
         for (int k = 0; k < steps; k++)
         {
@@ -368,6 +419,8 @@ public sealed class BotPlanner
             ScooterInput input = Tail(s, shape, t, tuning, ref hint, ref letGo);
             if (k < KEPT_STEPS)
                 inputs[i * KEPT_STEPS + k] = input;
+            if (Explain)
+                stepInputs[i * MAX_STEPS + k] = input;
             int sideBefore = s.DriftSide;
             Vector2 before = s.Position;
             ScooterModel.Step(ref s, input, tuning, fit, STEP);
@@ -376,13 +429,26 @@ public sealed class BotPlanner
             travelled += (s.Position - before).magnitude;
             paths[row + k + 1] = s.Position;
             rolled[i] = k + 1;
+            if (Explain)
+                states[row + k + 1] = s;
 
             float tEnd = (k + 1) * STEP;
             if (tEnd >= nextCheck - 0.001f || k == steps - 1)
             {
                 RoadHit hit = Check(road, checkedTo, s.Position, s.Velocity, tEnd, released, roadY, ref hint);
                 if (hit == RoadHit.Water)
+                {
+                    if (Explain)
+                    {
+                        terms[i].RuledAt = k + 1;
+                        terms[i].RuledWide = explainWide;
+                        terms[i].RuledByWater = explainWater;
+                        terms[i].RuledBare = road(Ground(checkedTo, roadY), Ground(s.Position, roadY));
+                    }
                     return float.NaN;
+                }
+                if (Explain && hit == RoadHit.Wall && terms[i].WallAt < 0)
+                    terms[i].WallAt = k + 1;
                 wall |= hit == RoadHit.Wall;
                 checkedTo = s.Position;
                 nextCheck += ROAD_CHECK_EVERY;
@@ -395,7 +461,11 @@ public sealed class BotPlanner
             Vector2 on = s.Position + s.Velocity.normalized * (BOOST_CLEAR - travelled);
             RoadChecks++;
             if (road(Ground(s.Position, roadY), Ground(on, roadY)) == RoadHit.Water)
+            {
+                if (Explain)
+                    terms[i].RuledAt = steps;
                 return float.NaN;
+            }
         }
 
         float arc, off;
@@ -410,6 +480,16 @@ public sealed class BotPlanner
         score -= W_OFF_LINE * Mathf.Max(0f, off - OFF_LINE_FREE);
         if (wall)
             score -= WALL_COST;
+        if (Explain)
+        {
+            terms[i].Progress = arc;
+            terms[i].Speed = W_END_SPEED * Vector2.Dot(s.Velocity, tangent);
+            terms[i].Charge = s.DriftSide != 0 ? W_CHARGE * Mathf.Min(s.DriftPoints, maxTier * tuning.DriftBoostThreshold) : 0f;
+            terms[i].Heading = -W_HEADING * Mathf.Abs(Mathf.DeltaAngle(s.Heading, Angle(tangent)));
+            terms[i].OffLine = -W_OFF_LINE * Mathf.Max(0f, off - OFF_LINE_FREE);
+            terms[i].Wall = wall ? -WALL_COST : 0f;
+            terms[i].End = s;
+        }
         return score;
     }
 
@@ -485,10 +565,20 @@ public sealed class BotPlanner
         Vector3 start = Ground(from, roadY);
         Vector3 end = Ground(to + outward * Margin(t, false), roadY);
         RoadChecks++;
+        explainWide = false;
         if (!released)
-            return road(start, end);
+        {
+            RoadHit hit = road(start, end);
+            explainWater = ExplainLastWater;
+            return hit;
+        }
 
         RoadHit wide = road(start, Ground(to + outward * Margin(t, true), roadY));
+        if (Explain)
+        {
+            explainWater = ExplainLastWater;
+            explainWide = wide == RoadHit.Water && road(start, end) != RoadHit.Water;
+        }
         if (wide != RoadHit.Wall)
             return wide;
         // the wider margin is for water only: a wall is judged at the median margin

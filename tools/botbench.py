@@ -1,10 +1,11 @@
 """The bot bench: plays all-bot Standard matches on the main map and reports how the bots drove, to tune them against.
 
-    python tools/botbench.py <label> [--runs N] [--no-build] [--planner 0|1] [--strength S] [--mode M]
+    python tools/botbench.py <label> [--runs N] [--no-build] [--planner 0|1] [--strength S] [--mode M] [--dump]
 
 --planner 0 drives the bots by the old steering block instead of the look-ahead planner (default 1); --strength sets every
 bot's planner strength, 0 to 1 (default 1, what the game uses). Both reach the game as -botplanner / -botstrength.
 --mode plays another game mode (GoldRush, KingsCrown...; default Standard).
+--dump has every bot write the plans around its drifts to <label>/plandump-run<N>.txt (-botplandump: BotPlanDump; slower).
 Builds the private capture copy (tools/trailer/build.py; --no-build reuses the last build), launches the `botbench` take of
 tools/trailer/takes.json N times (default 3, about 5 minutes each with loading), and moves each run's match CSV into
 ../BotBench/<label>/. Then prints tools/analyse_matches.py's bot column against the user's numbers. Every seat is a bot:
@@ -85,8 +86,10 @@ def take_options(planner, strength, mode=None):
 
 
 def parse(argv):
-    """Reads the command line: (label, runs, build, planner, strength, mode); exits with the usage on a bad one"""
+    """Reads the command line: (label, runs, build, planner, strength, mode, dump); exits with the usage on a bad one"""
     args = list(argv)
+    dump = '--dump' in args
+    args = [a for a in args if a != '--dump']
     runs, planner, strength, mode = 3, 1, 1.0, None
     try:
         if '--mode' in args:
@@ -115,11 +118,11 @@ def parse(argv):
     args = [a for a in args if a != '--no-build']
     if len(args) != 1 or args[0].startswith('-'):
         sys.exit(__doc__)
-    return args[0], runs, build, planner, strength, mode
+    return args[0], runs, build, planner, strength, mode, dump
 
 
 def main():
-    label, runs, build, planner, strength, mode = parse(sys.argv[1:])
+    label, runs, build, planner, strength, mode, dump = parse(sys.argv[1:])
     out = os.path.join(BENCH, label)
     os.makedirs(out, exist_ok=True)
 
@@ -140,6 +143,8 @@ def main():
     try:
         for run in range(1, runs + 1):
             before = matches()
+            if dump:
+                options['botplandump'] = os.path.join(out, 'plandump-run%d.txt' % run)
             ok = record.record(TAKE, options)
             log = os.path.join(scratch, TAKE + '.log')
             if os.path.exists(log):
