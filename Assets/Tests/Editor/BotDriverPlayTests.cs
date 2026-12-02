@@ -513,8 +513,8 @@ namespace DoA.Tests
             Assert.AreEqual(1f, BotDriver.StrengthSwitch(new[] { "game.exe" }, 1f));
         }
 
-        // Along a straight of its line, below the top speed, the planner holds the throttle down and never brakes, and the
-        // scooter gets up to (near) the model's top speed
+        // Along a straight of its line the planner holds the throttle down, at any speed, and never brakes; and the scooter
+        // gets up to (near) the model's top speed
         [UnityTest]
         public IEnumerator Planner_OnAStraight_ReachesTopSpeedHeldFlatOut()
         {
@@ -550,8 +550,7 @@ namespace DoA.Tests
                 along.y = 0f;
                 Vector3 facing = scooter.transform.forward;
                 facing.y = 0f;
-                if (LineTurnAhead(bot, 40f) < 12f && Vector3.Angle(along, facing) < 20f && !scooter.Drifting && !bot.HoldsDrift
-                    && speed < 0.85f * top)
+                if (LineTurnAhead(bot, 40f) < 12f && Vector3.Angle(along, facing) < 20f && !scooter.Drifting && !bot.HoldsDrift)
                 {
                     straight++;
                     if (input.Accelerate >= 1f)
@@ -601,6 +600,10 @@ namespace DoA.Tests
             while (!(bot.PlannerDriving && bot.HoldsDrift && scooter.Drifting && FlatSpeed(ball) > 10f) && Time.realtimeSinceStartup < deadline)
                 yield return null;
             Assert.IsTrue(bot.PlannerDriving && bot.HoldsDrift && scooter.Drifting, "the planner drifts within a minute (" + bot.Plans + " plans)");
+
+            // The side it pressed for is the side the game drifts on and the side the model is told (stick right: +1)
+            Assert.AreEqual((int)bot.PressedSide, scooter.DriftDirection, "the game drifts on the side pressed for");
+            Assert.AreEqual((int)bot.PressedSide, bot.ModelStateNow.DriftSide, "the model's DriftSide is the side pressed for (right is +1)");
 
             int releasesBefore = watch.Releases;
             int dropped = -1;
@@ -730,6 +733,336 @@ namespace DoA.Tests
 
         static RoadHit AllWater(Vector3 from, Vector3 to) => RoadHit.Water;
 
+        // ---- The planner's road check against the real map ----
+
+        // Ground the scooter can stand on just under a spot (BallDriving's ground layers)
+        static bool GroundUnder(Vector3 spot)
+        {
+            const int GROUND = (1 << 0) | (1 << 9) | (1 << 29);
+            return Physics.Raycast(spot + Vector3.up * 1.5f, Vector3.down, 3f, GROUND, QueryTriggerInteraction.Ignore);
+        }
+
+        static NavMeshQueryFilter ScooterFilter()
+        {
+            Assert.IsTrue(BotDriver.ScooterAgent(out int agent), "the Scooter NavMesh");
+            return new NavMeshQueryFilter { agentTypeID = agent, areaMask = NavMesh.AllAreas };
+        }
+
+        // The way into the road from an edge: the side with NavMesh and ground this far in, reached from the edge by road
+        // (an edge's normal from FindClosestEdge may point either way); false with neither
+        static bool Inward(NavMeshHit edge, NavMeshQueryFilter filter, float metres, out Vector3 inward, out Vector3 spot)
+        {
+            inward = new Vector3(edge.normal.x, 0f, edge.normal.z).normalized;
+            spot = edge.position;
+            for (int side = 0; side < 2; side++, inward = -inward)
+            {
+                if (NavMesh.SamplePosition(edge.position + inward * metres, out NavMeshHit hit, 1.5f, filter) && GroundUnder(hit.position)
+                    && !NavMesh.Raycast(hit.position, edge.position + inward * 0.5f, out NavMeshHit _, filter))
+                {
+                    spot = hit.position;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Road edges from the NavMesh's own vertices that stand on real ground and pass the test, spread 30 m apart
+        static List<NavMeshHit> EdgesWhere(NavMeshQueryFilter filter, System.Func<NavMeshHit, bool> wanted, int most)
+        {
+            List<NavMeshHit> edges = new List<NavMeshHit>();
+            Vector3[] vertices = NavMesh.CalculateTriangulation().vertices;
+            for (int i = 0; i < vertices.Length && edges.Count < most; i += 3)
+            {
+                if (!GroundUnder(vertices[i]) || !NavMesh.FindClosestEdge(vertices[i], out NavMeshHit edge, filter) || edge.distance > 10f
+                    || !wanted(edge))
+                    continue;
+                bool near = false;
+                foreach (NavMeshHit other in edges)
+                    near |= Vector3.Distance(other.position, edge.position) < 30f;
+                if (!near)
+                    edges.Add(edge);
+            }
+            return edges;
+        }
+
+        static bool IsWaterEdge(NavMeshHit edge) => BotDriver.WaterPast(edge);
+
+        // A building or fence: something standing just past the edge well above any kerb, at 2 m
+        static bool IsBuildingEdge(NavMeshHit edge)
+        {
+            if (BotDriver.WaterPast(edge))
+                return false;
+            const int SOLID = (1 << 0) | (1 << 9) | (1 << 29);
+            foreach (float side in new[] { 1f, -1f })
+            {
+                Vector3 outward = new Vector3(edge.normal.x, 0f, edge.normal.z).normalized * side;
+                if (Physics.Raycast(edge.position - outward * 0.5f + Vector3.up * 2f, outward, 2.5f, SOLID, QueryTriggerInteraction.Ignore))
+                    return true;
+            }
+            return false;
+        }
+
+        // What is at a road edge, for the report: WaterPast, the ground past it, and whether anything stands there
+        static string EdgeReport(NavMeshHit edge, Vector3 inward)
+        {
+            const int SOLID = (1 << 0) | (1 << 9) | (1 << 29);
+            string report = "edge " + edge.position.ToString("0.0") + " WaterPast " + BotDriver.WaterPast(edge) + " StopsAt " + BotDriver.StopsAt(edge);
+            foreach (float past in new[] { 1f, 3f, 8f })
+            {
+                Vector3 spot = edge.position - inward * past;
+                report += Physics.Raycast(spot + Vector3.up * 5f, Vector3.down, out RaycastHit ground, 40f, SOLID, QueryTriggerInteraction.Ignore)
+                    ? "; ground " + past + " m past at y " + ground.point.y.ToString("0.0") + " (" + ground.collider.name + ", " + LayerMask.LayerToName(ground.collider.gameObject.layer) + ")"
+                    : "; no ground " + past + " m past within 35 m down";
+            }
+            foreach (float height in new[] { 0.3f, 0.6f, 1.2f, 2f })
+            {
+                Vector3 from = edge.position + inward * 0.5f + Vector3.up * height;
+                report += Physics.Raycast(from, -inward, out RaycastHit stop, 3f, ~0, QueryTriggerInteraction.Ignore)
+                    ? "; at " + height + " m up " + stop.collider.name + " (" + LayerMask.LayerToName(stop.collider.gameObject.layer) + ") " + (stop.distance - 0.5f).ToString("0.0") + " m past"
+                    : "; nothing at " + height + " m up within 2.5 m past";
+            }
+            return report;
+        }
+
+        // A bare BotDriver for its road check (it drives nothing)
+        static BotDriver RoadChecker()
+        {
+            return new GameObject("road check").AddComponent<BotDriver>();
+        }
+
+        // The shore at (-75, 1, -24): the first run's planner drove at it at 25 m/s and kept finding plans. Now its edge is
+        // an open edge, and a 25 m/s state heading straight at it from 8 m in either finds no plan (the old block drives) or
+        // no chosen plan's path crosses the edge
+        [UnityTest]
+        public IEnumerator Road_ShoreTheFirstRunDroveAt_IsRuledOut()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            yield return IntoMatch(1);
+            NavMeshQueryFilter filter = ScooterFilter();
+            Vector3 near = new Vector3(-75f, 1f, -24f);
+            Assert.IsTrue(NavMesh.SamplePosition(near, out NavMeshHit onRoad, 5f, filter), "road near the shore");
+            Assert.IsTrue(NavMesh.FindClosestEdge(onRoad.position, out NavMeshHit edge, filter), "its edge");
+            Assert.IsTrue(Inward(edge, filter, 8f, out Vector3 inward, out Vector3 start), "road 8 m in from it");
+            string report = EdgeReport(edge, inward);
+            Debug.Log("Shore (-75, 1, -24): " + report);
+
+            BotDriver checker = RoadChecker();
+            System.Func<Vector3, Vector3, RoadHit> road = checker.RoadCheck;
+            RoadHit across = road(start, edge.position - inward * 4f);
+            report += "; the road check across it: " + across;
+
+            BallDriving scooter = ScooterIn(0);
+            ScooterTuning tuning = scooter.Tuning();
+            BotBends bends = new BotBends(tuning, ScooterFit.Default);
+            Vector3 alongShore = Vector3.Cross(Vector3.up, inward).normalized;
+            List<Vector3> line = new List<Vector3>();
+            for (float d = -10f; d <= 120f; d += 2f)
+                line.Add(start + alongShore * d);
+            Vector2 at = new Vector2(edge.position.x, edge.position.z), into = new Vector2(inward.x, inward.z);
+            Vector2 heading = -into;
+            ScooterState state = new ScooterState
+            {
+                Position = new Vector2(start.x, start.z),
+                Velocity = heading * 25f,
+                Heading = Mathf.Atan2(heading.x, heading.y) * Mathf.Rad2Deg,
+                BoostRechargeLeft = 3f,
+            };
+            BotPlanner planner = new BotPlanner();
+            bool found = planner.Plan(state, tuning, ScooterFit.Default, line, 5, 0f, bends, road, 1f, start.y);
+            float least = float.MaxValue;
+            int ruledOut = 0;
+            for (int i = 0; i < planner.Candidates; i++)
+                if (float.IsNaN(planner.ScoreOf(i)))
+                    ruledOut++;
+            report += "; " + planner.Candidates + " plans, " + ruledOut + " ruled out";
+            string path = "";
+            for (int k = 0; found && k <= planner.PathSteps; k++)
+            {
+                Vector2 p = planner.PathPoint(k);
+                least = Mathf.Min(least, Vector2.Dot(p - at, into));
+                if (k > 0)
+                {
+                    Vector2 q = planner.PathPoint(k - 1);
+                    Vector3 from3 = new Vector3(q.x, start.y, q.y), to3 = new Vector3(p.x, start.y, p.y);
+                    RoadHit step = road(from3, to3);
+                    path += "{" + Vector2.Dot(p - at, into).ToString("0.0") + " m in, step " + step;
+                    // why a step across the edge reads as it does
+                    if (step != RoadHit.Clear && NavMesh.SamplePosition(from3, out NavMeshHit snapped, 3f, filter)
+                        && NavMesh.Raycast(snapped.position, to3, out NavMeshHit met, filter))
+                        path += " (start snapped " + snapped.distance.ToString("0.0") + " m, edge at " + met.position.ToString("0.0") + " normal "
+                            + met.normal.ToString("0.00") + " WaterPast " + BotDriver.WaterPast(met) + " StopsAt " + BotDriver.StopsAt(met) + ")";
+                    path += "} ";
+                }
+            }
+            PlanShape shape = planner.Chosen;
+            report += "; plan " + (found ? "found (drift " + shape.DriftSide + " at " + shape.DriftAt + " tier " + shape.ReleaseTier + ", opening " + shape.OpeningSteer
+                + " for " + shape.OpeningFor + ", lift " + shape.LiftFor + ", boost " + shape.Boost + "), score " + planner.Score.ToString("0.0")
+                + ", nearest the edge " + least.ToString("0.0") + " m in; path " + path : "none (the old block drives)");
+            Debug.Log("Shore (-75, 1, -24): " + report);
+            Object.Destroy(checker.gameObject);
+            Assert.AreEqual(RoadHit.Water, across, "an open edge: " + report);
+            Assert.IsTrue(!found || least > 0f, "no chosen plan crosses the edge: " + report);
+        }
+
+        // A building's wall is still a wall: a plan may graze it (a cost, not ruled out)
+        [UnityTest]
+        public IEnumerator Road_BuildingWall_StillAWall()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            yield return IntoMatch(1);
+            NavMeshQueryFilter filter = ScooterFilter();
+            BotDriver checker = RoadChecker();
+            List<NavMeshHit> walls = EdgesWhere(filter, IsBuildingEdge, 10);
+            string seen = "";
+            int checkedWalls = 0, asWalls = 0;
+            foreach (NavMeshHit edge in walls)
+            {
+                if (!Inward(edge, filter, 4f, out Vector3 inward, out Vector3 spot))
+                    continue;
+                checkedWalls++;
+                RoadHit hit = checker.RoadCheck(spot, edge.position - inward * 4f);
+                if (hit == RoadHit.Wall)
+                    asWalls++;
+                seen += "[" + edge.position.ToString("0") + " " + hit + "] ";
+            }
+            Object.Destroy(checker.gameObject);
+            Debug.Log("Building walls: " + seen);
+            Assert.GreaterOrEqual(checkedWalls, 3, "building walls found: " + seen);
+            Assert.AreEqual(checkedWalls, asWalls, "every one reads as a wall: " + seen);
+        }
+
+        // Where EdgeAhead's water test says water, so does the planner's road check
+        [UnityTest]
+        public IEnumerator Road_AgreesWithEdgeAhead_OnWater()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            yield return IntoMatch(1);
+            NavMeshQueryFilter filter = ScooterFilter();
+            BotDriver checker = RoadChecker();
+            List<NavMeshHit> shores = EdgesWhere(filter, IsWaterEdge, 10);
+            string seen = "";
+            int checkedShores = 0, asWater = 0;
+            foreach (NavMeshHit edge in shores)
+            {
+                if (!Inward(edge, filter, 4f, out Vector3 inward, out Vector3 spot))
+                    continue;
+                // the ray from in on the road must meet a water edge, as EdgeAhead's would
+                if (!NavMesh.Raycast(spot, edge.position - inward * 4f, out NavMeshHit met, filter) || !BotDriver.WaterPast(met))
+                    continue;
+                checkedShores++;
+                RoadHit hit = checker.RoadCheck(spot, edge.position - inward * 4f);
+                if (hit == RoadHit.Water)
+                    asWater++;
+                seen += "[" + edge.position.ToString("0") + " " + hit + "] ";
+            }
+            Object.Destroy(checker.gameObject);
+            Debug.Log("River banks: " + seen);
+            Assert.GreaterOrEqual(checkedShores, 3, "river banks found: " + seen);
+            Assert.AreEqual(checkedShores, asWater, "every one reads as water: " + seen);
+        }
+
+        // On the open road the planner drives; a thief then closing fast on a carrier who waits 4 m in from the river bank,
+        // with the water just past its target, is driven by the old block, which slows for it
+        [UnityTest]
+        public IEnumerator Planner_BankSideTarget_LeftToTheOldBlock()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            yield return IntoMatch(2);
+            NavMeshQueryFilter filter = ScooterFilter();
+            BallDriving scooter = ScooterIn(0);
+            Rigidbody ball = Ball(scooter);
+            BallDriving carrierScooter = ScooterIn(1);
+            carrierScooter.DriveInput = new HeldDrive();
+            Rigidbody carrierBall = Ball(carrierScooter);
+            OrderHandler carrier = OrderSync.HandlerIn(1);
+            Assert.IsNotNull(carrier, "player 2's handler");
+            BotDriver bot = scooter.gameObject.AddComponent<BotDriver>();
+            bot.Kind = BotKind.Thief;
+            bot.Drive(scooter);
+            yield return UntilPlannerDrives(bot, scooter, 30f);
+            bool plannerFirst = bot.PlannerDriving && !bot.SlowingForTarget;
+            Assert.IsTrue(plannerFirst, "the planner drives on the open road first");
+            float deadline = Time.realtimeSinceStartup + 30f;
+            while (!GiveOrder(carrier) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsTrue(GiveOrder(carrier), "player 2 carries an order");
+
+            // A bank with 30 m of straight road running in to it
+            Vector3 bankSpot = Vector3.zero, runFrom = Vector3.zero, toBank = Vector3.zero;
+            bool chosen = false;
+            foreach (NavMeshHit edge in EdgesWhere(filter, IsWaterEdge, 40))
+            {
+                if (!Inward(edge, filter, 4f, out Vector3 inward, out Vector3 spot))
+                    continue;
+                foreach (float turn in new[] { 0f, 30f, -30f, 60f, -60f })
+                {
+                    Vector3 back = Quaternion.Euler(0f, turn, 0f) * inward;
+                    if (!NavMesh.SamplePosition(spot + back * 30f, out NavMeshHit far, 1.5f, filter) || !GroundUnder(far.position)
+                        || NavMesh.Raycast(far.position, spot, out NavMeshHit _, filter))
+                        continue;
+                    bankSpot = spot;
+                    runFrom = far.position;
+                    toBank = spot - far.position;
+                    toBank.y = 0f;
+                    toBank.Normalize();
+                    chosen = true;
+                    break;
+                }
+                if (chosen)
+                    break;
+            }
+            Assert.IsTrue(chosen, "a bank with a straight run in to it");
+
+            float lift = 0.5f;
+            if (NavMesh.SamplePosition(ball.position, out NavMeshHit under, 5f, filter))
+                lift = ball.position.y - under.position.y;
+            ball.position = runFrom + Vector3.up * lift;
+            ball.velocity = Vector3.zero;
+            // the bot held at the start, settling, until it chases the carrier at the bank (at most a second: longer and
+            // it would count itself stuck)
+            for (float until = Time.time + 1f; Time.time < until && !(bot.Victim == carrier && bot.Line.Count >= 2 && Time.time > until - 0.5f);)
+            {
+                carrierBall.position = bankSpot + Vector3.up * lift;
+                carrierBall.velocity = Vector3.zero;
+                ball.position = new Vector3(runFrom.x, ball.position.y, runFrom.z);
+                ball.velocity = new Vector3(0f, ball.velocity.y, 0f);
+                scooter.transform.rotation = Quaternion.LookRotation(toBank, Vector3.up);
+                yield return null;
+            }
+            Assert.AreEqual(carrier, bot.Victim, "it chases the carrier at the bank");
+
+            // fast enough that the speed the target allows (about 39 m/s from 30 m) binds at once
+            ball.velocity = toBank * 40f;
+            bool slowed = false, plannerWhileSlowing = false;
+            string trace = "";
+            int frames = 0;
+            for (float until = Time.time + 3f; Time.time < until;)
+            {
+                carrierBall.position = bankSpot + Vector3.up * lift;
+                carrierBall.velocity = Vector3.zero;
+                yield return null;
+                if (bot.SlowingForTarget)
+                {
+                    slowed = true;
+                    plannerWhileSlowing |= bot.PlannerDriving;
+                }
+                if (frames++ % 15 == 0 && trace.Length < 2500)
+                    trace += "[" + Flat(scooter.transform.position - bankSpot).ToString("0") + " m " + FlatSpeed(ball).ToString("0") + " m/s"
+                        + " target allows " + bot.TargetSpeedLimit.ToString("0") + (bot.Target != null ? " target " + Flat(bot.Target.Value - bankSpot).ToString("0") + " m off the bank spot" : " no target")
+                        + (bot.PlannerDriving ? " planner" : " old") + (bot.SlowingForTarget ? " slowing" : "") + "] ";
+                if (Flat(scooter.transform.position - bankSpot) < 3f)
+                    break;
+            }
+            Assert.IsTrue(slowed, "it came to slow for the bank-side target: " + trace);
+            Assert.IsFalse(plannerWhileSlowing, "the old block drove while it slowed for it: " + trace);
+        }
+
+        static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
+
         // With the switch off, the old block drives
         [UnityTest]
         public IEnumerator Planner_Off_OldBlockDrives()
@@ -797,15 +1130,26 @@ namespace DoA.Tests
             // the first plans warm up: count from here
             long ticks = bot.PlanTicks;
             int plans = bot.Plans, checks = bot.PlanRoadChecks;
-            float deadline = Time.realtimeSinceStartup + 20f;
-            while (Time.realtimeSinceStartup < deadline)
+            int failedBefore = bot.FailedPlans;
+            // a minute of its normal route: how often every plan is ruled out (the open-edge rule makes verges count)
+            int frames = 0, forTarget = 0, byPlanner = 0;
+            for (float until = Time.time + 60f; Time.time < until; frames++)
+            {
                 yield return null;
+                if (bot.SlowingForTarget)
+                    forTarget++;
+                if (bot.PlannerDriving)
+                    byPlanner++;
+            }
             plans = bot.Plans - plans;
+            int failed = bot.FailedPlans - failedBefore;
             Assert.Greater(plans, 50, "it planned");
             double milliseconds = (bot.PlanTicks - ticks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency / plans;
             float roadChecks = (float)(bot.PlanRoadChecks - checks) / plans;
             string cost = "BotDriver plan with the NavMesh road check: " + milliseconds.ToString("0.000") + " ms a call over " + plans
-                + " plans, " + roadChecks.ToString("0") + " road checks a plan, " + (bot.FailedPlans) + " found nothing";
+                + " plans, " + roadChecks.ToString("0") + " road checks a plan, " + failed + " found nothing ("
+                + (100f * failed / plans).ToString("0.0") + "%); over 60 s the planner drove " + (100f * byPlanner / frames).ToString("0") + "% of frames, "
+                + (100f * forTarget / frames).ToString("0") + "% were left to the old block for a target with the road ending past it";
             Debug.Log(cost);
             Assert.LessOrEqual(milliseconds, 3.0, cost);
         }

@@ -55,7 +55,11 @@ public class BotDriver : MonoBehaviour, IDriveInput
     const float DRIFT_SPAN = 16f;    // a bend's heading change is measured across this much line (metres): a smoothed corner is spread out
     const float BACK_ROOM = 8f;       // backing round needs this much road behind it, not water (metres)
     const float BOOST_WATER_CLEAR = 70f; // it boosts at no water this near ahead: a boost carries it 40 m and then it can't stop (metres)
-    const float BACK_REST = 2f;       // after backing round it drives on for this long before it may again (seconds)
+    const float BACK_REST = 2f;
+    const float TARGET_HANDOVER = 5f; // within this (m/s) of the speed its target allows, the old block drives, to slow for it
+    const float STOP_LOOK = 2f;       // a wall stops the scooter at an edge if something stands this near past it (metres)
+    const float STOP_HEIGHT = 0.6f;   // looked for at about the ball's height above the road (metres)
+    const float STOP_INSIDE = 0.5f;   // from this far inside the edge (metres)       // after backing round it drives on for this long before it may again (seconds)
     const float DRIFT_WATER_CLEAR = 8f; // it starts no drift with water this near, ahead or to the side (metres)
     static readonly float[] DRIFT_WATER_TURNS = { 0f, 45f, -45f, 90f, -90f }; // degrees off the way it's going
 
@@ -162,8 +166,16 @@ public class BotDriver : MonoBehaviour, IDriveInput
     internal ScooterState PlannedFrom { get; private set; }
     internal long PlanTicks { get; private set; }
     internal int PlanRoadChecks { get; private set; }
-    /// <summary>Whether it holds the drift button down now; tests</summary>
+    /// <summary>Whether it holds the drift button down now, and the side it pressed it for; tests</summary>
     internal bool HoldsDrift => driftHeld;
+    internal float PressedSide => driftSide;
+    /// <summary>Whether the old block drives this frame to slow for a target with the road ending past it; tests</summary>
+    internal bool SlowingForTarget { get; private set; }
+    internal float TargetSpeedLimit { get; private set; }
+    /// <summary>The scooter as the model sees it now (tests)</summary>
+    internal ScooterState ModelStateNow => ModelState(driving.Tuning());
+    /// <summary>The planner's road check (tests)</summary>
+    internal RoadHit RoadCheck(Vector3 from, Vector3 to) => Road(from, to);
     /// <summary>A road check in place of the NavMesh one (tests: every plan ruled out); null for the real one</summary>
     internal Func<Vector3, Vector3, RoadHit> RoadForTests;
 
@@ -412,6 +424,16 @@ public class BotDriver : MonoBehaviour, IDriveInput
 
         // Worked out only where they are used (the old block and its cruise boost), not on the planner's frames
         float bendSpeed = float.NaN;
+        // Closing on a target with the road ending just past it (an order on a bank, a victim at the edge) once the speed
+        // it allows comes within TARGET_HANDOVER of the speed: the old block, which slows for it, drives; the planner knows
+        // nothing of the target. (Whenever TargetLimit is finite at all was tried first: the planner then drove 16% of a
+        // minute's frames, as the limit is finite for most of the way to most targets; Task 6 fix round 1)
+        float targetLimit = TargetLimit(position);
+        TargetSpeedLimit = targetLimit;
+        bool forTarget = UsePlanner && targetLimit <= speed + TARGET_HANDOVER;
+        if (forTarget && !SlowingForTarget)
+            planner.Drop();
+        SlowingForTarget = forTarget;
 
         Vector3 toAim = Aim - position;
         float bearing = BotBrain.Bearing(driving.transform.forward, toAim);
@@ -435,13 +457,13 @@ public class BotDriver : MonoBehaviour, IDriveInput
         }
         // The look-ahead planner drives along its line; off the road, without a usable line, or with every plan ruled out,
         // the block below (the edge code and all) drives this frame
-        else if (UsePlanner && onLine && !jumping && PlanDrive(position, plannedBefore, dt))
+        else if (UsePlanner && onLine && !jumping && !forTarget && PlanDrive(position, plannedBefore, dt))
             planned = true;
         else
         {
             // As fast as the line's bends ahead allow for its skill, and no faster than an edge or its target allow
             bendSpeed = BotLine.BendSpeed(line, nearest, BotSkill.CornerSpeed(DriveSkill));
-            float limit = Mathf.Min(bendSpeed, TargetLimit(position));
+            float limit = Mathf.Min(bendSpeed, targetLimit);
             if (edgeAhead)
                 limit = Mathf.Min(limit, water ? WATER_SPEED : WALL_SPEED);
 
@@ -486,8 +508,9 @@ public class BotDriver : MonoBehaviour, IDriveInput
             float straight = StraightAhead(position, toAim, onLine && !edgeAhead);
             cruise = BotBrain.Boosts(bearing, straight) && BotBrain.BoostClear(straight, bendSpeed, speed) && !WaterAhead(position, BOOST_WATER_CLEAR);
         }
-        if (UsesBoost && boostHeld < 0f && !stuck.Reversing && !(edgeAhead && water)
-            && (hit || (jumping && Mathf.Abs(bearing) <= JUMP_BOOST_ANGLE && speed >= JUMP_BOOST_SPEED) || cruise || (planned && planBoost)))
+        // Its own boosts wait for water ahead to be passed; the planner's has had 70 m of road checked already
+        bool ownBoost = hit || (jumping && Mathf.Abs(bearing) <= JUMP_BOOST_ANGLE && speed >= JUMP_BOOST_SPEED) || cruise;
+        if (UsesBoost && boostHeld < 0f && !stuck.Reversing && ((ownBoost && !(edgeAhead && water)) || (planned && planBoost)))
         {
             boostHeld = 0f;
             sinceBoost = 0f;
@@ -664,10 +687,15 @@ public class BotDriver : MonoBehaviour, IDriveInput
             return false;
 
         ScooterInput input = planner.Input(sincePlan);
+        // The game takes a drift's side from the stick it read last frame when the button goes down: a press with the
+        // stick just moved across to the other side would drift the wrong way, so that press waits a frame for the game
+        // to read the new stick (0 is fine: the game then waits for the stick itself)
+        float stickBefore = steer;
+        bool pressTooSoon = input.Drift && !driftHeld && stickBefore != 0f && Mathf.Sign(stickBefore) != Mathf.Sign(input.Steer);
         steer = input.Steer;
         accelerate = input.Accelerate;
         brake = 0f; // the model's brake is unfitted: the planner never brakes
-        if (input.Drift != driftHeld)
+        if (input.Drift != driftHeld && !pressTooSoon)
         {
             driftHeld = input.Drift;
             if (driftHeld)
@@ -748,9 +776,15 @@ public class BotDriver : MonoBehaviour, IDriveInput
         return driving.Sphere != null ? driving.Sphere.transform.position.y : driving.transform.position.y;
     }
 
-    // The planner's road check, by the same NavMesh ray and water test as EdgeAhead: road all the way is clear; an edge with
-    // no ground past it is water (or a drop); any other edge is a wall. A start off the road counts as a wall: the plan has
-    // left the road already, past a wall it was charged for
+    // The planner's road check. Where the road runs on to the end, Clear. At an edge (the same NavMesh ray as EdgeAhead):
+    // Wall only where something would physically stop the scooter (a building, a fence: a collider within STOP_LOOK past
+    // the edge at the ball's height). Every other edge, water by WaterPast's test or not (a bank, a verge, a drop, shallow
+    // water), is RoadHit.Water: "an open edge the scooter would leave the road through". Off the road there it has no
+    // path and the planner never brakes, so such a plan is ruled out rather than charged like a wall. A start off the
+    // NavMesh rules the plan out too: the plan has already left the road, and past the edge the model cannot follow it
+    // (through an open edge it is gone; into a wall it would have bounced). A wall it only grazes, the check's end
+    // widened past the edge but its points still on the road, stays a cost. (Returning Wall here let a plan run on
+    // through an open edge once an earlier check had read it as a wall: Task 6 fix round 1, the shore at -75, 1, -24)
     RoadHit Road(Vector3 from, Vector3 to)
     {
         if (!ScooterAgent(out int agent))
@@ -761,11 +795,26 @@ public class BotDriver : MonoBehaviour, IDriveInput
             roadFrom = from;
             roadSampled = NavMesh.SamplePosition(from, out roadStart, EDGE_SNAP, filter);
             if (!roadSampled)
-                return RoadHit.Wall;
+                return RoadHit.Water;
         }
         if (!NavMesh.Raycast(roadStart.position, to, out NavMeshHit edge, filter))
             return RoadHit.Clear;
-        return WaterPast(edge) ? RoadHit.Water : RoadHit.Wall;
+        if (WaterPast(edge))
+            return RoadHit.Water;
+        return StopsAt(edge) ? RoadHit.Wall : RoadHit.Water;
+    }
+
+    /// <summary>Whether something would stop the scooter at this road edge: a solid collider on the ground layers just past
+    /// it, at the ball's height (tests read it to tell a wall from an open edge)</summary>
+    internal static bool StopsAt(NavMeshHit edge)
+    {
+        const int SOLID = (1 << 0) | (1 << 9) | (1 << 29);
+        Vector3 outward = new Vector3(-edge.normal.x, 0f, -edge.normal.z);
+        if (outward.sqrMagnitude < 1e-4f)
+            return true; // no way across to look along: left a wall, as before
+        outward.Normalize();
+        Vector3 start = edge.position - outward * STOP_INSIDE + Vector3.up * STOP_HEIGHT;
+        return Physics.Raycast(start, outward, STOP_LOOK + STOP_INSIDE, SOLID, QueryTriggerInteraction.Ignore);
     }
 
     // The bend speed table for this tuning, built when none kept fits
@@ -775,6 +824,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
             if (bendTables[i] != null && bendTables[i].Matches(tuning))
                 return bendTables[i];
         BotBends made = new BotBends(tuning, ScooterFit.Default);
+        Debug.Log("Bots: bend speed table rebuilt for a new tuning (" + made.StepsUsed + " model steps)");
         bendTables[nextBendTable] = made;
         nextBendTable = (nextBendTable + 1) % BEND_TABLES;
         return made;
