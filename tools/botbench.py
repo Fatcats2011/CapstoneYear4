@@ -1,9 +1,10 @@
 """The bot bench: plays all-bot Standard matches on the main map and reports how the bots drove, to tune them against.
 
-    python tools/botbench.py <label> [--runs N] [--no-build] [--planner 0|1] [--strength S]
+    python tools/botbench.py <label> [--runs N] [--no-build] [--planner 0|1] [--strength S] [--mode M]
 
 --planner 0 drives the bots by the old steering block instead of the look-ahead planner (default 1); --strength sets every
 bot's planner strength, 0 to 1 (default 1, what the game uses). Both reach the game as -botplanner / -botstrength.
+--mode plays another game mode (GoldRush, KingsCrown...; default Standard).
 Builds the private capture copy (tools/trailer/build.py; --no-build reuses the last build), launches the `botbench` take of
 tools/trailer/takes.json N times (default 3, about 5 minutes each with loading), and moves each run's match CSV into
 ../BotBench/<label>/. Then prints tools/analyse_matches.py's bot column against the user's numbers. Every seat is a bot:
@@ -11,7 +12,8 @@ the filmed seat has a BotDriver put on it, and the others are CPU rivals. Needs 
 tools (the take records a small video, which is thrown away).
 Only files that are provably the bench's own are moved out of the game's matches folder: a new file counts only when every
 seat in it is a bot (a file with a person seat is someone's own play and stays where it is, with a note). A run that did not
-finish cleanly has its file put in <label>/failed/, outside the analysis.
+finish cleanly has its file put in <label>/failed/, outside the analysis. Each run's game log is kept as <label>/run<N>.log
+(the bots' end-of-round lines: how much the planner drove and what it cost).
 """
 import csv
 import glob
@@ -70,21 +72,27 @@ def collect(made, run, ok, out):
     return kept
 
 
-def take_options(planner, strength):
+def take_options(planner, strength, mode=None):
     """The botbench take's options with the bot switches set (record.py passes each key as -key value)"""
     sys.path.insert(0, os.path.join(HERE, 'trailer'))
     import record
     options = dict(record.TAKES[TAKE])
     options['botplanner'] = planner
     options['botstrength'] = strength
+    if mode:
+        options['mode'] = mode
     return options
 
 
 def parse(argv):
-    """Reads the command line: (label, runs, build, planner, strength); exits with the usage on a bad one"""
+    """Reads the command line: (label, runs, build, planner, strength, mode); exits with the usage on a bad one"""
     args = list(argv)
-    runs, planner, strength = 3, 1, 1.0
+    runs, planner, strength, mode = 3, 1, 1.0, None
     try:
+        if '--mode' in args:
+            at = args.index('--mode')
+            mode = args[at + 1]
+            del args[at:at + 2]
         if '--runs' in args:
             at = args.index('--runs')
             runs = int(args[at + 1])
@@ -107,11 +115,11 @@ def parse(argv):
     args = [a for a in args if a != '--no-build']
     if len(args) != 1 or args[0].startswith('-'):
         sys.exit(__doc__)
-    return args[0], runs, build, planner, strength
+    return args[0], runs, build, planner, strength, mode
 
 
 def main():
-    label, runs, build, planner, strength = parse(sys.argv[1:])
+    label, runs, build, planner, strength, mode = parse(sys.argv[1:])
     out = os.path.join(BENCH, label)
     os.makedirs(out, exist_ok=True)
 
@@ -125,14 +133,17 @@ def main():
     os.environ['DOA_TRAILER_OUT'] = scratch
     sys.path.insert(0, os.path.join(HERE, 'trailer'))
     import record
-    options = take_options(planner, strength)
-    print('bots: planner %d, strength %g' % (planner, strength), flush=True)
+    options = take_options(planner, strength, mode)
+    print('bots: planner %d, strength %g, mode %s' % (planner, strength, options['mode']), flush=True)
 
     kept = 0
     try:
         for run in range(1, runs + 1):
             before = matches()
             ok = record.record(TAKE, options)
+            log = os.path.join(scratch, TAKE + '.log')
+            if os.path.exists(log):
+                shutil.copy(log, os.path.join(out, 'run%d.log' % run))
             made = sorted(matches() - before)
             if not ok:
                 print('run %d: the take did not finish cleanly' % run, flush=True)

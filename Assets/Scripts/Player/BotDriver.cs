@@ -287,6 +287,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
             {
                 // The round is over: how it played, for the log
                 Debug.Log(Stats.Line(Kind, OrderSync.SeatOf(handler)));
+                if (UsePlanner)
+                    Debug.Log(Stats.PlannerLine(OrderSync.SeatOf(handler)));
                 Stats = new BotStats();
                 inRound = false;
             }
@@ -489,6 +491,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         // still waiting for one)
         sawDrift = driftHeld && (sawDrift || driving.Drifting);
         PlannerDriving = planned;
+        Stats.Frame(planned, forTarget, UsePlanner && onLine && !jumping && !forTarget && !stuck.Reversing && !backing);
 
         // Chasing: a boost into the victim when close and lined up, whenever it can (the game's boost rules still apply)
         bool hit = false;
@@ -726,12 +729,14 @@ public class BotDriver : MonoBehaviour, IDriveInput
         bool found;
         using (PlanMarker.Auto())
             found = planner.Plan(now, tuning, ScooterFit.Default, line, nearest, lateral, bends, RoadForTests ?? roadCheck, Strength, RoadHeight());
-        PlanTicks += Stopwatch.GetTimestamp() - started;
+        long took = Stopwatch.GetTimestamp() - started;
+        PlanTicks += took;
         PlanRoadChecks += planner.RoadChecks;
         Plans++;
         PlannedFrom = now;
         if (!found)
             FailedPlans++;
+        Stats.Planned(found, took);
     }
 
     // The scooter as the model (ScooterModel) sees it: where the ball is and how it moves, the heading, the drift and the boost
