@@ -46,6 +46,35 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void DrivenByLine_SharesSpeedsAndDriftDecisions()
+        {
+            BotStats stats = new BotStats();
+            stats.Frame(true, false, true);
+            stats.DrivenBy(0, 20f, 1f);
+            stats.Frame(true, false, true);
+            stats.DrivenBy(0, 30f, 0.5f);
+            stats.Frame(false, false, false);
+            stats.DrivenBy(3, 10f, 0f);
+            stats.Frame(false, false, false);
+            stats.DrivenBy(3, 10f, 1f);
+            stats.Decided(true, true, false, false);
+            stats.Decided(true, false, true, false);
+            stats.Decided(true, false, false, false);
+            stats.Decided(false, false, false, true);
+            stats.Decided(false, false, false, false);
+            stats.Candidates(30, 10);
+            stats.Candidates(10, 0);
+            stats.LetGoBy(0.5f);
+            stats.LetGoBy(4f);
+
+            Assert.AreEqual("Bot seat 1 driven by: planner 50.0% 25.0 m/s 75% throttle; target 0.0% 0.0 m/s 0% throttle; "
+                + "no plan 0.0% 0.0 m/s 0% throttle; last leg 50.0% 10.0 m/s 50% throttle; off line 0.0% 0.0 m/s 0% throttle; "
+                + "jump 0.0% 0.0 m/s 0% throttle; backing 0.0% 0.0 m/s 0% throttle; "
+                + "drift plans 3, kept 1, let go with every keep ruled out 1, drifts pressed 1; candidates ruled out 25.0%; "
+                + "let go by <1 m 1, 1-3 m 0, 3-10 m 1, 10+ m 0", stats.DrivenByLine(1));
+        }
+
+        [Test]
         public void PlannerLine_NothingYet_Zeros()
         {
             Assert.AreEqual("Bot seat 0 planner: 0 frames, 0.0% planner, 0.0% for a target, 0.0% planner wanted but old block, "

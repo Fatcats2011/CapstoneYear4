@@ -2,6 +2,9 @@
 
     python tools/make_clips.py                 reads the game's match folder, writes the fixture
     python tools/make_clips.py <folder>        or another folder of match-*.csv files
+    python tools/make_clips.py <folder> --bots --out <file> [--per-kind N]
+                                               bot seats instead (every one; for checking the fit on planner-driven
+                                               bench matches), written to another file, never the committed fixture
 
 Only Standard main-round files are used (a seat carrying the golden order or the Mother Lode drives slower), and only
 the person's seat (bot = 0). A clip is 30 samples (3 s at 10 a second) that are grounded throughout, start neither
@@ -74,33 +77,47 @@ def files(where):
 
 def read(path):
     """The person's rows (raw text and parsed) and the times of their fell and robbed events, for a Standard main file"""
-    rows, bad = [], []
+    seats = read_seats(path, bots=False)
+    if seats is None:
+        return None, None
+    return (seats[0][1], seats[0][2]) if seats else ([], [])
+
+
+def read_seats(path, bots):
+    """For a Standard main file, [(seat, rows, bad)]: the first person seat (bots False) or every bot seat (bots True), its
+    rows (raw text and parsed) and the times of its fell and robbed events. None for another kind of file"""
     with open(path, newline="", encoding="utf-8") as f:
         lines = f.read().splitlines()
     head = next(csv.reader([lines[0]]))
     if head[0] != "match" or head[1] != "Standard" or (len(head) > 4 and head[4] != "main"):
-        return None, None
-    person = None
-    others = {}  # time -> the other seats' (x, z) at that sample
+        return None
+    wanted, rows, bad = [], {}, {}
+    everyone = {}  # time -> every seat's (seat, x, z, bot) at that sample
     for line in lines[1:]:
         row = line.split(",")
-        if row[0] == "s" and row[3] == "1":
-            others.setdefault(row[1], []).append((float(row[4]), float(row[6])))
-        elif row[0] == "s" and row[3] == "0":
+        if row[0] == "s":
             seat = int(row[2])
-            if person is None:
-                person = seat
-            if seat != person:
+            everyone.setdefault(row[1], []).append((seat, float(row[4]), float(row[6]), row[3] == "1"))
+            if (row[3] == "1") != bots:
                 continue
-            rows.append({"raw": line, "time": row[1], "t": float(row[1]), "x": float(row[4]), "y": float(row[5]), "z": float(row[6]),
+            if seat not in wanted:
+                if wanted and not bots:
+                    continue  # the person's: the first person seat only
+                wanted.append(seat)
+            rows.setdefault(seat, []).append({"raw": line, "time": row[1], "t": float(row[1]), "x": float(row[4]), "y": float(row[5]), "z": float(row[6]),
                          "vx": float(row[7]), "vz": float(row[8]),
                          "heading": float(row[9]), "steer": float(row[10]), "acc": float(row[11]), "brake": float(row[12]),
                          "boost": row[13] == "1", "drift": row[14] == "1", "grounded": row[15] == "1"})
-        elif row[0] == "e" and row[2] in ("fell", "robbed") and person is not None and row[3] == str(person):
-            bad.append(float(row[1]))
-    for r in rows:
-        r["near"] = min([math.hypot(x - r["x"], z - r["z"]) for x, z in others.get(r["time"], []) if in_reach(r, x, z)] + [1e9])
-    return rows, bad
+        elif row[0] == "e" and row[2] in ("fell", "robbed") and row[3].lstrip("-").isdigit():
+            bad.setdefault(int(row[3]), []).append(float(row[1]))
+    found = []
+    for seat in wanted:
+        for r in rows[seat]:
+            # the person's clips count the bots around them (as the fixture was cut); a bot's, every other seat
+            r["near"] = min([math.hypot(x - r["x"], z - r["z"]) for s, x, z, bot in everyone.get(r["time"], [])
+                             if s != seat and (bots or bot) and in_reach(r, x, z)] + [1e9])
+        found.append((seat, rows[seat], bad.get(seat, [])))
+    return found
 
 
 def in_reach(r, x, z):
@@ -279,49 +296,67 @@ def has_release(clip):
     return any(last < LENGTH - 1 for _, last, _ in drifts(clip))
 
 
+def options(argv):
+    """(folder, bots, out file, clips kept per kind) from the command line"""
+    args = list(argv)
+    out_path, per_kind = OUT, PER_KIND
+    for name in ("--out", "--per-kind"):
+        if name in args:
+            at = args.index(name)
+            value = args[at + 1]
+            del args[at:at + 2]
+            if name == "--out":
+                out_path = value
+            else:
+                per_kind = int(value)
+    bots = "--bots" in args
+    args = [a for a in args if a != "--bots"]
+    if bots and os.path.abspath(out_path) == os.path.abspath(OUT):
+        sys.exit("--bots needs --out <file>: the committed fixture is the person's driving")
+    return (args[0] if args else DEFAULT), bots, out_path, per_kind
+
+
 def main():
-    where = sys.argv[1] if len(sys.argv) > 1 else DEFAULT
+    where, bots, out_path, per_kind = options(sys.argv[1:])
     found = {k: [] for k in KINDS}
     measure = {EXTRA: [], MISMATCH: []}
     knocks = releases = 0
     for path in files(where):
-        rows, bad = read(path)
-        if rows is None:
-            continue
-        source = os.path.basename(path)
-        # the fit's clips: one of the kinds, every release matching its charge; a window that fails only on a release
-        # still uses up its place, so the fit's clips do not depend on the measurement-only scan below
-        i = 0
-        while i < len(rows):
-            if usable(rows, bad, i, check_releases=False) and kind(rows[i:i + LENGTH]) is not None:
-                release = releases_match(rows[i:i + LENGTH])
-                if release != "knock":
-                    if release == "ok":
-                        found[kind(rows[i:i + LENGTH])].append((source, rows[i:i + LENGTH]))
-                    i += LENGTH  # clips never overlap
+        for seat, rows, bad in read_seats(path, bots) or []:
+            source = os.path.basename(path) + ("#%d" % seat if bots else "")
+            # the fit's clips: one of the kinds, every release matching its charge; a window that fails only on a release
+            # still uses up its place, so the fit's clips do not depend on the measurement-only scan below
+            i = 0
+            while i < len(rows):
+                if usable(rows, bad, i, check_releases=False) and kind(rows[i:i + LENGTH]) is not None:
+                    release = releases_match(rows[i:i + LENGTH])
+                    if release != "knock":
+                        if release == "ok":
+                            found[kind(rows[i:i + LENGTH])].append((source, rows[i:i + LENGTH]))
+                        i += LENGTH  # clips never overlap
+                        continue
+                i += 1
+            # measurement only: every window that releases a drift with no knock at the release, whatever its kind
+            i = 0
+            while i < len(rows):
+                clip = rows[i:i + LENGTH]
+                if usable(rows, bad, i, check_releases=False) and has_release(clip):
+                    release = releases_match(clip)
+                    releases += 1
+                    if release == "knock":
+                        knocks += 1
+                    else:
+                        measure[EXTRA if release == "ok" else MISMATCH].append((source, clip))
+                    i += LENGTH
                     continue
-            i += 1
-        # measurement only: every window that releases a drift with no knock at the release, whatever its kind
-        i = 0
-        while i < len(rows):
-            clip = rows[i:i + LENGTH]
-            if usable(rows, bad, i, check_releases=False) and has_release(clip):
-                release = releases_match(clip)
-                releases += 1
-                if release == "knock":
-                    knocks += 1
-                else:
-                    measure[EXTRA if release == "ok" else MISMATCH].append((source, clip))
-                i += LENGTH
-                continue
-            i += 1
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+                i += 1
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     picked = set()
-    with open(OUT, "w", newline="\n", encoding="utf-8") as out:
+    with open(out_path, "w", newline="\n", encoding="utf-8") as out:
         for k in KINDS:
             pool = found[k]
             # spread the picks evenly through the candidates (they are in file and time order)
-            picks = pool if len(pool) <= PER_KIND else [pool[int(n * len(pool) / PER_KIND)] for n in range(PER_KIND)]
+            picks = pool if len(pool) <= per_kind else [pool[int(n * len(pool) / per_kind)] for n in range(per_kind)]
             print("%-16s %3d found, %d kept" % (k, len(pool), len(picks)))
             for source, clip in picks:
                 picked.add((source, clip[0]["t"]))
@@ -336,7 +371,7 @@ def main():
                 for r in clip:
                     out.write(r["raw"] + "\n")
     print("release windows: %d, of which %d had a knock at a release (left out of everything)" % (releases, knocks))
-    print("wrote " + os.path.normpath(OUT))
+    print("wrote " + os.path.normpath(out_path))
 
 
 if __name__ == "__main__":

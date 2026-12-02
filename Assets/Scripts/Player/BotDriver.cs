@@ -289,6 +289,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
                 Debug.Log(Stats.Line(Kind, OrderSync.SeatOf(handler)));
                 if (UsePlanner)
                     Debug.Log(Stats.PlannerLine(OrderSync.SeatOf(handler)));
+                Debug.Log(Stats.DrivenByLine(OrderSync.SeatOf(handler)));
                 Stats = new BotStats();
                 inRound = false;
             }
@@ -492,6 +493,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
         sawDrift = driftHeld && (sawDrift || driving.Drifting);
         PlannerDriving = planned;
         Stats.Frame(planned, forTarget, UsePlanner && onLine && !jumping && !forTarget && !stuck.Reversing && !backing);
+        Stats.DrivenBy(planned ? 0 : UsePlanner && forTarget && onLine && !jumping ? 1 : stuck.Reversing || backing ? 6 : jumping ? 5
+            : onLine ? 2 : corner >= 0 && last ? 3 : 4, speed, accelerate);
 
         // Chasing: a boost into the victim when close and lined up, whenever it can (the game's boost rules still apply)
         bool hit = false;
@@ -737,6 +740,29 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if (!found)
             FailedPlans++;
         Stats.Planned(found, took);
+        if (found)
+        {
+            // the drift decisions, for the bench's log: kept or let go (and whether every plan keeping it was ruled out)
+            bool keepAlive = false;
+            float bestKeep = float.NegativeInfinity;
+            int ruled = 0;
+            for (int i = 0; i < planner.Candidates; i++)
+            {
+                bool nan = float.IsNaN(planner.ScoreOf(i));
+                if (nan)
+                    ruled++;
+                if (now.DriftSide != 0 && planner.ShapeOf(i).DriftSide == now.DriftSide && !nan)
+                {
+                    keepAlive = true;
+                    bestKeep = Mathf.Max(bestKeep, planner.ScoreOf(i));
+                }
+            }
+            Stats.Candidates(planner.Candidates, ruled);
+            PlanShape chose = planner.Chosen;
+            Stats.Decided(now.DriftSide != 0, chose.DriftSide == now.DriftSide, !keepAlive, chose.DriftSide != 0 && chose.DriftAt <= 0f);
+            if (now.DriftSide != 0 && chose.DriftSide != now.DriftSide && keepAlive)
+                Stats.LetGoBy(planner.Score - bestKeep);
+        }
     }
 
     // The scooter as the model (ScooterModel) sees it: where the ball is and how it moves, the heading, the drift and the boost

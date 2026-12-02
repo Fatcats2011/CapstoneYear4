@@ -250,6 +250,33 @@ namespace DoA.Tests
         }
 
         /// <summary>
+        /// The fit on clips cut from somewhere else (tools/make_clips.py --bots --out FILE, from the bot bench's matches: the
+        /// game at the bench's frame rate), named by DOA_CLIPS=FILE. Writes the error table of the fit's kinds and of the
+        /// release windows to FILE.errors.txt and the log, and holds the fit's kinds to the same median and worst as the
+        /// fixture. Only runs with DOA_CLIPS set
+        /// </summary>
+        [Test]
+        public void Replay_OtherClips_MedianWithin2m_WorstWithin4m()
+        {
+            string path = Environment.GetEnvironmentVariable("DOA_CLIPS");
+            if (string.IsNullOrEmpty(path))
+                Assert.Ignore("set DOA_CLIPS to a clip file to measure the fit on it");
+            List<Clip> all = Load(path);
+            List<Clip> fit = all.Where(c => c.Kind != RELEASE_MISMATCH && c.Kind != RELEASE_EXTRA).ToList();
+            List<Clip> releasing = all.Where(ReleasesADrift).ToList();
+            float[] errors = fit.Select(c => ReplayError(c, ScooterFit.Default, ScooterFit.TRUSTED_HORIZON)).ToArray();
+            string table = "fit kinds:\n" + Table(fit, Errors(fit, ScooterFit.Default, HORIZONS))
+                + "every clip releasing a drift:\n" + Table(releasing, Errors(releasing, ScooterFit.Default, HORIZONS))
+                + "per fit clip at " + ScooterFit.TRUSTED_HORIZON + " s:\n"
+                + string.Join("\n", fit.Select((c, i) => c.Kind + " " + c.Source + " " + c.Samples[0].Time.ToString("0.0", CultureInfo.InvariantCulture)
+                    + " " + errors[i].ToString("0.00", CultureInfo.InvariantCulture))) + "\n";
+            File.WriteAllText(path + ".errors.txt", table);
+            Debug.Log("Replay errors on " + path + ":\n" + table);
+            Assert.LessOrEqual(Median(errors), MEDIAN_TARGET, table);
+            Assert.LessOrEqual(errors.Max(), WORST_TARGET, table);
+        }
+
+        /// <summary>
         /// Searches for ScooterFit over every fit clip (FitSearch) and writes the best fit and its error table to
         /// Logs/scooter-fit.txt (in the project the test runs in, appended) and the log. Only needed when the clips or the
         /// model change, so it runs only with DOA_FIT_SEARCH=1

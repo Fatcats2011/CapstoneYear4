@@ -15,6 +15,17 @@ public class BotStats
     // found nothing, and their time in Stopwatch ticks
     int frames, plannerFrames, targetFrames, fallbackFrames, plans, failedPlans;
     long planTicks;
+    // Who drove each frame (DriveBy) and how: frames, speed and throttle summed; and the planner's drift decisions
+    readonly int[] byFrames = new int[DRIVE_BY.Length];
+    readonly float[] bySpeed = new float[DRIVE_BY.Length], byThrottle = new float[DRIVE_BY.Length];
+    int driftPlans, driftKept, driftLetGoKeepsRuledOut, driftStarts;
+    long candidates, ruledOut;
+    readonly int[] letGoBy = new int[4]; // a drift let go with a keep still allowed: by how much the chosen plan beat the best keep
+
+    /// <summary>Who drove a frame, for the bench's breakdown: the planner, the old block for a target, the old block where
+    /// the planner found no plan, the old block on the last leg to its target, off its line (no path, or not near it), a
+    /// jump, backing out or round</summary>
+    public static readonly string[] DRIVE_BY = { "planner", "target", "no plan", "last leg", "off line", "jump", "backing" };
 
     /// <summary>It boosted into a victim</summary>
     public void Tried()
@@ -67,6 +78,57 @@ public class BotStats
             + "{5} plans, {6:0.0}% found nothing, {7:0.000} ms a plan, {8:0.000} ms a frame",
             seat, frames, Share(plannerFrames, frames), Share(targetFrames, frames), Share(fallbackFrames, frames),
             plans, Share(failedPlans, plans), plans > 0 ? ms / plans : 0.0, frames > 0 ? ms / frames : 0.0);
+    }
+
+    /// <summary>Who drove a frame (an index into DRIVE_BY), at what speed (m/s) and throttle (0..1)</summary>
+    public void DrivenBy(int who, float speed, float throttle)
+    {
+        byFrames[who]++;
+        bySpeed[who] += speed;
+        byThrottle[who] += throttle;
+    }
+
+    /// <summary>A plan made while drifting: whether it kept the drift, and if not whether every plan keeping it was ruled
+    /// out; or made while not drifting: whether it presses for a drift now</summary>
+    public void Decided(bool drifting, bool kept, bool keepsRuledOut, bool startsNow)
+    {
+        if (drifting)
+        {
+            driftPlans++;
+            if (kept)
+                driftKept++;
+            else if (keepsRuledOut)
+                driftLetGoKeepsRuledOut++;
+        }
+        else if (startsNow)
+            driftStarts++;
+    }
+
+    /// <summary>A plan's candidates, and how many of them were ruled out</summary>
+    public void Candidates(int rolled, int ruled)
+    {
+        candidates += rolled;
+        ruledOut += ruled;
+    }
+
+    /// <summary>A drift let go though a plan keeping it was allowed: by how many metres of score the chosen plan beat it</summary>
+    public void LetGoBy(float metres)
+    {
+        letGoBy[metres < 1f ? 0 : metres < 3f ? 1 : metres < 10f ? 2 : 3]++;
+    }
+
+    /// <summary>Who drove the round in a line: each one's share of frames, average speed and throttle; and the drift decisions</summary>
+    public string DrivenByLine(int seat)
+    {
+        var text = new System.Text.StringBuilder("Bot seat " + seat + " driven by:");
+        for (int i = 0; i < DRIVE_BY.Length; i++)
+            text.AppendFormat(CultureInfo.InvariantCulture, " {0} {1:0.0}% {2:0.0} m/s {3:0}% throttle;", DRIVE_BY[i],
+                Share(byFrames[i], frames), byFrames[i] > 0 ? bySpeed[i] / byFrames[i] : 0f, byFrames[i] > 0 ? 100f * byThrottle[i] / byFrames[i] : 0f);
+        text.AppendFormat(CultureInfo.InvariantCulture, " drift plans {0}, kept {1}, let go with every keep ruled out {2}, drifts pressed {3}",
+            driftPlans, driftKept, driftLetGoKeepsRuledOut, driftStarts);
+        text.AppendFormat(CultureInfo.InvariantCulture, "; candidates ruled out {0:0.0}%; let go by <1 m {1}, 1-3 m {2}, 3-10 m {3}, 10+ m {4}",
+            candidates > 0 ? 100.0 * ruledOut / candidates : 0.0, letGoBy[0], letGoBy[1], letGoBy[2], letGoBy[3]);
+        return text.ToString();
     }
 
     static double Share(int part, int whole)

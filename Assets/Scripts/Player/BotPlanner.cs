@@ -63,8 +63,11 @@ public sealed class BotPlanner
 {
     /// <summary>The longest look ahead (seconds), its step, and the shortest look ahead (strength 0)</summary>
     public const float HORIZON = 1.5f, STEP = 0.05f, HORIZON_LEAST = 0.6f;
-    /// <summary>How often (seconds) it re-plans at full strength and at none (slower reactions)</summary>
-    public const float REPLAN_FAST = 0.1f, REPLAN_SLOW = 0.3f;
+    /// <summary>How often (seconds) it re-plans at full strength and at none (slower reactions). Full strength 0.15, not
+    /// 0.1: re-planning every 0.1 s let a drift pressed in one plan go in the next, before it paid (bench, Task 7: strength
+    /// 0.5, re-planning every 0.2 s, drove faster than strength 1 with 60% more drift boosts); at 0.2 the test bend with
+    /// water outside runs into the water</summary>
+    public const float REPLAN_FAST = 0.15f, REPLAN_SLOW = 0.3f;
     /// <summary>How often (seconds of a plan) the road along it is checked</summary>
     public const float ROAD_CHECK_EVERY = 0.3f;
     /// <summary>Metres off the carried plan's predicted path past which the scooter is taken to have been knocked or moved,
