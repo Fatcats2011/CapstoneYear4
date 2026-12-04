@@ -155,6 +155,18 @@ public static class DispatchRules
         return new Rect(left, bottom, width, height);
     }
 
+    /// <summary>
+    /// How much the bottom prompt row shrinks to fit across the screen, margin clear at each side: 1 while it fits.
+    /// Every prompt shrinks alike, so they stay the same size as each other
+    /// </summary>
+    public static float PromptRowScale(float rowWidth, float screenWidth, float margin)
+    {
+        float room = screenWidth - 2f * margin;
+        if (rowWidth <= 0f || room <= 0f || rowWidth <= room)
+            return 1f;
+        return room / rowWidth;
+    }
+
     /// <summary>At least one seat is taken and every taken seat is ready (the host alone can start)</summary>
     public static bool EveryoneReady(TicketState[] tickets)
     {

@@ -7,7 +7,8 @@ namespace DoA.Tests
 {
     /// <summary>
     /// Props in a ghost's hands (GhostProps): the carried order's package goes to the hands during a parcel move and back
-    /// exactly as it was (position, turn, size, parent, its tweens), smaller in the hands (PARCEL_HELD); nothing when nothing is carried; an order that leaves
+    /// exactly as it was (position, turn, size, parent, its tweens), at its own size all the way (never shrunk), the hands
+    /// on its sides and its box out of the body; nothing when nothing is carried; an order that leaves
     /// mid-move is let go, not put back on this scooter; the crown shows during the crown moves and hides on Stop and
     /// OnDisable. Also which finishing places play the last place's emotes. Edit Mode: steps are driven by hand
     /// </summary>
@@ -143,6 +144,17 @@ namespace DoA.Tests
             Assert.GreaterOrEqual(off.magnitude + 1e-3f, GhostProps.BODY_RADIUS * emotes.Rig.U + reach, message);
         }
 
+        // Whether neither hand sinks into a held cube package's box (the spun one's right hand is under it: only the left)
+        static void AssertHandsOutside(GhostEmotes emotes, Transform mesh, bool spun, string message)
+        {
+            GhostRig rig = emotes.Rig;
+            Vector3 half = mesh.lossyScale * 0.5f;
+            float pad = GhostProps.HAND_PAD * rig.U - 1e-3f;
+            Assert.IsFalse(GhostProps.Inside(rig.HandLeft.position, mesh.position, mesh.rotation, half, pad), message + ": the left hand");
+            if (!spun)
+                Assert.IsFalse(GhostProps.Inside(rig.HandRight.position, mesh.position, mesh.rotation, half, pad), message + ": the right hand");
+        }
+
         [Test]
         public void ParcelMoves_AreMarked()
         {
@@ -174,17 +186,17 @@ namespace DoA.Tests
 
             GhostMove move = Move("Parcel Overhead");
             p.emotes.Play(move, 1f);
-            Run(p.emotes, DT);
-            float early = mesh.lossyScale.x / size.x;
-            Assert.Less(early, 1f, "shrinking on the way");
-            Assert.Greater(early, GhostProps.PARCEL_HELD, "not all at once");
-            Run(p.emotes, move.Length * 0.5f - DT);
+            for (float t = 0f; t < move.Length * 0.5f - 1e-4f; t += DT)
+            {
+                Run(p.emotes, DT);
+                Assert.AreEqual(scale, mesh.localScale, "its size never changes, on the way either (" + t + " s)");
+            }
 
             Assert.AreSame(mesh, p.emotes.Props.Parcel, "it holds the carried order's package");
             Assert.AreEqual(1f, p.emotes.Props.ParcelWeight, 1e-4f, "in the hands mid-move");
             Assert.Less(Vector3.Distance(HeldAt(p.emotes, Hands(p.emotes), mesh), mesh.position), 1e-3f,
                 "between the hands, or pushed straight out of the body from there");
-            Assert.Less((mesh.lossyScale - size * GhostProps.PARCEL_HELD).sqrMagnitude, 1e-8f, "smaller in the hands");
+            Assert.Less((mesh.lossyScale - size).sqrMagnitude, 1e-8f, "as big in the hands as on the rack");
             Assert.AreSame(parent, mesh.parent, "its parent kept");
             Assert.IsTrue(Paused(mesh), "its tweens wait");
 
@@ -241,8 +253,9 @@ namespace DoA.Tests
         }
 
         /// <summary>
-        /// The golden package (or a swollen stolen one, the Mother Lode) clipped into the ghost's face: held, it is no
-        /// bigger than PARCEL_MAX_HALF and its box stays out of the body, head and horns (playtest, 2026-11-25)
+        /// The golden package (or a swollen stolen one, the Mother Lode) clipped into the ghost's face (playtest,
+        /// 2026-11-25), and held ones shrank (playtest, 2026-12-01): held, it keeps its size all through the move, its box
+        /// stays out of the body, head and horns, and the hands hold its sides instead of sinking into it
         /// </summary>
         [TestCase("Parcel Shake")]
         [TestCase("Parcel Spin")]
@@ -250,21 +263,85 @@ namespace DoA.Tests
         [TestCase("Parcel Hug")]
         [TestCase("Presenting")]
         [TestCase("Parcel Clutch")]
-        public void BigParcel_Held_IsCappedAndOutOfTheHead(string name)
+        public void BigParcel_Held_KeepsItsSize_OutOfTheHead_HandsOnItsSides(string name)
         {
             Player p = NewPlayer();
             Order order = Give(p);
             Transform mesh = order.orderMeshObject.transform;
             mesh.localScale = Vector3.one * 4f; // half 1.6 U on the rack (the rack is 0.8)
+            Vector3 size = mesh.lossyScale;
             GhostMove move = Move(name);
             p.emotes.Play(move, 1f);
-            Run(p.emotes, move.Length * 0.5f);
+            for (float t = 0f; t < move.Length * 0.5f - 1e-4f; t += DT)
+            {
+                Run(p.emotes, DT);
+                // On its way too, once it is well off the rack (it set off from where the rack had it)
+                if (p.emotes.Props.ParcelWeight >= 0.5f)
+                    AssertOutOfTheBody(p.emotes, mesh, "out of the body on its way (" + t + " s)");
+            }
 
             Assert.AreEqual(1f, p.emotes.Props.ParcelWeight, 1e-4f, "in the hands mid-move");
-            float u = p.emotes.Rig.U;
-            float largest = Mathf.Max(mesh.lossyScale.x, Mathf.Max(mesh.lossyScale.y, mesh.lossyScale.z)) * 0.5f;
-            Assert.LessOrEqual(largest, GhostProps.PARCEL_MAX_HALF * u + 1e-4f, "no bigger than the cap");
+            Assert.Less((mesh.lossyScale - size).sqrMagnitude, 1e-8f, "as big as on the rack");
             AssertOutOfTheBody(p.emotes, mesh, "out of the head capsule");
+            AssertHandsOutside(p.emotes, mesh, move.Prop == GhostProp.ParcelSpin, "hands on its sides");
+
+            Run(p.emotes, move.Length * 0.5f + 0.3f);
+            Assert.AreEqual(Vector3.one * 4f, mesh.localScale, "its size after");
+        }
+
+        /// <summary>Its order swells it while it is in the hands (a steal replayed late online): it shows, and stays after</summary>
+        [Test]
+        public void SizeChangedWhileHeld_ShowsAndStays()
+        {
+            Player p = NewPlayer();
+            Order order = Give(p);
+            Transform mesh = order.orderMeshObject.transform;
+            GhostMove move = Move("Parcel Hug");
+            p.emotes.Play(move, 1f);
+            Run(p.emotes, move.Length * 0.4f);
+            mesh.localScale = Vector3.one * 1.12f;
+            Run(p.emotes, DT);
+            Assert.AreEqual(Vector3.one * 1.12f, mesh.localScale, "shown at once");
+            AssertOutOfTheBody(p.emotes, mesh, "out of the body at its new size");
+            Run(p.emotes, move.Length);
+            Assert.IsNull(p.emotes.Props.Parcel);
+            Assert.AreEqual(Vector3.one * 1.12f, mesh.localScale, "kept after");
+        }
+
+        /// <summary>The hands go out to the sides of a box wider than they are apart, stay round a small one, and go with a box pushed out of the body</summary>
+        [Test]
+        public void Grip_HandsGoOutToABigBoxsSides_StayRoundASmallOne()
+        {
+            Vector3 left = new Vector3(-0.5f, 2f, 0f), right = new Vector3(0.5f, 2f, 0f);
+            Vector3 gripLeft, gripRight;
+
+            // Big: 1.2 half wide, the hands 0.5 out: both out to 1.2 + 0.3
+            GhostProps.Grip(new Vector3(0f, 2f, 0f), Vector3.zero, Quaternion.identity, new Vector3(1.2f, 0.5f, 0.5f), left, right,
+                0.3f, Vector3.right, false, out gripLeft, out gripRight);
+            Assert.Less(Vector3.Distance(new Vector3(-1.5f, 2f, 0f), gripLeft), 1e-4f, "the left out to its face");
+            Assert.Less(Vector3.Distance(new Vector3(1.5f, 2f, 0f), gripRight), 1e-4f, "the right out to its face");
+
+            // Small: already outside: they stay
+            GhostProps.Grip(new Vector3(0f, 2f, 0f), Vector3.zero, Quaternion.identity, Vector3.one * 0.1f, left, right, 0.3f,
+                Vector3.right, false, out gripLeft, out gripRight);
+            Assert.AreEqual(left, gripLeft);
+            Assert.AreEqual(right, gripRight);
+
+            // Pushed up out of the body by 1: the hands go with it
+            GhostProps.Grip(new Vector3(0f, 3f, 0f), Vector3.up, Quaternion.identity, Vector3.one * 0.1f, left, right, 0.3f,
+                Vector3.right, false, out gripLeft, out gripRight);
+            Assert.AreEqual(left + Vector3.up, gripLeft);
+            Assert.AreEqual(right + Vector3.up, gripRight);
+
+            // Spun over the right hand: the right stays under it, the left is moved out only when it is inside
+            Vector3 under = new Vector3(0.5f, 2.6f, 0f);
+            GhostProps.Grip(new Vector3(0.5f, 3f, 0f), Vector3.zero, Quaternion.identity, new Vector3(1.2f, 0.5f, 0.5f),
+                new Vector3(-0.5f, 2.6f, 0f), under, 0.3f, Vector3.right, true, out gripLeft, out gripRight);
+            Assert.AreEqual(under, gripRight, "the hand under it");
+            Assert.Less(Vector3.Distance(new Vector3(0.5f - 1.5f, 2.6f, 0f), gripLeft), 1e-4f, "the other out of it");
+            GhostProps.Grip(new Vector3(0.5f, 3f, 0f), Vector3.zero, Quaternion.identity, new Vector3(1.2f, 0.5f, 0.5f),
+                left, right, 0.3f, Vector3.right, true, out gripLeft, out _);
+            Assert.AreEqual(left, gripLeft, "under the box, clear of it: left alone");
         }
 
         /// <summary>Order hides its direction arrow while the package is in a ghost's hands (it bobbed into it)</summary>
@@ -289,12 +366,29 @@ namespace DoA.Tests
             Assert.IsFalse(GhostProps.InHands(mesh), "Stop puts it back");
         }
 
+        /// <summary>The hands moved onto a parcel's sides go back exactly as the move ends (the rig built on their base)</summary>
         [Test]
-        public void SmallParcel_KeepsItsHeldShare_BigOneIsCapped()
+        public void HandsMovedToABigParcel_GoBackExactly()
         {
-            Assert.AreEqual(GhostProps.PARCEL_HELD, GhostProps.HeldShare(Vector3.one * 0.3f, 1f), 1e-6f);
-            Assert.AreEqual(0.55f / 2f, GhostProps.HeldShare(new Vector3(0.5f, 2f, 1f), 1f), 1e-6f);
-            Assert.AreEqual(0.55f, GhostProps.HeldShare(new Vector3(0.5f, 2f, 1f), 2f), 1e-6f, "in U");
+            Player p = NewPlayer();
+            Order order = Give(p);
+            Transform mesh = order.orderMeshObject.transform;
+            mesh.localScale = Vector3.one * 4f;
+            GhostRig rig = p.emotes.Rig;
+            Vector3 left = rig.HandLeft.localPosition, right = rig.HandRight.localPosition;
+            GhostMove move = Move("Parcel Hug");
+            p.emotes.Play(move, 1f);
+            Run(p.emotes, move.Length * 0.5f);
+            Assert.Greater(Vector3.Distance(rig.HandLeft.localPosition, left), 0.1f, "moved out to its side mid-move");
+            Run(p.emotes, move.Length * 0.5f + 0.3f);
+            Assert.Less(Vector3.Distance(left, rig.HandLeft.localPosition), 1e-5f, "the left back");
+            Assert.Less(Vector3.Distance(right, rig.HandRight.localPosition), 1e-5f, "the right back");
+
+            p.emotes.Play(move, 1f);
+            Run(p.emotes, move.Length * 0.5f);
+            p.emotes.Stop();
+            Assert.Less(Vector3.Distance(left, rig.HandLeft.localPosition), 1e-5f, "Stop puts the left back");
+            Assert.Less(Vector3.Distance(right, rig.HandRight.localPosition), 1e-5f, "and the right");
         }
 
         [Test]

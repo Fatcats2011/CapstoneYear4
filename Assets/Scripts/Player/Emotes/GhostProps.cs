@@ -20,12 +20,14 @@ public interface IGhostCarry
 /// The props in a ghost's hands while a move plays (GhostMove.Prop). Cosmetic only. Run by GhostEmotes, after the pose.
 /// Parcel: the parcel the ghost carries (IGhostCarry) leaves its spot on the rack for the middle of the hands over
 /// PARCEL_IN seconds, arcing up over the hat on the way (and on the way back: PARCEL_ARC, PARCEL_OVER), follows them (ParcelSpin: spins about up over the right hand) and goes back over the move's last
-/// PARCEL_OUT seconds, or over PARCEL_CUT when a move without it interrupts. It keeps its parent; on its way to the hands it
-/// shrinks to PARCEL_HELD of its size on the rack (a big bag would hide the head), and never past PARCEL_MAX_HALF (the
-/// golden package, a swollen one), growing back on the way back; where the hands would hold it inside the body, head or
-/// horns (a capsule: BODY_RADIUS, BODY_TOP) it is held pushed straight out of them instead. Its world
-/// position, turn and local scale are written; the tweens running on it are paused meanwhile, and its local position, turn
-/// and scale go back exactly as they were before they resume. A parcel move that follows another carries on with the same parcel.
+/// PARCEL_OUT seconds, or over PARCEL_CUT when a move without it interrupts. It keeps its parent and its size: its scale
+/// is never written, so it is as big in the hands as on the rack, whatever its size (the golden package, a swollen
+/// stolen one, the Mother Lode), and a size its order gives it meanwhile shows at once (playtest, 2026-12-01: held
+/// packages shrank). Where the hands would hold it inside the body, head or horns (a capsule: BODY_RADIUS, BODY_TOP) it
+/// is held pushed straight out of them instead, and the hands go with it and out to its sides, HAND_PAD clear of its
+/// faces (Grip: a big package is held wide, never shrunk); spun, the hand under it goes with it and the other is moved
+/// out of it. Its world position and turn are written; the tweens running on it are paused meanwhile, and its local
+/// position and turn go back exactly as they were before they resume. A parcel move that follows another carries on with the same parcel.
 /// When the parcel leaves the ghost meanwhile (delivered, stolen, dropped, destroyed), it is let go at once: nothing is
 /// put back that someone else set since, and only the tweens this paused that are still alive resume.
 /// Crown: a camera-facing sprite of the winner's crown (RematchCrown.Art), CROWN_WIDE U across, made the first time it is
@@ -43,18 +45,26 @@ public sealed class GhostProps
     /// (over the hat), so it never goes through the head or the body, however big the parcel
     /// </summary>
     internal const float PARCEL_ARC = 1.5f, PARCEL_OVER = 2.0f;
-    /// <summary>The parcel's size in the hands, as a share of its size on the rack</summary>
-    internal const float PARCEL_HELD = 0.85f;
     /// <summary>
-    /// In U: the largest half-size a held parcel's box may have, whatever its size on the rack (the golden package, a
-    /// swollen stolen one, the Mother Lode clipped into the face at PARCEL_HELD alone: playtest, 2026-11-25)
+    /// On its way the box is kept out of the body (BODY_RADIUS) too, fully from this share of the way (1 / PATH_CLEAR)
+    /// on: from the rack it eases in, so the trip still starts exactly at the rack
     /// </summary>
-    internal const float PARCEL_MAX_HALF = 0.55f;
+    const float PATH_CLEAR = 4f;
+    /// <summary>
+    /// The shares of its way over which the hands reach out for a held box's sides: from HANDS_FROM (before, it is still
+    /// far off), there by HANDS_ON, before it arrives (and the other way round as it leaves)
+    /// </summary>
+    const float HANDS_FROM = 0.5f, HANDS_ON = 0.8f;
     /// <summary>
     /// In U: the ghost's body as a held parcel keeps clear of it, a capsule from the Torso up to BODY_TOP over the Head
     /// (the horn tips), BODY_RADIUS round. A parcel the hands hold inside it is pushed straight out of it
     /// </summary>
     internal const float BODY_RADIUS = 1.0f, BODY_TOP = 1.6f;
+    /// <summary>
+    /// In U: how far outside a held parcel's faces the hands' middles sit (about a swollen hand's half size), so they hold
+    /// its sides instead of sinking into it
+    /// </summary>
+    internal const float HAND_PAD = 0.3f;
     /// <summary>In U: how far over the right hand the spun parcel's bottom sits</summary>
     const float SPIN_ABOVE = 0.15f;
     /// <summary>Degrees a second the spun parcel turns</summary>
@@ -81,11 +91,10 @@ public sealed class GhostProps
     Transform parcelParent;
     Vector3 parcelPosition;          // its local position and turn as it was
     Quaternion parcelRotation;
-    Vector3 parcelScale;             // its local scale as it was
     Quaternion parcelInTorso;        // its turn in the Torso's, as it was taken (it turns with the body)
     Vector3 parcelCentre;            // its box's middle, in its own space (the hands hold the middle, not the pivot)
     Vector3 parcelBox;               // half its box, in its own space (zero: no mesh, a stand-in size is used)
-    Vector3 parcelExtents;           // half its box, along its own axes, at its rack size in the world (each frame)
+    Vector3 parcelExtents;           // half its box, along its own axes, at its size in the world now (each frame)
     readonly List<Tween> paused = new List<Tween>();
     bool parcelPlaying;              // the move playing holds it (false: going back after an interrupt)
     GhostProp parcelKind;
@@ -94,7 +103,6 @@ public sealed class GhostProps
     float spin;
     Vector3 wrotePosition;           // its local position and turn as last written
     Quaternion wroteRotation;
-    Vector3 wroteScale;
 
     // The crown
     SpriteRenderer crown;
@@ -202,10 +210,8 @@ public sealed class GhostProps
         parcelParent = mesh.parent;
         parcelPosition = mesh.localPosition;
         parcelRotation = mesh.localRotation;
-        parcelScale = mesh.localScale;
         wrotePosition = parcelPosition;
         wroteRotation = parcelRotation;
-        wroteScale = parcelScale;
         parcelInTorso = Quaternion.Inverse(rig.Torso.rotation) * mesh.rotation;
         parcelWeight = 0f;
         spin = 0f;
@@ -273,35 +279,32 @@ public sealed class GhostProps
         Place(parcelWeight);
     }
 
-    // Between its rack spot (as it was, wherever the scooter is now) and the hands
+    // Between its rack spot (as it was, wherever the scooter is now) and the hands, at its own size all the way
     void Place(float weight)
     {
         float k = Mathf.SmoothStep(0f, 1f, weight);
         float u = rig.U;
         MeasureParcel();
-        // Smaller in the hands, and never bigger there than PARCEL_MAX_HALF: its box (at its rack size) shrinks with it
-        float heldShare = HeldShare(parcelExtents, u);
-        float shrink = Mathf.Lerp(1f, heldShare, k);
-        parcel.localScale = parcelScale * shrink;
         Vector3 up = rig.Up;
         Quaternion held = rig.Torso.rotation * parcelInTorso;
-        Vector3 at;
-        if (parcelKind == GhostProp.ParcelSpin)
+        Vector3 left = rig.HandLeft.position, right = rig.HandRight.position;
+        bool spun = parcelKind == GhostProp.ParcelSpin;
+        Vector3 hold;
+        if (spun)
         {
             held = Quaternion.AngleAxis(spin, up) * held;
             // Its bottom just over the hand: half its height along up, as it is turned now
-            float half = shrink * Support(held, parcelExtents, up);
-            at = rig.HandRight.position + up * (SPIN_ABOVE * u + half);
+            hold = right + up * (SPIN_ABOVE * u + Support(held, parcelExtents, up));
         }
         else
         {
-            at = (rig.HandLeft.position + rig.HandRight.position) * 0.5f;
+            hold = (left + right) * 0.5f;
         }
-        // Out of the body, the head and the horns at its size in the hands (the clips were made for a medium package):
-        // the hold point moves, so it comes in with the hold weight below, never popping
+        // Out of the body, the head and the horns (the clips were made for a small package): the hold point moves, so it
+        // comes in with the hold weight below, never popping; the hands go with it, out to its sides
         Vector3 bottom, top;
         Body(out bottom, out top);
-        at = Clear(at, held, parcelExtents * heldShare, bottom, top, BODY_RADIUS * u, rig.Forward + up);
+        Vector3 at = Clear(hold, held, parcelExtents, bottom, top, BODY_RADIUS * u, rig.Forward + up);
         at -= held * Vector3.Scale(parcelCentre, parcel.lossyScale);
 
         Vector3 rackPosition = parcelParent != null ? parcelParent.TransformPoint(parcelPosition) : parcelPosition;
@@ -309,18 +312,32 @@ public sealed class GhostProps
         // Up and over the hat on the way (the hands are still low inside the body when it sets off)
         Vector3 straight = Vector3.Lerp(rackPosition, at, k);
         Vector3 middle = (rackPosition + at) * 0.5f;
-        // Half its height along up at the middle of the trip (turned and sized as it is there)
+        // Half its height along up at the middle of the trip (turned as it is there)
         Quaternion midTurn = Quaternion.Slerp(rackRotation, held, 0.5f);
-        float midHalf = Mathf.Lerp(1f, heldShare, 0.5f) * Support(midTurn, parcelExtents, up);
+        float midHalf = Support(midTurn, parcelExtents, up);
         float arc = Mathf.Max(PARCEL_ARC * u, Vector3.Dot(rig.Head.position - middle, up) + PARCEL_OVER * u + midHalf);
         Vector3 path = straight + up * (arc * Mathf.Sin(Mathf.PI * k));
-        parcel.SetPositionAndRotation(path, Quaternion.Slerp(rackRotation, held, k));
+        Quaternion turn = Quaternion.Slerp(rackRotation, held, k);
+        // A big package still passed through the head on its way: its box kept out of the body all the way too, easing
+        // in as it leaves the rack (so it sets off from exactly where it was)
+        Vector3 middleNow = path + turn * Vector3.Scale(parcelCentre, parcel.lossyScale);
+        Vector3 clear = Clear(middleNow, turn, parcelExtents, bottom, top, BODY_RADIUS * u, rig.Forward + up);
+        Vector3 pushed = (clear - middleNow) * Mathf.Clamp01(k * PATH_CLEAR);
+        path += pushed;
+        parcel.SetPositionAndRotation(path, turn);
+
+        // The hands take its sides where it is as it comes in (HANDS_FROM to HANDS_ON) and let go as it leaves, so it
+        // never lands on a hand nor a hand sinks into it
+        Vector3 centre = middleNow + pushed;
+        Vector3 gripLeft, gripRight;
+        Grip(centre, centre - hold, turn, parcelExtents, left, right, HAND_PAD * u, rig.Right, spun, out gripLeft, out gripRight);
+        float reach = Mathf.SmoothStep(0f, 1f, (k - HANDS_FROM) / (HANDS_ON - HANDS_FROM));
+        rig.MoveHands((gripLeft - left) * reach, (gripRight - right) * reach);
         wrotePosition = parcel.localPosition;
         wroteRotation = parcel.localRotation;
-        wroteScale = parcel.localScale;
     }
 
-    // Half its box in the world at its rack size, now (its parent may have grown since it was taken): no mesh, a
+    // Half its box in the world at its size now (its order may swell it, its parent grow, meanwhile): no mesh, a
     // stand-in of 0.3 U
     void MeasureParcel()
     {
@@ -329,8 +346,36 @@ public sealed class GhostProps
             parcelExtents = Vector3.one * (0.3f * rig.U);
             return;
         }
-        Vector3 size = Vector3.Scale(parcelParent != null ? parcelParent.lossyScale : Vector3.one, parcelScale);
+        Vector3 size = parcel.lossyScale;
         parcelExtents = new Vector3(Mathf.Abs(parcelBox.x * size.x), Mathf.Abs(parcelBox.y * size.y), Mathf.Abs(parcelBox.z * size.z));
+    }
+
+    /// <summary>
+    /// Where the hands go to hold a box (its middle at centre, turned so, half-sizes extents) that Clear moved by shift
+    /// from where they held it: both go with it (they hold it), then out along the line between them until each sits pad
+    /// outside its faces (never pulled in). Spun (balanced over the right hand): the right hand only goes with it, and
+    /// the left, when it is inside the box (pad and all), is moved out of it the same way. across: the ghost's right, for
+    /// hands on top of each other
+    /// </summary>
+    internal static void Grip(Vector3 centre, Vector3 shift, Quaternion turn, Vector3 extents, Vector3 left, Vector3 right,
+        float pad, Vector3 across, bool spun, out Vector3 gripLeft, out Vector3 gripRight)
+    {
+        Vector3 way = right - left;
+        way = way.sqrMagnitude > 1e-8f ? way.normalized : across.normalized;
+        float reach = Support(turn, extents, way) + pad;
+        gripRight = right + shift;
+        gripLeft = left + shift;
+        if (!spun)
+            gripRight += way * Mathf.Max(0f, reach - Vector3.Dot(gripRight - centre, way));
+        if (!spun || Inside(gripLeft, centre, turn, extents, pad))
+            gripLeft -= way * Mathf.Max(0f, reach + Vector3.Dot(gripLeft - centre, way));
+    }
+
+    /// <summary>Whether a point is inside a box (its middle, turn and half-sizes), grown by pad all round</summary>
+    internal static bool Inside(Vector3 point, Vector3 centre, Quaternion turn, Vector3 extents, float pad)
+    {
+        Vector3 local = Quaternion.Inverse(turn) * (point - centre);
+        return Mathf.Abs(local.x) < extents.x + pad && Mathf.Abs(local.y) < extents.y + pad && Mathf.Abs(local.z) < extents.z + pad;
     }
 
     /// <summary>The ghost's body as a held parcel keeps clear of it: from the Torso to the horn tips</summary>
@@ -338,18 +383,6 @@ public sealed class GhostProps
     {
         bottom = rig.Torso.position;
         top = rig.Head.position + rig.Up * (BODY_TOP * rig.U);
-    }
-
-    /// <summary>
-    /// A parcel's size in the hands, as a share of its rack size (half its box there, in the world): PARCEL_HELD, or
-    /// less so its largest half-size is at most PARCEL_MAX_HALF U
-    /// </summary>
-    internal static float HeldShare(Vector3 rackExtents, float u)
-    {
-        float largest = Mathf.Max(rackExtents.x, Mathf.Max(rackExtents.y, rackExtents.z));
-        if (largest <= 1e-6f)
-            return PARCEL_HELD;
-        return Mathf.Min(PARCEL_HELD, PARCEL_MAX_HALF * u / largest);
     }
 
     /// <summary>How far a box (half-sizes along its own axes, turned so) reaches from its middle along a direction</summary>
@@ -386,14 +419,13 @@ public sealed class GhostProps
         return distance >= need ? centre : spine + way * need;
     }
 
-    // Back on the rack exactly as it was, and its tweens go on from where they waited
+    // Back on the rack exactly as it was, and its tweens go on from where they waited (its size was never touched)
     void PutBack()
     {
         if (parcel != null)
         {
             parcel.localPosition = parcelPosition;
             parcel.localRotation = parcelRotation;
-            parcel.localScale = parcelScale;
         }
         Resume();
         Release();
@@ -413,9 +445,6 @@ public sealed class GhostProps
             if (Quaternion.Angle(parcel.localRotation, wroteRotation) < 1e-3f)
                 parcel.localRotation = parcelRotation;
         }
-        // Its size goes back wherever it is now, unless someone else changed it since
-        if (parcel != null && (parcel.localScale - wroteScale).sqrMagnitude < 1e-8f)
-            parcel.localScale = parcelScale;
         Resume();
         Release();
         parcel = null;

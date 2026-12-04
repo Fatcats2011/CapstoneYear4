@@ -27,6 +27,13 @@ public static class ButtonGlyphSetup
         { "MenUI_Buttons_6", ("PS_R1", "Key_R") },            // RB
     };
 
+    // The Xbox buttons shown as drawn art instead of the sheet's: its LB and RB are unlabelled bumper swooshes
+    static readonly Dictionary<string, string> DrawnXbox = new Dictionary<string, string>
+    {
+        { "MenUI_Buttons_5", "Xbox_LB" },
+        { "MenUI_Buttons_6", "Xbox_RB" },
+    };
+
     [MenuItem("Tools/Dead on Arrival/Add Button Glyphs To Open Scenes", false, 70)]
     static void AttachInOpenScenes()
     {
@@ -65,7 +72,10 @@ public static class ButtonGlyphSetup
             glyph = Undo.AddComponent<ButtonGlyph>(image.gameObject);
 
         SerializedObject so = new SerializedObject(glyph);
-        so.FindProperty("xbox").objectReferenceValue = image.sprite;
+        Sprite xbox = image.sprite;
+        if (DrawnXbox.TryGetValue(image.sprite.name, out string drawn))
+            xbox = AssetDatabase.LoadAssetAtPath<Sprite>(ART + drawn + ".png") ?? xbox;
+        so.FindProperty("xbox").objectReferenceValue = xbox;
         so.FindProperty("playStation").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(ART + art.playStation + ".png");
         so.FindProperty("keyboard").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(ART + art.keyboard + ".png");
         so.ApplyModifiedPropertiesWithoutUndo();

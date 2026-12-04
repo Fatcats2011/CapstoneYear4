@@ -134,6 +134,9 @@ public class OrderHandler : MonoBehaviour
                 using OrderSync.Scope change = OrderSync.Change(OrderChange.Pickup(inOrder.Key, OrderSync.SeatOf(this)));
 
                 soundPool.PlayOrderPickup();
+                // This player's pad: a tick for a package, big for the golden order or the Mother Lode (Haptics)
+                Haptics.Feel(this, inOrder.Value == Constants.OrderValue.Golden ? HapticKind.GoldenPickup
+                    : inOrder.IsLode ? HapticKind.LodeGrab : HapticKind.Pickup);
                 inOrder.Pickup(this);
                 hasOrder = true;
                 

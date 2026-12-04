@@ -151,8 +151,9 @@ namespace DoA.Tests
                 Assert.IsTrue(clips.ContainsKey(move.Clip), move.Name + ": clip " + move.Clip);
                 Assert.AreEqual(clips[move.Clip].length, move.Length, FRAME + 1e-4f, move.Name + " length");
             }
+            // A few driving moves borrow another action's clip (GhostMoves): every clip but RestCheck is played by some version
             CollectionAssert.AreEquivalent(clips.Keys.Where(k => k != GhostEmoteLayerSetup.REST_CHECK).ToArray(),
-                GhostMoves.All.Where(m => m.Clip != null).Select(m => m.Clip).ToArray(), "a version per clip but RestCheck");
+                GhostMoves.All.Where(m => m.Clip != null).Select(m => m.Clip).Distinct().ToArray(), "a version per clip but RestCheck");
         }
 
         // Rotation and position of a bone against its rest: the angle in degrees, the distance in metres, and the

@@ -32,13 +32,14 @@ namespace DoA.Tests
             return image;
         }
 
-        [TestCase("MenUI_Buttons_7", "PS_Cross", "Key_Space")]     // A
-        [TestCase("MenUI_Buttons_4", "PS_Circle", "Key_Backspace")] // B
-        [TestCase("MenUI_Buttons_2", "PS_Square", "Key_Q")]        // X
-        [TestCase("MenUI_Buttons_3", "PS_Triangle", "Key_Tab")]    // Y
-        [TestCase("MenUI_Buttons_5", "PS_L1", "Key_F")]            // LB
-        [TestCase("MenUI_Buttons_6", "PS_R1", "Key_R")]            // RB
-        public void Attach_AnXboxButton_GetsItsPlayStationAndKeyboardArt(string xbox, string playStation, string keyboard)
+        // LB and RB show drawn pills on an Xbox pad: the sheet's are unlabelled bumper swooshes (playtest, 2026-12-01)
+        [TestCase("MenUI_Buttons_7", "PS_Cross", "Key_Space", "MenUI_Buttons_7")]     // A
+        [TestCase("MenUI_Buttons_4", "PS_Circle", "Key_Backspace", "MenUI_Buttons_4")] // B
+        [TestCase("MenUI_Buttons_2", "PS_Square", "Key_Q", "MenUI_Buttons_2")]        // X
+        [TestCase("MenUI_Buttons_3", "PS_Triangle", "Key_Tab", "MenUI_Buttons_3")]    // Y
+        [TestCase("MenUI_Buttons_5", "PS_L1", "Key_F", "Xbox_LB")]                    // LB
+        [TestCase("MenUI_Buttons_6", "PS_R1", "Key_R", "Xbox_RB")]                    // RB
+        public void Attach_AnXboxButton_GetsItsPlayStationAndKeyboardArt(string xbox, string playStation, string keyboard, string xboxShown)
         {
             Image image = Showing(Xbox(xbox));
 
@@ -46,7 +47,7 @@ namespace DoA.Tests
 
             ButtonGlyph glyph = image.GetComponent<ButtonGlyph>();
             Assert.IsNotNull(glyph);
-            Assert.AreSame(image.sprite, glyph.xbox);
+            Assert.AreEqual(xboxShown, glyph.xbox.name);
             Assert.AreEqual(playStation, glyph.playStation.name);
             Assert.AreEqual(keyboard, glyph.keyboard.name);
             Assert.IsTrue(image.preserveAspect, "a wide key keeps its shape");

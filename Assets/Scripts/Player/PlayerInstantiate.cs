@@ -126,6 +126,10 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
             // player's prompts follow (ButtonGlyph), and rumble goes to the new pad
             input.SwitchCurrentControlScheme(scheme, device);
             playerGamepads[slot.Index] = device as Gamepad;
+            // The scooter's rumble follows (none for a keyboard)
+            BallDriving driving = slot.Player != null ? slot.Player.GetComponentInChildren<BallDriving>(true) : null;
+            if (driving != null)
+                driving.SetGamepad(device as Gamepad);
             UpdateControllerPrompts();
             return;
         }

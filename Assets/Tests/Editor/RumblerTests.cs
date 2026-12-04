@@ -1,8 +1,8 @@
-using System.Collections;
 using NUnit.Framework;
 
 namespace DoA.Tests
 {
+    /// <summary>A player's rumbler with no pad (keyboard, a CPU driver, nobody here): it never shakes anything and never fails</summary>
     public class RumblerTests
     {
         readonly TestObjects objects = new TestObjects();
@@ -14,26 +14,25 @@ namespace DoA.Tests
         }
 
         [Test]
-        public void SuspendedRumble_WithNoGamepad_DoesNothing()
+        public void Hold_WithNoGamepad_DoesNothing()
         {
             Rumbler rumbler = objects.Add<Rumbler>();
-            Assert.DoesNotThrow(() => rumbler.SuspendedRumble(null, 0.1f, 0.2f));
+            Assert.DoesNotThrow(() => rumbler.Hold(0.1f, 0.2f));
         }
 
         [Test]
-        public void EndSuspension_WithNoGamepad_DoesNothing()
+        public void EndHold_WithNoGamepad_DoesNothing()
         {
             Rumbler rumbler = objects.Add<Rumbler>();
-            Assert.DoesNotThrow(() => rumbler.EndSuspension(null));
+            Assert.DoesNotThrow(() => rumbler.EndHold());
         }
 
         [Test]
-        public void RumblePulse_WithNoGamepad_FinishesWithoutError()
+        public void Play_WithNoGamepad_PlaysNothing()
         {
             Rumbler rumbler = objects.Add<Rumbler>();
-            IEnumerator pulse = rumbler.PulseTime(0f, null, false);
-
-            Assert.DoesNotThrow(() => { while (pulse.MoveNext()) { } });
+            Assert.IsFalse(rumbler.Feels, "no pad, no shaking");
+            Assert.IsFalse(rumbler.Play(HapticKind.Boost));
         }
     }
 }

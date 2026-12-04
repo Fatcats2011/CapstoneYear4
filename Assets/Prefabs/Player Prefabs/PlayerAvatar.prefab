@@ -32045,9 +32045,9 @@ MonoBehaviour:
   lift: 0.12
   groundBelowCheck: 0.11
   fadeSpeed: 6
-  promptAhead: 0.3
-  promptHeight: 0.4
-  promptTilt: 35
+  promptOut: 0.3
+  promptHeight: 0.25
+  promptTilt: 60
   charging:
     serializedVersion: 2
     key0: {r: 0.2264151, g: 0.2264151, b: 0.2264151, a: 1}

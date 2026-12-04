@@ -1,79 +1,54 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-/// <summary>A player's pad shaking: pulses and held rumbles, none while Options → Accessibility → Rumble is off (Comfort)</summary>
+/// <summary>
+/// A player's pad shaking: the moments of their match (HapticKind) and the drift's held rumble, played on their pad by
+/// Haptics. Only a player on this machine with a pad feels anything: never a CPU driver, another machine's player, a
+/// keyboard player or a seat with no pad (HapticRules.Feels); and only in a match, not paused (HapticRules.MatchLive).
+/// Options → Accessibility → Rumble sets how hard (Comfort.Level). BallDriving gives it the pad
+/// </summary>
 public class Rumbler : MonoBehaviour
 {
-    private IEnumerator pulseTimeCoroutine;
+    Gamepad pad;
 
-    private bool suspendedInEffect = false;
-    private float suspendedLow = 0;
-    private float suspendedHigh = 0;
+    /// <summary>This player's pad (null: keyboard, a CPU driver, nobody's here)</summary>
+    public Gamepad Pad { get { return pad; } set { pad = value; } }
 
-    private void Start()
+    /// <summary>Whether this player's pad shakes on this machine</summary>
+    internal bool Feels
     {
-        InputSystem.ResetHaptics();
+        get { return HapticRules.Feels(pad != null && pad.added, GetComponent<BotDriver>() != null, RemoteAvatar.IsRemote(this)); }
     }
 
-    private void OnApplicationQuit()
+    // In a match, not paused
+    static bool Live
     {
-        InputSystem.ResetHaptics();
+        get
+        {
+            GameManager game = GameManager.Instance;
+            return game != null && HapticRules.MatchLive(game.MainState, PlayerInstantiate.Instance != null && PlayerInstantiate.Instance.IsPaused);
+        }
     }
 
-    public void SuspendedRumble(Gamepad pad, float low, float high, bool replace = true)
+    /// <summary>Plays a moment on this player's pad, scaled (0 to 1). False when it doesn't</summary>
+    public bool Play(HapticKind kind, float scale = 1f)
     {
-        if (suspendedInEffect && !replace)
+        if (!Live || !Feels)
+            return false;
+        return Haptics.Play(pad, kind, scale);
+    }
+
+    /// <summary>Holds a low rumble under this player's pulses (a drift: HapticRules.DriftHold) until EndHold</summary>
+    public void Hold(float low, float high)
+    {
+        if (!Live || !Feels)
             return;
-
-        suspendedLow = low;
-        suspendedHigh = high;
-
-        pad?.SetMotorSpeeds(Comfort.Motor(low), Comfort.Motor(high));
-        suspendedInEffect = true;
+        Haptics.Hold(pad, low, high);
     }
 
-    public void EndSuspension(Gamepad pad)
+    /// <summary>Lets the held rumble go</summary>
+    public void EndHold()
     {
-        suspendedHigh = 0;
-        suspendedLow = 0;
-        pad?.SetMotorSpeeds(0f, 0f);
-        suspendedInEffect = false;
-    }
-
-    public void RumblePulse(Gamepad pad, float low, float high, float duration, bool breakSuspension = false)
-    {
-        if (pulseTimeCoroutine != null)
-        {
-            StopPulseTime();
-        }
-
-        if (pad != null)
-        {
-            pad.SetMotorSpeeds(Comfort.Motor(low), Comfort.Motor(high));
-        }
-
-        StartPulseTime(duration, pad, breakSuspension);
-    }
-
-    internal IEnumerator PulseTime(float duration, Gamepad pad, bool breakSuspension)
-    {
-        yield return new WaitForSeconds(duration);
-        pad?.SetMotorSpeeds(breakSuspension ? 0f : Comfort.Motor(suspendedLow), breakSuspension ? 0f : Comfort.Motor(suspendedHigh));
-    }
-
-    private void StartPulseTime(float duration, Gamepad pad, bool breakSuspension)
-    {
-        pulseTimeCoroutine = PulseTime(duration, pad, breakSuspension);
-        StartCoroutine(pulseTimeCoroutine);
-    }
-    private void StopPulseTime()
-    {
-        if (pulseTimeCoroutine != null)
-        {
-            StopCoroutine(pulseTimeCoroutine);
-            pulseTimeCoroutine = null;
-        }
+        Haptics.EndHold(pad);
     }
 }

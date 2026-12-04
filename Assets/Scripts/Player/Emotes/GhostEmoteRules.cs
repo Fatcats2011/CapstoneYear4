@@ -16,8 +16,12 @@ public static class GhostEmoteRules
             case GhostAction.Materialise: return 60;
             // A wall hit cuts into a Wheee or anything lower, never a steal's, a bump's, a scare's or a delivery's
             case GhostAction.WallBump: return 55;
+            // A landing's squash cuts the Wheee short as the ghost comes down (it eases out there anyway)
+            case GhostAction.Landing: return 51;
             case GhostAction.Wheee: return 50;
             case GhostAction.HoldYourHat: return 40;
+            // A rival shaving past cuts into anything calmer than a boost
+            case GhostAction.NearMiss: return 35;
             case GhostAction.TreasureHold: return 30;
             case GhostAction.Taunt:
             case GhostAction.BigWave:
@@ -25,6 +29,13 @@ public static class GhostEmoteRules
             case GhostAction.SideEye: return 20;
             case GhostAction.Scheme: return 15;
             case GhostAction.Bored: return 10;
+            // The driving moves that come by themselves: under everything else. A lean into a turn cuts into the calmer
+            // ones (so the ghost always leans with its scooter), a look at a rival into a cruise or a parcel check
+            case GhostAction.TurnLean: return 9;
+            case GhostAction.LookBack:
+            case GhostAction.SideGlance: return 8;
+            case GhostAction.Cruise: return 6;
+            case GhostAction.ParcelCheck: return 5;
             default: return 50;
         }
     }
@@ -52,6 +63,15 @@ public static class GhostEmoteRules
             case GhostAction.SideEye: return 8f;
             case GhostAction.Scheme: return 10f;
             case GhostAction.Bored: return 12f;
+            // The driving moves: a landing at most every few jumps' worth; the rest seldom enough that each still
+            // surprises (DrivingEmoteRules also waits for a quiet spell and rolls a chance)
+            case GhostAction.Landing: return 2.5f;
+            case GhostAction.NearMiss: return 6f;
+            case GhostAction.TurnLean: return 6f;
+            case GhostAction.SideGlance: return 10f;
+            case GhostAction.LookBack: return 12f;
+            case GhostAction.Cruise:
+            case GhostAction.ParcelCheck: return 14f;
             default: return 0f;
         }
     }

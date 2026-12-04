@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 /// <summary>
 /// The boost-charge ring on the ground under a scooter (shader DoA/Boost Ring), so a player can't miss when the boost is
@@ -54,11 +55,12 @@ public class BoostRing : MonoBehaviour
     [SerializeField] float fadeSpeed = 6f;
 
     [Header("Prompt")]
-    [Tooltip("How far in front of the ring's edge the prompt stands")]
-    [SerializeField] float promptAhead = 0.3f;
-    [SerializeField] float promptHeight = 0.4f;
-    [Tooltip("How far the prompt leans back, towards the camera behind and above")]
-    [SerializeField] float promptTilt = 35f;
+    [Tooltip("How far past the ring's near edge (behind the scooter, towards the camera) the prompt lies. In front of the ring the ghost hid it from the chase camera, and it peeked out at the scooter's nose (playtest, 2026-12-01)")]
+    [FormerlySerializedAs("promptAhead")]
+    [SerializeField] float promptOut = 0.3f;
+    [SerializeField] float promptHeight = 0.25f;
+    [Tooltip("How far the prompt leans back, towards the camera behind and above: well back, so it reads as lying on the road with the ring")]
+    [SerializeField] float promptTilt = 60f;
 
     [Header("Colours (the horns' own replace these at start: PhaseIndicator)")]
     [SerializeField] Gradient charging = DefaultCharging();
@@ -125,7 +127,7 @@ public class BoostRing : MonoBehaviour
         }
         if (prompt != null)
         {
-            prompt.transform.localPosition = new Vector3(0f, promptHeight, radius + promptAhead);
+            prompt.transform.localPosition = new Vector3(0f, promptHeight, -(radius + promptOut));
             prompt.transform.localRotation = Quaternion.Euler(promptTilt, 0f, 0f);
         }
     }
@@ -333,5 +335,22 @@ public class BoostRing : MonoBehaviour
         if (forward.sqrMagnitude < 1e-6f)
             forward = Vector3.ProjectOnPlane(ground.forward, up);
         transform.SetPositionAndRotation(ground.position + up * (lift - groundBelowCheck), Quaternion.LookRotation(forward, up));
+        FaceCamera();
+    }
+
+    /// <summary>
+    /// The prompt goes round the ring to the edge nearest its player's camera and turns to face it, so it stays in view
+    /// and upright as the camera swings round the scooter (playtest, 2026-12-03). Behind the scooter when the camera is
+    /// </summary>
+    void FaceCamera()
+    {
+        if (prompt == null || !prompt.activeSelf || view == null)
+            return;
+        Camera eye = view.PlayerReferenceCamera;
+        if (eye == null)
+            return;
+        Vector3 toward = BoostRingRules.PromptSide(transform.InverseTransformPoint(eye.transform.position));
+        prompt.transform.localPosition = toward * (radius + promptOut) + Vector3.up * promptHeight;
+        prompt.transform.localRotation = Quaternion.LookRotation(-toward, Vector3.up) * Quaternion.Euler(promptTilt, 0f, 0f);
     }
 }

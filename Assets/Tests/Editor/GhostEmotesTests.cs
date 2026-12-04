@@ -18,7 +18,8 @@ namespace DoA.Tests
             {
                 GhostAction.FistShake, GhostAction.Cackle, GhostAction.SeeingStars, GhostAction.JumpScare,
                 GhostAction.DeliveryFlourish, GhostAction.WallBump, GhostAction.Wheee, GhostAction.HoldYourHat, GhostAction.TreasureHold,
-                GhostAction.Taunt, GhostAction.SideEye, GhostAction.Scheme, GhostAction.Bored
+                GhostAction.Taunt, GhostAction.SideEye, GhostAction.Scheme, GhostAction.Bored, GhostAction.TurnLean,
+                GhostAction.Cruise, GhostAction.ParcelCheck
             };
 
             for (int i = 0; i < order.Length - 1; i++)
@@ -53,7 +54,10 @@ namespace DoA.Tests
                 { GhostAction.Victory, (50, 0f) }, { GhostAction.Tantrum, (50, 0f) }, { GhostAction.FadeAway, (50, 0f) },
                 { GhostAction.Impatient, (50, 0f) }, { GhostAction.MirrorCheck, (50, 0f) },
                 { GhostAction.KnuckleCrack, (50, 0f) }, { GhostAction.CrownPolish, (50, 0f) },
-                { GhostAction.WallBump, (55, 1.5f) }
+                { GhostAction.WallBump, (55, 1.5f) },
+                { GhostAction.Landing, (51, 2.5f) }, { GhostAction.NearMiss, (35, 6f) }, { GhostAction.TurnLean, (9, 6f) },
+                { GhostAction.LookBack, (8, 12f) }, { GhostAction.SideGlance, (8, 10f) }, { GhostAction.Cruise, (6, 14f) },
+                { GhostAction.ParcelCheck, (5, 14f) }
             };
             CollectionAssert.AreEquivalent(Enum.GetValues(typeof(GhostAction)), values.Keys, "every action listed");
             foreach (KeyValuePair<GhostAction, (int priority, float cooldown)> pair in values)
@@ -170,7 +174,14 @@ namespace DoA.Tests
             (GhostAction.KnuckleCrack, "Lace And Push"), (GhostAction.Victory, "Crown Overhead"), (GhostAction.Victory, "Arm Pump Dance"),
             (GhostAction.Victory, "Arms Out Spin"), (GhostAction.Victory, "Raise The Roof"), (GhostAction.Tantrum, "Fist Pound"),
             (GhostAction.Tantrum, "Flop Back"), (GhostAction.Tantrum, "Sob"), (GhostAction.CrownPolish, "Polish"),
-            (GhostAction.WallBump, "Wobble"), (GhostAction.WallBump, "Knocked Silly")
+            (GhostAction.WallBump, "Wobble"), (GhostAction.WallBump, "Knocked Silly"),
+            (GhostAction.Wheee, "Hold On"), (GhostAction.TurnLean, "Lean In"), (GhostAction.TurnLean, "Carve"),
+            (GhostAction.TurnLean, "Look Through"), (GhostAction.LookBack, "Shoulder Check"), (GhostAction.LookBack, "Who's That"),
+            (GhostAction.LookBack, "Quick Peek"), (GhostAction.SideGlance, "Side Look"), (GhostAction.SideGlance, "Cheeky Nod"),
+            (GhostAction.SideGlance, "Feint"), (GhostAction.Cruise, "No Hands"), (GhostAction.Cruise, "Happy Wiggle"),
+            (GhostAction.Cruise, "Head Bop"), (GhostAction.Cruise, "Lazy Stretch"), (GhostAction.Landing, "Squash"),
+            (GhostAction.Landing, "Bounce"), (GhostAction.NearMiss, "Flinch"), (GhostAction.NearMiss, "Whoa"),
+            (GhostAction.ParcelCheck, "Peek Back"), (GhostAction.ParcelCheck, "Double Check")
         };
 
         static float[] Fields(GhostPose p)
@@ -183,10 +194,10 @@ namespace DoA.Tests
         }
 
         [Test]
-        public void Catalogue_HasThe80VersionsUnderTheRightActions()
+        public void Catalogue_HasThe100VersionsUnderTheRightActions()
         {
-            Assert.AreEqual(80, GhostMoves.All.Count());
-            Assert.AreEqual(80, expected.Length);
+            Assert.AreEqual(100, GhostMoves.All.Count());
+            Assert.AreEqual(100, expected.Length);
             foreach ((GhostAction action, string name) in expected)
                 Assert.IsTrue(GhostMoves.For(action).Any(m => m.Name == name && m.Action == action), action + " / " + name);
         }
@@ -201,7 +212,7 @@ namespace DoA.Tests
             string[] needHat =
             {
                 "Hat Throw", "Hat Lift", "Hat Clamp", "Floating Hat", "Hat Spin", "Hat Grab", "Hat Twirl", "Hat Flip",
-                "Hat Left Behind"
+                "Hat Left Behind", "Hold On"
             };
             CollectionAssert.AreEquivalent(needHat, GhostMoves.All.Where(m => m.NeedsHat).Select(m => m.Name).ToArray());
             foreach (GhostAction action in Enum.GetValues(typeof(GhostAction)))
@@ -283,7 +294,11 @@ namespace DoA.Tests
                 { "Polish", "GE_25a_Polish" },
                 { "Fist Pump", "GE_2a_FistPump" },
                 { "Overhead Wave", "GE_11a_OverheadWave" },
-                { "Big Stretch", "GE_14a_BigStretch" }
+                { "Big Stretch", "GE_14a_BigStretch" },
+                // Driving moves that borrow another action's hand clip
+                { "Hold On", "GE_4a_HatClamp" },
+                { "No Hands", "GE_5a_ArmsUp" },
+                { "Lazy Stretch", "GE_9a_BigStretchUp" }
             };
             foreach (GhostMove move in GhostMoves.All)
             {
@@ -291,7 +306,8 @@ namespace DoA.Tests
                 Assert.AreEqual(clips.TryGetValue(move.Name, out clip) ? clip : null, move.Clip, move.Name);
                 Assert.AreEqual(move.Clip != null ? UnityEngine.Animator.StringToHash(move.Clip) : 0, move.ClipHash, move.Name);
             }
-            Assert.AreEqual(54, GhostMoves.All.Count(m => m.Clip != null), "a version per clip in GhostEmotes.fbx but GE_0_RestCheck");
+            Assert.AreEqual(57, GhostMoves.All.Count(m => m.Clip != null), "a version per clip in GhostEmotes.fbx but GE_0_RestCheck, and three driving moves borrowing one");
+            Assert.AreEqual(54, GhostMoves.All.Where(m => m.Clip != null).Select(m => m.Clip).Distinct().Count(), "every clip but GE_0_RestCheck");
         }
 
         [Test]
@@ -363,17 +379,21 @@ namespace DoA.Tests
         }
 
         /// <summary>
-        /// Emotes run 1.5 to 2.5 s. A wall hit's sway (WallBump) is a reaction, not an emote: it has to be over before the
-        /// next thing happens on the road, so it runs 0.8 to 1.2 s (and no emote is that short)
+        /// Emotes run 1.5 to 2.5 s. A wall hit's sway (WallBump), a landing and a near miss are reactions, not emotes: they
+        /// have to be over before the next thing happens on the road, so they run 0.6 to 1.2 s. The driving moves that
+        /// come by themselves run 1 to 1.6 s (spec: 0.6 to 1.5 s while driving), but for a borrowed hand clip's length
         /// </summary>
         [Test]
         public void Catalogue_LengthsAreOneAndAHalfToTwoAndAHalfSeconds_ReactionsAboutOne()
         {
             foreach (GhostMove move in GhostMoves.All)
             {
-                bool reaction = move.Action == GhostAction.WallBump;
-                Assert.GreaterOrEqual(move.Length, (reaction ? 0.8f : 1.5f) - 1e-4f, move.Name);
-                Assert.LessOrEqual(move.Length, (reaction ? 1.2f : 2.5f) + 1e-4f, move.Name);
+                bool reaction = move.Action == GhostAction.WallBump || move.Action == GhostAction.Landing
+                    || move.Action == GhostAction.NearMiss;
+                bool driving = DrivingEmoteRules.Ambient(move.Action) && move.Clip == null;
+                float shortest = reaction ? 0.6f : driving ? 1f : 1.5f, longest = reaction ? 1.2f : driving ? 1.6f : 2.5f;
+                Assert.GreaterOrEqual(move.Length, shortest - 1e-4f, move.Name);
+                Assert.LessOrEqual(move.Length, longest + 1e-4f, move.Name);
                 Assert.AreEqual(Math.Round(move.Length, 1), move.Length, 1e-4f, move.Name + " in tenths");
             }
             // The countdown's second RevBounce waits for a longer first one to end (PlayerEmotes.TickLobby)
@@ -438,7 +458,10 @@ namespace DoA.Tests
             string[] sided =
             {
                 "Turn And Cackle", "Check Behind", "Look Back", "Double Take", "Parcel Hug", "Shrug", "Turn And Wave",
-                "Sly Rub", "Thumbs In Ears", "Ear Waggle", "Wobble", "Knocked Silly"
+                "Sly Rub", "Thumbs In Ears", "Ear Waggle", "Wobble", "Knocked Silly",
+                // The driving moves, turned to the turn's, the rival's or the parcel's side
+                "Lean In", "Carve", "Look Through", "Shoulder Check", "Who's That", "Quick Peek", "Side Look", "Cheeky Nod",
+                "Feint", "Happy Wiggle", "Head Bop", "Bounce", "Flinch", "Whoa", "Peek Back", "Double Check"
             };
             int[] flips = { 4, 5, 8, 10, 2, 13, 19 };   // Yaw, Roll, HeadYaw, HeadRoll, Shift, TailWag, HatShift
             List<string> found = new List<string>();

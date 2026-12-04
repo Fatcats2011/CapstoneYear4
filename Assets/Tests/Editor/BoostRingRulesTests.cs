@@ -5,6 +5,20 @@ namespace DoA.Tests
     /// <summary>The boost-charge ring under a scooter (BoostRingRules): fill, slowed recharge, full pulse, the online prompt, the idle hint and the burst</summary>
     public class BoostRingRulesTests
     {
+        // The prompt sits on the ring's edge nearest the camera, whichever way the camera has swung (playtest, 2026-12-03)
+        [Test]
+        public void PromptSide_TowardsTheCamera_FlatOnTheRing()
+        {
+            UnityEngine.Vector3 behind = BoostRingRules.PromptSide(new UnityEngine.Vector3(0f, 3f, -6f));
+            Assert.AreEqual(-1f, behind.z, 0.0001f, "camera behind: the back edge");
+            Assert.AreEqual(0f, behind.y, 0.0001f, "flat");
+            UnityEngine.Vector3 side = BoostRingRules.PromptSide(new UnityEngine.Vector3(4f, 2f, 0f));
+            Assert.AreEqual(1f, side.x, 0.0001f, "camera to the right: the right edge");
+            UnityEngine.Vector3 corner = BoostRingRules.PromptSide(new UnityEngine.Vector3(-3f, 5f, 3f));
+            Assert.AreEqual(1f, corner.magnitude, 0.0001f, "one ring's reach whatever the camera's distance");
+            Assert.AreEqual(-1f, BoostRingRules.PromptSide(new UnityEngine.Vector3(0f, 9f, 0f)).z, 0.0001f, "straight above: behind");
+        }
+
         [Test]
         public void Fill_HalfIsHalf()
         {

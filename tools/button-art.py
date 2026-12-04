@@ -157,9 +157,12 @@ def _write(path, text):
 
 if __name__ == "__main__":
     import sys
-    if sys.argv[1:] == ["shoulders"]:  # only L1 / R1
+    if sys.argv[1:] == ["shoulders"]:  # only the shoulder buttons
         shoulder("PS_L1", "L1")
         shoulder("PS_R1", "R1")
+        shoulder("Xbox_LB", "LB")
+        shoulder("Xbox_RB", "RB")
+        write_metas()
         sys.exit()
     cross()
     circle()
@@ -167,6 +170,9 @@ if __name__ == "__main__":
     triangle()
     shoulder("PS_L1", "L1")
     shoulder("PS_R1", "R1")
+    # MenUI_Buttons.png's LB / RB are unlabelled bumper swooshes, wide and hard to read: these are shown in their place
+    shoulder("Xbox_LB", "LB")
+    shoulder("Xbox_RB", "RB")
     key("Key_Space", "SPACE", width=384, size=110)
     key("Key_Backspace", "BKSP", width=384, size=110)
     key("Key_Q", "Q")

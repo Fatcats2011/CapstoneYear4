@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 
 namespace DoA.Tests
@@ -229,6 +230,41 @@ namespace DoA.Tests
 
             Assert.IsTrue(HouseRules.Current.LowGravity);
             Assert.AreEqual(-1, panel.RowOf(Rule.Steals), "Infection has no steals");
+        }
+
+        // Under the list: what the picked rule does, following the pick
+        [Test]
+        public void Hint_SaysWhatThePickedRuleDoes()
+        {
+            panel.Open(HouseRules.Normal);
+            Assert.AreEqual(Loc.Get(RulesPanel.HintKey(panel.ModeRow >= 0 ? (Rule?)null : Rule.WaveLength)), panel.Hint);
+
+            Select(panel.RowOf(Rule.Steals));
+
+            Assert.AreEqual(Loc.Get("rules.hint.steals"), panel.Hint);
+            StringAssert.Contains("STEAL", panel.Hint);
+        }
+
+        [Test]
+        public void EveryRule_AndTheMode_HaveAHint()
+        {
+            List<string> keys = new List<string> { RulesPanel.HintKey(null) };
+            foreach (Rule rule in System.Enum.GetValues(typeof(Rule)))
+                keys.Add(RulesPanel.HintKey(rule));
+            Assert.AreEqual(keys.Count, new HashSet<string>(keys).Count, "each its own");
+            foreach (string key in keys)
+                Assert.AreNotEqual(key, Loc.Get(key), key + " has text");
+        }
+
+        [Test]
+        public void OnlyThePickedRow_IsMarked()
+        {
+            panel.Open(HouseRules.Normal);
+            Select(2);
+
+            Assert.AreEqual(2, panel.PickedRow);
+            for (int row = 0; row <= panel.RowOf(Rule.LowGravity); row++)
+                Assert.AreEqual(row == 2, panel.Marked(row), "row " + row);
         }
 
         [Test]

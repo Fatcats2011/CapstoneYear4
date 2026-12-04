@@ -67,13 +67,26 @@ public class OptionSetting
     /// <summary>Whether stepping past the last choice comes round to the first, and back (MATCH RULES' Mode row)</summary>
     public bool Wraps { get; set; }
 
-    /// <summary>Right (true) or left: the next choice. False at the end (unless it wraps), or while dimmed</summary>
-    public bool Step(bool right)
+    /// <summary>Whether a step right (true) or left would pick another choice: not at the end (unless it wraps), nor dimmed</summary>
+    public bool CanStep(bool right)
+    {
+        return NextIndex(right) >= 0;
+    }
+
+    // The choice a step goes to, or -1 when it can't
+    int NextIndex(bool right)
     {
         int next = index + (right ? 1 : -1);
         if (Wraps && values.Count > 1)
             next = (next + values.Count) % values.Count;
-        if (IsDimmed || next < 0 || next >= values.Count)
+        return IsDimmed || next < 0 || next >= values.Count ? -1 : next;
+    }
+
+    /// <summary>Right (true) or left: the next choice. False at the end (unless it wraps), or while dimmed</summary>
+    public bool Step(bool right)
+    {
+        int next = NextIndex(right);
+        if (next < 0)
             return false;
 
         index = next;

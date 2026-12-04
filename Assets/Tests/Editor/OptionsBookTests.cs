@@ -56,6 +56,23 @@ namespace DoA.Tests
             Assert.AreEqual(120, cap.Value);
         }
 
+        // MATCH RULES greys an arrow that has nowhere to go
+        [Test]
+        public void Setting_CanStep_FalseAtTheEnds_UnlessItWraps_AndWhileDimmed()
+        {
+            OptionSetting cap = new OptionSetting("FRAME CAP", CAPS, Cap, 0);
+            Assert.IsFalse(cap.CanStep(false), "already the first");
+            Assert.IsTrue(cap.CanStep(true));
+            Assert.AreEqual(0, cap.Value, "asking doesn't step");
+
+            cap.Wraps = true;
+            Assert.IsTrue(cap.CanStep(false), "round to the last");
+
+            cap.Dimmed = AlwaysDimmed;
+            Assert.IsFalse(cap.CanStep(true));
+            Assert.IsFalse(cap.CanStep(false));
+        }
+
         [Test]
         public void Setting_Step_SaysWhatItChangedTo()
         {

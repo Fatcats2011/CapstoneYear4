@@ -178,6 +178,17 @@ public class DispatchRulesTests
         finally { Destroy(room, booths); }
     }
 
+    // The bottom prompts shrink only when they'd run off the screen, all alike
+    [Test]
+    public void PromptRowScale_OneWhileItFits_ElseJustEnoughToFit()
+    {
+        Assert.AreEqual(1f, DispatchRules.PromptRowScale(1400f, 1920f, 40f));
+        Assert.AreEqual(1f, DispatchRules.PromptRowScale(1840f, 1920f, 40f), "exactly the room there is");
+        Assert.AreEqual(0.9f, DispatchRules.PromptRowScale(2000f, 1880f, 40f), 0.0001f);
+        Assert.AreEqual(1f, DispatchRules.PromptRowScale(0f, 1920f, 40f), "an empty row");
+        Assert.AreEqual(1f, DispatchRules.PromptRowScale(1500f, 0f, 40f), "a canvas not laid out yet");
+    }
+
     [Test]
     public void TicketState_Equality()
     {

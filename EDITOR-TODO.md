@@ -71,6 +71,31 @@ Solo with 3 bots, Standard, main map:
 - **Fair?** Note anything that feels unfair or too easy, and whether you still win most matches by a modest margin.
 - **Two of you:** split-screen with 2 bots, both of you carrying something. Each of you gets one bot after you, not both on one. Pull one of you well ahead: the bots drive sharper, reading the better score of the two.
 
+## 16u. Playtest fixes, 2026-12-01 (15 minutes)
+
+- **First, in the editor:** Tools → Dead on Arrival → Localization → Reimport Strings (until then the banner still reads ALL ORDERS DISPATCHED in Play Mode). Optional: Dispatch → Build Board In Menu Scene → Replace.
+- **Match Rules:** open it (Start / M) with a pad and with the keyboard. A paper sheet under a green ribbon; the picked row has a gold stroke and arrows; a hint line under the list; CHANGE / SELECT / DONE under the sheet. Check the small mode description at the bottom reads well on your screen.
+- **Lobby:** all ready → the banner reads ALL DRIVERS READY. The bottom prompts sit side by side, never on top of each other, with the same gap between each and the same room either side, with an Xbox pad, a PlayStation pad and the keyboard. On an Xbox pad FIND PLAYERS shows a green LB pill (not the old curved bumper), and the empty podiums' big F shows LB too.
+- **Boost prompt:** the ✕ / A / Space on a full ring lies on the ring's edge nearest your camera, behind the scooter. Swing the camera round (right stick): it slides round the ring and keeps facing you.
+- **Kings Crown:** the worn crown is about 1.5× bigger and sits on the head, not in it.
+- **Gold Rush:** the Mother Lode spills lumps of gold, not little packages.
+- **Packages in animations:** steal one (Cackle), carry the golden order (TreasureHold): the package stays its full size, held up or to the side, never through the face. Say if the overhead holds look too high.
+- **Driving animations:** a lean in hard turns or drifts, a look back at someone following, a glance at someone alongside, a peek at the package on long carries, no hands or a wiggle on long fast straights, a squash on landing, a flinch when someone shaves past. Check they feel occasional, not spammy, in 4-way split too.
+
+## 16v. Controller rumble, 2026-12-03 (20 minutes, real pads)
+
+Nothing here has been felt yet. Use an Xbox pad, a PlayStation pad and a Switch Pro pad if you have one, with Steam Input on and off.
+
+- **Options → Accessibility → Rumble:** OFF / LOW / NORMAL / STRONG. Each change gives a short pulse on your pad; OFF stops everything.
+- **Driving:** scrape a wall slowly, then hit one hard. Bump a friend, then get bumped (the one hit should feel more). Both boost into each other (a hard clash). A small hop ticks; a big jump lands with a thump.
+- **Drift:** a low hum that steps up with each spark colour. Say if the steps are too faint to notice. The release gives a pulse.
+- **Boost:** a short punch (about a third of a second), not a long buzz.
+- **River:** a heavy splash that fades, then a light tick when you're back.
+- **Orders:** a tick on pickup, a double beat on delivery; the golden order is bigger. Steal: a spike for the thief, a long jolt for the one robbed.
+- **Clock:** ticks on 3-2-1 that line up with the countdown, a firm GO, a soft heartbeat each second in the last 10 s.
+- **Modes:** crown gained or lost, infected, catching someone, last one free, the potato landing on you, its fuse in the last 5 s, Mother Lode grabbed or delivered, nuggets (a few ticks, not a buzz).
+- **Silence:** nothing keeps buzzing after pause, the results, the lobby or alt-tab. Keyboard players and CPU drivers never make a pad shake. Online, only your own moments shake your pad, and a bump from the other PC feels right (not doubled).
+
 ## 16s. Matchmaking queue: rebuild the Dispatch board (2 minutes, main editor)
 
 - **Setup:** run **Tools → Dead on Arrival → Dispatch → Build Board In Menu Scene → Replace**. Save the scene.

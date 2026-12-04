@@ -48,7 +48,7 @@ public static class ButtonGlyphs
                     continue;
 
                 ButtonGlyph added = image.gameObject.AddComponent<ButtonGlyph>();
-                added.xbox = glyph.xbox;
+                added.xbox = glyph.XboxArt;
                 added.playStation = glyph.playStation;
                 added.keyboard = glyph.keyboard;
                 added.Refresh();

@@ -164,13 +164,23 @@ public class GhostEmotes : MonoBehaviour
     /// </summary>
     public bool Play(GhostAction action, float size)
     {
+        return Play(action, size, 0f);
+    }
+
+    /// <summary>
+    /// As Play(action, size), turning to a side: +1 its right, -1 its left (a driving move leans into the turn, looks at
+    /// the rival); 0 picks one at random
+    /// </summary>
+    public bool Play(GhostAction action, float size, float turnSide)
+    {
         GhostMove[] moves = GhostMoves.For(action);
         if (!CanPlay(action))
             return false;
         int pick = Pick(action, moves);
         if (pick < 0)
             return false;
-        Begin(moves[pick], random.Next(2) == 0 ? -1f : 1f);
+        float way = turnSide > 0f ? 1f : turnSide < 0f ? -1f : (random.Next(2) == 0 ? -1f : 1f);
+        Begin(moves[pick], way);
         strength = Mathf.Clamp01(size);
         return true;
     }

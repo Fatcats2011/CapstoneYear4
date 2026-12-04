@@ -361,6 +361,96 @@ namespace DoA.Tests
                 "CLOCK IN's word, where the board finds it to show the vote");
         }
 
+        // The host's row (FIND PLAYERS and MATCH RULES too) is wider than the old fixed 1400: it used to start at that
+        // row's left edge and run off to the right. Now it's as wide as its prompts and centred (playtest, 2026-12-01)
+        [Test]
+        public void PromptRow_WiderThanBefore_IsCentred()
+        {
+            DispatchBoard board = DispatchLobbyBuilder.BuildBoard();
+            objects.Keep(board.transform.root.gameObject);
+            board.transform.Find("Dispatch Root").gameObject.SetActive(true); // laid out only while it shows
+            RectTransform row = (RectTransform)board.transform.Find("Dispatch Root/Prompts");
+            ((GameObject)new SerializedObject(board).FindProperty("findPrompt").objectReferenceValue).SetActive(true);
+            GameObject rules = RulesPrompt.Build(row, null, 56, 36);
+            rules.GetComponentInChildren<TMP_Text>(true).text = "MATCH RULES";
+
+            DispatchBoard.CentrePromptRow(row);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(row);
+
+            Assert.IsFalse(rules.GetComponent<ContentSizeFitter>().enabled, "the row sizes a prompt added later");
+            float left = float.MaxValue, right = float.MinValue;
+            foreach (RectTransform prompt in row)
+            {
+                Assert.Greater(prompt.rect.width, 56f, prompt.name + " is as wide as its button and word");
+                Vector3 min = row.parent.InverseTransformPoint(prompt.TransformPoint(prompt.rect.min));
+                Vector3 max = row.parent.InverseTransformPoint(prompt.TransformPoint(prompt.rect.max));
+                left = Mathf.Min(left, min.x);
+                right = Mathf.Max(right, max.x);
+            }
+            Assert.Greater(right - left, 1400f, "the case that went wrong: wider than the old row");
+            Assert.AreEqual(0f, (left + right) / 2f, 0.5f, "centred on the screen");
+            Assert.AreEqual(right - left, row.rect.width, 0.5f, "the row is as wide as its prompts");
+        }
+
+        // The menu scene's saved row holds prompts from an older builder: a fixed-width box, its button and its word
+        // stretched across it, no layout of its own. Sized by the row they read as 0 wide and piled up on one spot
+        // (playtest, 2026-12-03)
+        [Test]
+        public void PromptRow_OldStylePrompts_SpreadOut_EvenGaps_Centred()
+        {
+            DispatchBoard board = DispatchLobbyBuilder.BuildBoard();
+            objects.Keep(board.transform.root.gameObject);
+            board.transform.Find("Dispatch Root").gameObject.SetActive(true);
+            RectTransform row = (RectTransform)board.transform.Find("Dispatch Root/Prompts");
+            for (int i = row.childCount - 1; i >= 0; i--)
+                Object.DestroyImmediate(row.GetChild(i).gameObject);
+            HorizontalLayoutGroup rowLine = row.GetComponent<HorizontalLayoutGroup>();
+            rowLine.childControlWidth = false; // as saved
+            Object.DestroyImmediate(row.GetComponent<ContentSizeFitter>());
+            row.sizeDelta = new Vector2(1400f, 64f);
+            ButtonArtSet art = ButtonArtSet.Results();
+            string[] words = { "CLOCK IN", "CUSTOMIZE", "INVITE", "LEAVE" };
+            for (int i = 0; i < words.Length; i++)
+            {
+                RectTransform prompt = new GameObject(words[i], typeof(RectTransform)).GetComponent<RectTransform>();
+                prompt.SetParent(row, false);
+                prompt.sizeDelta = new Vector2(200f, 64f);
+                Image button = new GameObject("Button", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                button.transform.SetParent(prompt, false);
+                ((RectTransform)button.transform).sizeDelta = new Vector2(56f, 56f);
+                button.sprite = art.glyphs[i].xbox;
+                button.preserveAspect = true;
+                TextMeshProUGUI label = new GameObject("Label", typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
+                label.transform.SetParent(prompt, false);
+                RectTransform stretch = (RectTransform)label.transform;
+                stretch.anchorMin = Vector2.zero;
+                stretch.anchorMax = Vector2.one;
+                stretch.sizeDelta = new Vector2(-68f, 0f);
+                label.fontSize = 36;
+                label.text = words[i];
+            }
+
+            DispatchBoard.CentrePromptRow(row);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(row);
+
+            float left = float.MaxValue, right = float.MinValue, lastRight = float.MinValue;
+            foreach (RectTransform prompt in row)
+            {
+                Vector3 min = row.parent.InverseTransformPoint(prompt.TransformPoint(prompt.rect.min));
+                Vector3 max = row.parent.InverseTransformPoint(prompt.TransformPoint(prompt.rect.max));
+                Assert.Greater(max.x - min.x, 56f + 12f + 40f, prompt.name + " is as wide as its button and word");
+                if (lastRight > float.MinValue)
+                    Assert.AreEqual(DispatchBoard.PROMPT_SPACING, min.x - lastRight, 0.5f, prompt.name + ": the same gap after each");
+                RectTransform word = (RectTransform)prompt.Find("Label");
+                RectTransform button = (RectTransform)prompt.Find("Button");
+                Assert.GreaterOrEqual(word.TransformPoint(word.rect.min).x, button.TransformPoint(button.rect.max).x - 0.5f, prompt.name + ": the word after its button");
+                lastRight = max.x;
+                left = Mathf.Min(left, min.x);
+                right = Mathf.Max(right, max.x);
+            }
+            Assert.AreEqual(0f, (left + right) / 2f, 0.5f, "centred: the same room either side");
+        }
+
         [Test]
         public void BuildBoard_UsesTheDispatchArt()
         {

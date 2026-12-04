@@ -377,15 +377,23 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         return setting;
     }
 
+    // OFF, LOW, NORMAL, STRONG (HapticRules.Factor). Saved as two lines: rumble (on or off, which older builds read) and
+    // its strength. A new strength gives a short pulse on the pad of whoever changed it
     OptionSetting RumbleSetting()
     {
-        OptionSetting setting = OptionSetting.KeyedToggle("options.rumble", "word.off", "word.on", current.rumble);
+        int[] levels = { (int)RumbleLevel.Off, (int)RumbleLevel.Low, (int)RumbleLevel.Normal, (int)RumbleLevel.Strong };
+        RumbleLevel saved = HapticRules.LevelFromSaved(current.rumble, current.rumbleStrength);
+        OptionSetting setting = OptionSetting.Keyed("options.rumble", levels, level => HapticRules.LevelKey((RumbleLevel)level), (int)saved);
         setting.Changed += value =>
         {
-            current.rumble = value;
-            Comfort.Rumble = value == 1;
-            if (!Comfort.Rumble)
-                UnityEngine.InputSystem.InputSystem.ResetHaptics(); // a held rumble stops now
+            RumbleLevel level = (RumbleLevel)value;
+            current.rumble = HapticRules.SavedRumble(level);
+            current.rumbleStrength = HapticRules.SavedStrength(level, current.rumbleStrength);
+            Comfort.Level = level;
+            if (level == RumbleLevel.Off)
+                Haptics.StopAll(); // a held rumble stops now
+            else if (Owner != null)
+                Haptics.Sample(Owner.GetDevice<UnityEngine.InputSystem.Gamepad>());
         };
         return setting;
     }
@@ -737,7 +745,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         SplitScreenLayout.TwoPlayers = (SplitLayout)settings.splitLayout;
         AudioVolume.Set(settings.masterPosition, settings.backgroundMute == 1);
         Comfort.ReduceMotion = settings.reduceMotion == 1;
-        Comfort.Rumble = settings.rumble == 1;
+        Comfort.Level = HapticRules.LevelFromSaved(settings.rumble, settings.rumbleStrength);
         Colourblind.On = settings.colourblind == 1;
         TextSize.Set(settings.textSize);
         Units.Imperial = settings.units == 1;

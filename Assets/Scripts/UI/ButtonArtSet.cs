@@ -17,6 +17,11 @@ public class ButtonArtSet : ScriptableObject
     public struct Glyph
     {
         public Sprite xbox, playStation, keyboard;
+        [Tooltip("Drawn Xbox art shown in place of the sheet's (xbox stays the key prompts are found by): LB and RB, whose sheet art is an unlabelled bumper swoosh (playtest, 2026-12-01). Empty: the sheet's")]
+        public Sprite xboxShown;
+
+        /// <summary>What an Xbox pad shows for this button: the drawn art when there is one, else the sheet's</summary>
+        public Sprite XboxArt => xboxShown != null ? xboxShown : xbox;
     }
 
     /// <summary>

@@ -36,14 +36,14 @@ public static class ButtonPrompt
         button.gameObject.layer = parent.gameObject.layer;
         button.transform.SetParent(parent, false);
         ((RectTransform)button.transform).sizeDelta = new Vector2(size, size);
-        button.sprite = art.xbox;
+        button.sprite = art.XboxArt;
         button.preserveAspect = true;
         button.raycastTarget = false;
         LayoutElement layout = button.gameObject.AddComponent<LayoutElement>();
         layout.preferredHeight = size;
         layout.preferredWidth = size;
         ButtonGlyph glyph = button.gameObject.AddComponent<ButtonGlyph>();
-        glyph.xbox = art.xbox;
+        glyph.xbox = art.XboxArt;
         glyph.playStation = art.playStation;
         glyph.keyboard = art.keyboard;
         glyph.Show(LastDevice.Current);

@@ -46,8 +46,10 @@ public class GameSettings
     public int reduceMotion = 0;
     /// <summary>Distances: 0 metres, 1 feet (Units)</summary>
     public int units = 0;
-    /// <summary>1: pads shake (Rumbler); 0: never</summary>
+    /// <summary>1: pads shake (Haptics); 0: never. Older builds read only this line</summary>
     public int rumble = 1;
+    /// <summary>How hard pads shake when they do: a RumbleLevel, LOW to STRONG (HapticRules.LevelFromSaved)</summary>
+    public int rumbleStrength = (int)RumbleLevel.Normal;
     /// <summary>1: each player's shape badge and the colourblind-safe player colours (Colourblind)</summary>
     public int colourblind = 0;
     /// <summary>All text's size: an index into TextSize.SCALES (0 is 100%)</summary>
@@ -98,7 +100,7 @@ public class GameSettings
         return $"bgm={bgmPosition}\nsfx={sfxPosition}\nfullscreen={fullscreenPosition}\nquality={qualityLevel}\n"
             + $"exclusive={exclusiveFullscreen}\nwidth={width}\nheight={height}\nvsync={vsync}\nframecap={frameCap}\n"
             + $"master={masterPosition}\nbgmute={backgroundMute}\nsplit={splitLayout}\nreducemotion={reduceMotion}\nunits={units}\n"
-            + $"rumble={rumble}\ncolourblind={colourblind}\ntextsize={textSize}\n"
+            + $"rumble={rumble}\nrumblestrength={rumbleStrength}\ncolourblind={colourblind}\ntextsize={textSize}\n"
             + $"length={matchLength}\nsteals={steals}\ngolden={goldenOrder}\nbots={bots}\n"
             + $"mode={mode}\nwaves={waves}\nspeed={speed}\nlowgravity={lowGravity}\nround={roundMinutes}\n"
             + $"language={language}\n" + $"hints={hintsSeen}\n" + $"onlineMatches={onlineMatches}\n";
@@ -153,6 +155,7 @@ public class GameSettings
         copy.reduceMotion = reduceMotion;
         copy.units = units;
         copy.rumble = rumble;
+        copy.rumbleStrength = rumbleStrength;
         copy.colourblind = colourblind;
         copy.textSize = textSize;
         copy.matchLength = matchLength;
@@ -248,6 +251,9 @@ public class GameSettings
                     break;
                 case "rumble":
                     settings.rumble = Mathf.Clamp(value, 0, 1);
+                    break;
+                case "rumblestrength":
+                    settings.rumbleStrength = Mathf.Clamp(value, (int)RumbleLevel.Low, (int)RumbleLevel.Strong);
                     break;
                 case "colourblind":
                     settings.colourblind = Mathf.Clamp(value, 0, 1);

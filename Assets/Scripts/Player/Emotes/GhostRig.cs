@@ -96,6 +96,9 @@ public sealed class GhostRig
 
         public Vector3 BaseScale => baseScale;
 
+        /// <summary>Whether it holds what this rig wrote (Restore forgets it)</summary>
+        public bool Written => written;
+
         /// <summary>Remembers what was written (as the transform holds it)</summary>
         public void End()
         {
@@ -474,6 +477,27 @@ public sealed class GhostRig
             Bone hand = hands[i];
             hand.Begin();
             hand.transform.localScale = hand.BaseScale * scale;
+            hand.End();
+        }
+    }
+
+    /// <summary>
+    /// Moves the hands by these world offsets, on top of what the Animator and SetHands wrote this frame (call after
+    /// SetHands, each frame: built on each hand's base, so it never piles up; SetHands, Clear or a later frame without
+    /// it puts them back). A held parcel's sides (GhostProps)
+    /// </summary>
+    public void MoveHands(Vector3 left, Vector3 right)
+    {
+        for (int i = 0; i < hands.Length; i++)
+        {
+            Bone hand = hands[i];
+            Vector3 by = hand.transform == handLeft ? left : right;
+            if (by.sqrMagnitude < 1e-12f)
+                continue;
+            // SetHands began it this frame (written); one it put back (scale 1) begins here, on what's there now
+            if (!hand.Written)
+                hand.Begin();
+            hand.transform.position += by;
             hand.End();
         }
     }

@@ -258,6 +258,8 @@ public class BallDriving : MonoBehaviour
     public bool Phasing => phasing;
     private float boostElapsedTime = 0f;
     public float BoostElapsedTime => boostElapsedTime;
+    /// <summary>Whether the game state or a respawn holds the ball still (FreezeBall)</summary>
+    internal bool Frozen => isFrozen;
     private float boostTimerMaxTime = 0f;
     public float BoostTimerMaxTime => boostTimerMaxTime;
     private float boostRechargeTimeSet;
@@ -335,6 +337,8 @@ public class BallDriving : MonoBehaviour
     public void SetGamepad(Gamepad gamepad)
     {
         pad = gamepad;
+        if (rumble != null)
+            rumble.Pad = gamepad;
     }
 
     /// <summary>
@@ -454,6 +458,7 @@ public class BallDriving : MonoBehaviour
         rumble = gameObject.GetComponent<Rumbler>();
         if (rumble == null)
             rumble = gameObject.AddComponent<Rumbler>(); // a host's CPU driver has no pad, so nothing shakes, but the calls still land
+        rumble.Pad = pad;
 
         boostTimerMaxTime = boostDuration;
         boostElapsedTime = boostTimerMaxTime;
@@ -478,6 +483,7 @@ public class BallDriving : MonoBehaviour
 
         respawn = sphere.GetComponent<Respawn>(); // get respawn component
         soundPool = GetComponent<SoundPool>();
+        HapticImpacts.AddTo(this, rumble); // hits and landings in the pad
 
         FindSparks();
 
@@ -641,6 +647,7 @@ public class BallDriving : MonoBehaviour
         {
             sphereBody.velocity *= 0.65f;
             soundPool.PlayMiniBoost();
+            int releasedTier = driftTier;
             switch (driftTier)
             {
                 case 1:
@@ -658,8 +665,8 @@ public class BallDriving : MonoBehaviour
             driftBoostAchieved = false;
             firstFrameDriftBoostFlag = true;
             StartSlowdownImmunity();
-            rumble.EndSuspension(pad);
-            rumble.RumblePulse(pad, 0.3f, 0.65f, 0.3f);
+            rumble.EndHold();
+            rumble.Play(HapticKind.DriftRelease, HapticRules.DriftReleaseScale(releasedTier));
             moveOnTransform = true;
         }
 
@@ -980,27 +987,26 @@ public class BallDriving : MonoBehaviour
         float scaledInput = RangeMutations.Map_Linear(leftStick, -1, 1, driftDirection > 0 ? driftTurnMinimum : driftTurnScalar, driftDirection > 0 ? driftTurnScalar : driftTurnMinimum);
         driftPoints += (2 * Time.deltaTime * (1 - driftBoostMode)) + (Time.deltaTime * scaledInput * driftBoostMode) * 100.0f;
 
-        rumble.SuspendedRumble(pad, 0.0f, 0.07f);
-
         if (driftPoints > driftBoostThreshold) 
         {
             driftTier = 1;
             DriftSparkSet(1);
             soundPool.PlayDriftSpark(0);
-            rumble.SuspendedRumble(pad, 0.0f, 0.1f);
         }
         if (driftPoints > (driftBoostThreshold * 2))
         {
             driftTier = 2;
             DriftSparkSet(2);
-            rumble.SuspendedRumble(pad, 0.02f, 0.13f);
         }
         if (driftPoints > (driftBoostThreshold * 3))
         {
             driftTier = 3;
             DriftSparkSet(3);
-            rumble.SuspendedRumble(pad, 0.04f, 0.16f);
         }
+
+        // A low held rumble, a step up with each tier, until the drift ends (the release pulse: FixedUpdate)
+        HapticRules.DriftHold(driftTier, out float holdLow, out float holdHigh);
+        rumble.Hold(holdLow, holdHigh);
 
         return steeringPower * driftDirection * scaledInput * RangeMutations.Map_SpeedToSteering(currentVelocity, scaledVelocityMax); //scales steering by speed (also prevents turning on the spot)
     }
@@ -1019,7 +1025,8 @@ public class BallDriving : MonoBehaviour
         driftTier = dirty ? 0 : driftTier;
 
         DriftSparkSet(0);
-        rumble.EndSuspension(pad);
+        if (rumble != null)
+            rumble.EndHold();
     }
 
     /// <summary>
@@ -1114,7 +1121,7 @@ public class BallDriving : MonoBehaviour
             StartBoostActive();
             OnBoostStart?.Invoke();
 
-            rumble.RumblePulse(pad, 0.45f, 0.9f, 1f);
+            rumble.Play(HapticKind.Boost);
             soundPool.PlayBoostActivate();
         }
     }
@@ -1392,6 +1399,8 @@ public class BallDriving : MonoBehaviour
 
         Rigidbody opponentBall = opponent.gameObject.GetComponent<BallDriving>().Sphere.GetComponent<Rigidbody>(); //woof
         BounceOff(opponentBall.position, clashForce);
+        if (rumble != null)
+            rumble.Play(HapticKind.Clash);
     }
 
     /// <summary>
@@ -1422,12 +1431,14 @@ public class BallDriving : MonoBehaviour
             return;
 
         sphereBody.AddForce(away.normalized * force, ForceMode.Impulse);
+        // This player was the one hit: they feel it, by how hard (their own ball felt the touch as a bump: HapticImpacts)
+        if (rumble != null)
+            rumble.Play(HapticKind.BumpVictim, HapticRules.PushScale(force, clashForce));
     }
 
-    // A steal's jolt: the pad's shake and the camera's kick, harder for the player who was robbed. The thief's is a
-    // short spike over their boost's rumble
-    const float STEAL_RUMBLE_LOW = 0.7f, STEAL_RUMBLE_HIGH = 1f, STEAL_RUMBLE_TIME = 0.2f, STEAL_KICK = 3f;
-    const float ROBBED_RUMBLE_LOW = 0.8f, ROBBED_RUMBLE_HIGH = 1f, ROBBED_RUMBLE_TIME = 0.4f, ROBBED_KICK = 6f;
+    // A steal's camera kick, harder for the player who was robbed (the pad's shakes are HapticRules': Steal, Robbed)
+    const float STEAL_KICK = 3f;
+    const float ROBBED_KICK = 6f;
 
     /// <summary>
     /// This player stole an order, or was robbed of one: their pad shakes and their camera kicks (StealCallout). Rumble
@@ -1436,10 +1447,7 @@ public class BallDriving : MonoBehaviour
     public void StealJolt(bool robbed)
     {
         if (rumble != null)
-        {
-            rumble.RumblePulse(pad, robbed ? ROBBED_RUMBLE_LOW : STEAL_RUMBLE_LOW, robbed ? ROBBED_RUMBLE_HIGH : STEAL_RUMBLE_HIGH,
-                robbed ? ROBBED_RUMBLE_TIME : STEAL_RUMBLE_TIME);
-        }
+            rumble.Play(robbed ? HapticKind.Robbed : HapticKind.Steal);
         if (orbitalCamera != null)
             orbitalCamera.Kick(Comfort.Kick(robbed ? ROBBED_KICK : STEAL_KICK));
     }
@@ -1471,14 +1479,14 @@ public class BallDriving : MonoBehaviour
     public void PadJolt()
     {
         if (rumble != null)
-            rumble.RumblePulse(pad, 0.2f, 0.4f, 0.15f);
+            rumble.Play(HapticKind.PadBoost);
     }
 
     /// <summary>A rival is boosting straight at this player (RivalWarning): a short, light shake of their pad. Nothing without a rumbler</summary>
     public void WarnJolt()
     {
         if (rumble != null)
-            rumble.RumblePulse(pad, 0.3f, 0.5f, 0.15f);
+            rumble.Play(HapticKind.Warn);
     }
 
     /// <summary>

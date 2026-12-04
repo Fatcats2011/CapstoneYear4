@@ -12,6 +12,7 @@ public class MotherLode : MonoBehaviour
     const float NUGGET_ABOVE = 0.8f;
     const float NUGGET_SCALE = 0.45f;
     const float NUGGET_SPIN = 140f;
+    const int NUGGET_SEED = 11; // one shape for every nugget, so all machines draw the same gold
     static readonly Color GOLD = new Color(1f, 0.74f, 0.1f, 1f);
 
     static MotherLode instance;
@@ -215,6 +216,7 @@ public class MotherLode : MonoBehaviour
         if (index < 0)
             return;
         Remove(index);
+        Haptics.Feel(seat, HapticKind.Nugget); // a tiny tick in the taker's pad (spaced out: HapticRules)
         OrderHandler handler = OrderSync.HandlerIn(seat);
         if (handler != null && !RemoteAvatar.IsRemote(handler) && handler.GetComponent<BotDriver>() == null)
             Play("pickup");
@@ -233,7 +235,7 @@ public class MotherLode : MonoBehaviour
             Remove(i);
     }
 
-    // A little golden package, as the scene's orders draw one
+    // A lump of gold (NuggetMesh), as big on the road as the little golden package it replaced was
     GameObject MakeShape(Vector3 spot)
     {
         if (nuggetMesh == null)
@@ -241,8 +243,10 @@ public class MotherLode : MonoBehaviour
             Order order = ModeVisuals.AnyOrder();
             if (order == null || order.MeshOf(3) == null)
                 return null;
-            nuggetMesh = order.MeshOf(3);
-            nuggetSize = order.meshScale[3] * NUGGET_SCALE;
+            Vector3 packageSize = order.MeshOf(3).bounds.size;
+            float packageSide = Mathf.Max(packageSize.x, Mathf.Max(packageSize.y, packageSize.z)) * order.meshScale[3] * NUGGET_SCALE;
+            nuggetMesh = NuggetMesh.Build(NUGGET_SEED);
+            nuggetSize = packageSide / NuggetMesh.LONGEST_SIDE;
             nuggetMaterial = ModeVisuals.Glowing(order.MaterialOf(3), GOLD, GOLD * 0.35f, "Gold Nugget");
         }
 

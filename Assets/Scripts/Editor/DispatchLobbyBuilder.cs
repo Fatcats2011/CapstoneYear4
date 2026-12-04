@@ -437,7 +437,7 @@ public static class DispatchLobbyBuilder
         banner.type = Image.Type.Sliced;
         // Over the tickets (all stamped by then), clear of player select's 3-2-1 at the screen's centre
         Place(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 190), new Vector2(1150, 190));
-        Label("Words", banner.transform, font, 76, Color.white, "ALL ORDERS DISPATCHED");
+        Label("Words", banner.transform, font, 76, Color.white, "ALL DRIVERS READY");
         banner.gameObject.SetActive(false);
 
         // Each player's Steam profile picture, hung under their podium by the board (shown once Steam has it)
@@ -465,12 +465,14 @@ public static class DispatchLobbyBuilder
             border.gameObject.SetActive(false);
         }
 
+        // As wide as its prompts and centred on the screen's middle (DispatchBoard.CentrePromptRow, below)
         RectTransform prompts = Ui("Prompts", root);
         Place(prompts, new Vector2(0.5f, 0), new Vector2(0, 36), new Vector2(1400, 64));
         HorizontalLayoutGroup row = prompts.gameObject.AddComponent<HorizontalLayoutGroup>();
-        row.spacing = 48;
+        row.spacing = DispatchBoard.PROMPT_SPACING;
         row.childAlignment = TextAnchor.MiddleCenter;
-        row.childControlWidth = row.childControlHeight = false;
+        row.childControlWidth = true;
+        row.childControlHeight = false;
         row.childForceExpandWidth = row.childForceExpandHeight = false;
         Prompt(prompts, font, "MenUI_Buttons_7", DispatchBoard.CLOCK_IN_PROMPT); // the board makes it the vote in a queue
         Prompt(prompts, font, "MenUI_Buttons_2", "CUSTOMIZE");
@@ -481,6 +483,7 @@ public static class DispatchLobbyBuilder
             ButtonPrompt.Art(ButtonPrompt.LEFT_SHOULDER), font, 56, 36);
         findPrompt.GetComponentInChildren<TMP_Text>(true).text = MatchRules.FindPrompt(false);
         findPrompt.SetActive(false);
+        DispatchBoard.CentrePromptRow(prompts);
 
         // X's pop-up is built by the board itself as it first opens (CustomizeCard)
 
@@ -615,15 +618,13 @@ public static class DispatchLobbyBuilder
     {
         RectTransform prompt = Ui(word, row);
         // The button, then its word: laid out by their widths, so the button's art can change shape (a keyboard key is
-        // wider than a pad's button: ButtonGlyph) and the word follows it
+        // wider than a pad's button: ButtonGlyph) and the word follows it. The row reads the prompt's width from them
         prompt.sizeDelta = new Vector2(0, 64);
         HorizontalLayoutGroup line = prompt.gameObject.AddComponent<HorizontalLayoutGroup>();
         line.spacing = 12;
         line.childAlignment = TextAnchor.MiddleLeft;
         line.childControlWidth = line.childControlHeight = true;
         line.childForceExpandWidth = line.childForceExpandHeight = false;
-        ContentSizeFitter fit = prompt.gameObject.AddComponent<ContentSizeFitter>();
-        fit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
 
         Image button = new GameObject("Button", typeof(RectTransform), typeof(Image), typeof(LayoutElement)).GetComponent<Image>();
         button.transform.SetParent(prompt, false);

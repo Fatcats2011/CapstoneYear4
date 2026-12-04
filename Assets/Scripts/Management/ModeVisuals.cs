@@ -218,8 +218,9 @@ public class ModeVisuals : MonoBehaviour
         }
     }
 
-    /// <summary>The crown on its holder's head, as wide as a hat (CROWN_HAT_WIDE heads), in place of their hat</summary>
-    internal const float CROWN_HAT_WIDE = 1.15f, CROWN_ON_HEAD = 0.12f;
+    /// <summary>The crown on its holder's head, clearly wider than a hat (CROWN_HAT_WIDE heads), in place of their hat</summary>
+    // Hat width was 1.15 and read too small; 1.7 is about 1.5 times that. The wider band sits higher so it clears the head
+    internal const float CROWN_HAT_WIDE = 1.7f, CROWN_ON_HEAD = 0.2f;
     int hatHiddenSeat = ModeMatch.NONE;
     Renderer hiddenHat;
 

@@ -128,7 +128,7 @@ Options has four pages, turned with **LB / RB** (L1 / R1; **F / R** on the keybo
 | GENERAL | The drawn screen: Fullscreen, Resolution (A applies it), Language |
 | DISPLAY | Fullscreen style (BORDERLESS / EXCLUSIVE; dimmed while windowed), VSync, Frame cap (dimmed while VSync is on), Quality, Split-screen (two players: BOXED / STACKED / SIDE BY SIDE), Units (METRIC / IMPERIAL) |
 | AUDIO | Master (0–100%), Music, Effects, In the background (MUTE / KEEP PLAYING: muting never pauses the game) |
-| ACCESSIBILITY | Reduce motion (no boost FOV kick, no speed-up FOV, no speed lines), Rumble, Colourblind mode (each player's shape badge and colourblind-safe player colours), Text size (100%, 125%, 150%) |
+| ACCESSIBILITY | Reduce motion (no boost FOV kick, no speed-up FOV, no speed lines), Rumble (OFF / LOW / NORMAL / STRONG; a change gives a short pulse on the pad that changed it), Colourblind mode (each player's shape badge and colourblind-safe player colours), Text size (100%, 125%, 150%) |
 
 ## Display settings in settings.cfg
 
@@ -161,6 +161,7 @@ The file:
 | `units` | 0, 1 | 0 | Distances: 0 metres, 1 feet |
 | `reducemotion` | 0, 1 | 0 | 1: Reduce motion |
 | `rumble` | 0, 1 | 1 | 0: pads never shake |
+| `rumblestrength` | 1–3 | 2 | How hard pads shake when `rumble` is 1: 1 LOW, 2 NORMAL, 3 STRONG. A file without it (an older build's) reads as NORMAL |
 | `colourblind` | 0, 1 | 0 | 1: Colourblind mode |
 | `textsize` | 0–2 | 0 | All text: 0 100%, 1 125%, 2 150% |
 | `hints` | 0–31 | 0 | Which first-time hints this machine has shown (one bit each). 0 shows them all again |

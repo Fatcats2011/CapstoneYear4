@@ -398,21 +398,101 @@ public class DispatchBoard : MonoBehaviour
         return false;
     }
 
-    // The matchmaking line, set only when it changes. A client can't see whether the host's lobby is open, so it shows the
-    // host's countdown when there is one
-    /// <summary>
-    /// Start (M on a keyboard): MATCH RULES, in the prompt row, while this machine hosts (only the host changes them)
-    /// </summary>
     float promptsLaidOut = -1f;
+    int promptsCentred = -1; // the prompt row's child count when it was last made to centre itself
 
-    // The prompt row sizes each prompt by its own content, and a prompt's button art changes width with the device (a key
-    // is wider than a pad button: after a match the last device can differ). The row lays out before its prompts resize,
-    // so once their sizes change it lays out again, or LEAVE and MATCH RULES overlap (playtest, 2026-11-20)
+    /// <summary>The gap kept clear at each side of the screen by the bottom prompt row (canvas units)</summary>
+    public const float PROMPT_MARGIN = 40f;
+    /// <summary>The gap between two prompts in the bottom row, and between a prompt's button and its word</summary>
+    public const float PROMPT_SPACING = 64f, PROMPT_GAP = 12f;
+    const float PROMPT_BUTTON = 56f;
+
+    /// <summary>
+    /// Makes the bottom prompt row centre itself on the screen whatever its prompts' widths: it reads each prompt's own
+    /// width (button art and word) and takes just that much room, centred on its anchor. A row of a fixed width that only
+    /// placed its prompts centred them while they fitted inside it; wider (the host's FIND PLAYERS and MATCH RULES, a
+    /// wide button, a longer language) they started at its left edge and ran off to the right (playtest, 2026-12-01).
+    /// Older scenes' rows are put right by the board at runtime; the builder makes them this way
+    /// </summary>
+    internal static void CentrePromptRow(RectTransform row)
+    {
+        HorizontalLayoutGroup line = row.GetComponent<HorizontalLayoutGroup>();
+        if (line != null)
+        {
+            line.childAlignment = TextAnchor.MiddleCenter;
+            line.childControlWidth = true;
+            line.childForceExpandWidth = false;
+            line.spacing = PROMPT_SPACING;
+        }
+        ContentSizeFitter fit = row.GetComponent<ContentSizeFitter>();
+        if (fit == null)
+            fit = row.gameObject.AddComponent<ContentSizeFitter>();
+        fit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+        fit.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+        row.pivot = new Vector2(0.5f, row.pivot.y);
+        // The row sizes its prompts now: a prompt's own fitter would fight it
+        foreach (Transform prompt in row)
+        {
+            ContentSizeFitter own = prompt.GetComponent<ContentSizeFitter>();
+            if (own != null)
+                own.enabled = false;
+            LayOutPrompt(prompt as RectTransform);
+        }
+    }
+
+    /// <summary>
+    /// A prompt saved by an older builder is a fixed-width box with its word stretched across it and no layout of its
+    /// own, so a row that sizes its prompts read it as 0 wide and piled every prompt on one spot (playtest,
+    /// 2026-12-03). Such a prompt gets the builder's layout: its button, then its word, side by side, as wide as they are
+    /// </summary>
+    internal static void LayOutPrompt(RectTransform prompt)
+    {
+        if (prompt == null || prompt.GetComponent<HorizontalLayoutGroup>() != null)
+            return;
+        HorizontalLayoutGroup line = prompt.gameObject.AddComponent<HorizontalLayoutGroup>();
+        line.spacing = PROMPT_GAP;
+        line.childAlignment = TextAnchor.MiddleLeft;
+        line.childControlWidth = line.childControlHeight = true;
+        line.childForceExpandWidth = line.childForceExpandHeight = false;
+        foreach (Transform part in prompt)
+        {
+            if (part.GetComponent<Image>() != null && part.GetComponent<LayoutElement>() == null)
+            {
+                // The button keeps its height; ButtonGlyph widens it to its art's shape (a key is wider than a button)
+                LayoutElement size = part.gameObject.AddComponent<LayoutElement>();
+                float height = ((RectTransform)part).rect.height > 0f ? ((RectTransform)part).rect.height : PROMPT_BUTTON;
+                size.preferredHeight = height;
+                size.preferredWidth = height;
+                ButtonGlyph glyph = part.GetComponent<ButtonGlyph>();
+                if (glyph != null)
+                    glyph.Refresh();
+            }
+            TMP_Text word = part.GetComponent<TMP_Text>();
+            if (word != null)
+            {
+                word.enableWordWrapping = false;
+                word.alignment = TextAlignmentOptions.Left;
+            }
+        }
+    }
+
+    // The prompt row centres itself (CentrePromptRow, again whenever a prompt is added to it), and shrinks to fit across
+    // the screen when its prompts are wider than it (DispatchRules.PromptRowScale). A prompt's button art changes width
+    // with the device (a key is wider than a pad button: after a match the last device can differ): once the prompts'
+    // widths change the row lays out again at once, or LEAVE and MATCH RULES overlap for a frame (playtest, 2026-11-20)
     void RelayoutPrompts()
     {
         RectTransform row = root != null ? root.transform.Find("Prompts") as RectTransform : null;
         if (row == null)
             return;
+        if (row.childCount != promptsCentred)
+        {
+            promptsCentred = row.childCount;
+            CentrePromptRow(row);
+        }
+        float scale = DispatchRules.PromptRowScale(row.rect.width, ((RectTransform)root.transform).rect.width, PROMPT_MARGIN);
+        if (!Mathf.Approximately(row.localScale.x, scale))
+            row.localScale = new Vector3(scale, scale, 1f);
         float widths = 0f;
         for (int i = 0; i < row.childCount; i++)
         {
@@ -426,6 +506,9 @@ public class DispatchBoard : MonoBehaviour
         UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(row);
     }
 
+    /// <summary>
+    /// Start (M on a keyboard): MATCH RULES, in the prompt row, while this machine hosts (only the host changes them)
+    /// </summary>
     void ShowRulesPrompt(bool host)
     {
         if (rulesPrompt == null)
@@ -439,6 +522,8 @@ public class DispatchBoard : MonoBehaviour
             rulesPrompt.SetActive(host);
     }
 
+    // The matchmaking line, set only when it changes. A client can't see whether the host's lobby is open, so it shows the
+    // host's countdown when there is one
     void ShowMatchmaking()
     {
         if (matchmakingLine == null)
@@ -803,12 +888,25 @@ public class DispatchBoard : MonoBehaviour
         }
     }
 
-    /// <summary>The "all orders dispatched" banner over the countdown: on or off (on twice leaves one)</summary>
+    /// <summary>The ALL DRIVERS READY banner over the countdown: on or off (on twice leaves one)</summary>
     public void SetBanner(bool on)
     {
-        if (banner != null && banner.activeSelf != on)
+        if (banner == null)
+            return;
+        if (on && !bannerKeyed)
+        {
+            // Its words follow the key in every language, whatever words the scene was built with (an older build typed
+            // ALL ORDERS DISPATCHED)
+            bannerKeyed = true;
+            TMP_Text words = banner.GetComponentInChildren<TMP_Text>(true);
+            if (words != null)
+                LocalizedText.On(words, "dispatch.alldispatched");
+        }
+        if (banner.activeSelf != on)
             banner.SetActive(on);
     }
+
+    bool bannerKeyed; // the banner's words follow their key
 
     /// <summary>The countdown to the match began</summary>
     public void OnCountdownBegan()

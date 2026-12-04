@@ -727,6 +727,180 @@ public static class GhostMoves
                 float wobble = Ring(t, 1.2f, 2.6f, 2.5f);
                 return P(headRoll: s * 28f * wobble, headYaw: s * 12f * Ring(t, 1.2f, 1.3f, 2.5f), roll: -s * 8f * wobble,
                     tall: 1f - 0.12f * hit, wide: 1f + 0.1f * hit, lift: -0.1f * hit, hatLift: 0.35f * Bump(t, .02f, .3f));
+            }),
+
+            // ---- The driving moves: short ones that come by themselves while the ghost just drives (PlayerEmotes,
+            // DrivingEmoteRules). Side s is the way they lean or look: +1 its right (the turn's, the rival's or the
+            // parcel's side). They read from behind with the body, the head turned round past the shoulder and the hat;
+            // a few borrow another action's hand clip (their names stay their own)
+
+            /// <summary>5d (a Wheee): clamps its hat on as it flies, tucked forward, the tail streaming (4a's hand clip)</summary>
+            new GhostMove(GhostAction.Wheee, "Hold On", 1.7f, (t, s) =>
+            {
+                float k = Hold(t, .15f, .3f);
+                return P(pitch: 15f * k, lift: 0.15f * k, tailUp: 45f * k, roll: 6f * Wave(t, 2));
+            }, false, GhostExtra.None, "GE_4a_HatClamp").WithHat(),
+
+            /// <summary>27a: leans hard into the turn, the head leading and looking into it, the tail swinging out</summary>
+            new GhostMove(GhostAction.TurnLean, "Lean In", 1.2f, (t, s) =>
+            {
+                float k = Hold(t, .25f, .35f);
+                float head = Hold(Span(t, 0f, .9f), .2f, .35f);
+                return P(roll: s * 24f * k, shift: s * 0.12f * k, headRoll: s * 10f * head, headYaw: s * 30f * head,
+                    tailWag: -s * 35f * k);
+            }),
+
+            /// <summary>27b: carves through the turn tucked down low, leaning, the hat lagging out the other way</summary>
+            new GhostMove(GhostAction.TurnLean, "Carve", 1.3f, (t, s) =>
+            {
+                float k = Hold(t, .2f, .3f);
+                return P(roll: s * 30f * k, pitch: 12f * k, lift: -0.15f * k, tall: 1f - 0.08f * k, headRoll: -s * 8f * k,
+                    hatShift: -s * 0.15f * k, hatTip: 10f * k, tailUp: 25f * k, tailWag: -s * 25f * k);
+            }),
+
+            /// <summary>27c: looks through the turn first, then the body follows it round in a lean</summary>
+            new GhostMove(GhostAction.TurnLean, "Look Through", 1.1f, (t, s) =>
+            {
+                float head = Hold(t, .15f, .3f);
+                float body = Hold(Span(t, .15f, 1f), .3f, .35f);
+                return P(headYaw: s * 50f * head, headPitch: 8f * head, roll: s * 20f * body, yaw: s * 15f * body,
+                    tailWag: -s * 30f * body);
+            }),
+
+            /// <summary>28a: a quick look back over the shoulder at the rival behind, the body turning with the head</summary>
+            new GhostMove(GhostAction.LookBack, "Shoulder Check", 1.3f, (t, s) =>
+            {
+                float head = Hold(t, .2f, .3f);
+                float body = Hold(Span(t, .08f, .95f), .25f, .3f);
+                return P(yaw: s * 75f * body, headYaw: s * 55f * head, roll: -s * 6f * body);
+            }),
+
+            /// <summary>28b: a glance back, eyes front again, then turns right round to look, popping up in surprise</summary>
+            new GhostMove(GhostAction.LookBack, "Who's That", 1.6f, (t, s) =>
+            {
+                float glance = Arc(Span(t, 0f, .25f));
+                float look = Hold(Span(t, .4f, 1f), .25f, .3f);
+                float pop = Bump(t, .4f, .62f);
+                return P(yaw: s * (25f * glance + 100f * look), headYaw: s * (40f * glance + 60f * look),
+                    lift: 0.3f * pop, tall: 1f + 0.08f * pop, hatLift: 0.35f * Bump(t, .42f, .7f));
+            }),
+
+            /// <summary>28c: the head whips round past the shoulder for a peek, the tail flicking, and back</summary>
+            new GhostMove(GhostAction.LookBack, "Quick Peek", 1.0f, (t, s) =>
+            {
+                float k = Hold(t, .2f, .35f);
+                return P(headYaw: s * 85f * k, yaw: s * 45f * k, headPitch: -10f * k, tailWag: s * 40f * Bump(t, .1f, .7f));
+            }),
+
+            /// <summary>29a: turns its head to the rival alongside and looks them up and down</summary>
+            new GhostMove(GhostAction.SideGlance, "Side Look", 1.3f, (t, s) =>
+            {
+                float k = Hold(t, .2f, .3f);
+                return P(headYaw: s * 70f * k, yaw: s * 30f * k, headPitch: 14f * Wave(Span(t, .2f, .75f), 1),
+                    tailWag: -s * 20f * k);
+            }),
+
+            /// <summary>29b: looks across at the rival and gives two cheeky nods, the hat bobbing with them</summary>
+            new GhostMove(GhostAction.SideGlance, "Cheeky Nod", 1.4f, (t, s) =>
+            {
+                float k = Hold(t, .18f, .25f);
+                float nods = Hops(Span(t, .3f, .75f), 2);
+                return P(yaw: s * 35f * k, headYaw: s * 55f * k, roll: s * 5f * k, headPitch: 18f * nods, lift: 0.08f * nods,
+                    hatLift: 0.2f * nods);
+            }),
+
+            /// <summary>29c: leans over at the rival as if to bump them, then pulls back the other way: a feint</summary>
+            new GhostMove(GhostAction.SideGlance, "Feint", 1.2f, (t, s) =>
+            {
+                float lean = Bump(t, .1f, .55f);
+                float back = Bump(t, .5f, .9f);
+                float look = Hold(t, .15f, .25f);
+                return P(roll: s * (28f * lean - 8f * back), shift: s * (0.35f * lean - 0.1f * back), headYaw: s * 45f * look,
+                    tailWag: -s * 30f * lean);
+            }),
+
+            /// <summary>30a: look, no hands! Both arms up on a long straight, bouncing, leaning back (5a's hand clip)</summary>
+            new GhostMove(GhostAction.Cruise, "No Hands", 2.1f, (t, s) =>
+            {
+                float k = Hold(t, .2f, .25f);
+                return P(lift: 0.12f * Hops(t, 3), pitch: -8f * k, tailUp: 30f * k);
+            }, false, GhostExtra.None, "GE_5a_ArmsUp"),
+
+            /// <summary>30b: a happy shimmy in the seat, the tail wagging and the hat bobbing</summary>
+            new GhostMove(GhostAction.Cruise, "Happy Wiggle", 1.5f, (t, s) =>
+            {
+                float w = Mathf.Sin(2f * Mathf.PI * 3f * t) * Hold(t, .15f, .2f);
+                return P(roll: s * 18f * w, headRoll: -s * 12f * w, tailWag: s * 50f * w, lift: 0.1f * Hops(t, 6),
+                    hatLift: 0.15f * Hops(t, 6));
+            }),
+
+            /// <summary>30c: bops its head to a tune, swaying in time</summary>
+            new GhostMove(GhostAction.Cruise, "Head Bop", 1.6f, (t, s) =>
+            {
+                float k = Hold(t, .12f, .15f);
+                return P(headPitch: 20f * Hops(t, 4), roll: s * 8f * Mathf.Sin(2f * Mathf.PI * 2f * t) * k,
+                    lift: 0.05f * Hops(t, 4), hatLift: 0.1f * Hops(Span(t, .03f, 1f), 4));
+            }),
+
+            /// <summary>30d: a lazy stretch on the straight, leaning back, as if it had all day (9a's hand clip)</summary>
+            new GhostMove(GhostAction.Cruise, "Lazy Stretch", 2.5f, (t, s) =>
+            {
+                float k = Hold(t, .2f, .35f);
+                return P(pitch: -14f * k, headPitch: -15f * k, tall: 1f + 0.08f * k);
+            }, false, GhostExtra.None, "GE_9a_BigStretchUp"),
+
+            /// <summary>31a: squashes into the seat as it lands and springs back up, the hat hopping</summary>
+            new GhostMove(GhostAction.Landing, "Squash", 0.7f, (t, s) =>
+            {
+                float hit = Bump(t, 0f, .35f);
+                float spring = Bump(t, .3f, .75f);
+                return P(tall: 1f - 0.35f * hit + 0.1f * spring, wide: 1f + 0.25f * hit - 0.05f * spring,
+                    lift: -0.3f * hit + 0.2f * spring, hatLift: 0.45f * Bump(t, .1f, .6f), tailUp: 40f * hit);
+            }),
+
+            /// <summary>31b: lands, bounces once more, and wobbles to a stop</summary>
+            new GhostMove(GhostAction.Landing, "Bounce", 0.9f, (t, s) =>
+            {
+                float hit = Bump(t, 0f, .25f);
+                float hop = Bump(t, .22f, .6f);
+                float wobble = Ring(Span(t, .55f, 1f), 0.4f, 3f, 3f);
+                return P(tall: 1f - 0.2f * hit + 0.06f * hop, wide: 1f + 0.15f * hit, lift: -0.15f * hit + 0.35f * hop,
+                    roll: s * 8f * wobble, hatLift: 0.25f * Bump(t, .25f, .7f));
+            }),
+
+            /// <summary>32a: flinches away from the rival that just shaved past, squashing, the hat jumping</summary>
+            new GhostMove(GhostAction.NearMiss, "Flinch", 0.9f, (t, s) =>
+            {
+                float k = Hold(Span(t, 0f, .95f), .15f, .5f);
+                return P(roll: -s * 26f * k, shift: -s * 0.3f * k, yaw: -s * 12f * k, tall: 1f - 0.12f * k, headYaw: s * 30f * k,
+                    hatLift: 0.45f * Bump(t, .05f, .5f), tailUp: 40f * k);
+            }),
+
+            /// <summary>32b: whoa! jumps up in its seat and looks round at the rival as it goes by</summary>
+            new GhostMove(GhostAction.NearMiss, "Whoa", 1.0f, (t, s) =>
+            {
+                float pop = Bump(t, 0f, .45f);
+                float look = Hold(t, .15f, .35f);
+                return P(lift: 0.5f * pop, tall: 1f + 0.12f * pop, wide: 1f - 0.05f * pop, headYaw: s * 60f * look,
+                    yaw: s * 25f * look, hatLift: 0.6f * Bump(t, .05f, .6f), tailUp: 45f * pop);
+            }),
+
+            /// <summary>33a: looks back down at the parcel on its rack, then a little nod: still there</summary>
+            new GhostMove(GhostAction.ParcelCheck, "Peek Back", 1.4f, (t, s) =>
+            {
+                float k = Hold(t, .2f, .3f);
+                float nod = Bump(t, .55f, .75f);
+                return P(yaw: s * 55f * k, headYaw: s * 55f * k, headPitch: 25f * k + 12f * nod, roll: s * 6f * k);
+            }),
+
+            /// <summary>33b: a glance at the parcel, eyes front, a sharp double take back at it, and a relieved sag</summary>
+            new GhostMove(GhostAction.ParcelCheck, "Double Check", 1.6f, (t, s) =>
+            {
+                float glance = Arc(Span(t, 0f, .3f));
+                float take = Hold(Span(t, .4f, .85f), .2f, .3f);
+                float sag = Bump(t, .8f, 1f);
+                return P(yaw: s * (25f * glance + 60f * take), headYaw: s * (45f * glance + 55f * take),
+                    headPitch: 20f * (glance + take), lift: 0.15f * Bump(t, .4f, .55f), tall: 1f - 0.07f * sag);
             })
         };
     }

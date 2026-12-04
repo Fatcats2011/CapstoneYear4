@@ -77,6 +77,16 @@ public static class BoostRingRules
         return onlineMatches < PROMPT_MATCHES || timeFull >= PROMPT_DELAY;
     }
 
+    /// <summary>
+    /// Which way round the ring the prompt sits, flat in the ring's own space: towards the camera (cameraLocal, the
+    /// camera's position in the ring's space), so the ring's nearest edge. Straight above, or no camera: behind (-z)
+    /// </summary>
+    public static UnityEngine.Vector3 PromptSide(UnityEngine.Vector3 cameraLocal)
+    {
+        UnityEngine.Vector3 flat = new UnityEngine.Vector3(cameraLocal.x, 0f, cameraLocal.z);
+        return flat.sqrMagnitude < 1e-6f ? new UnityEngine.Vector3(0f, 0f, -1f) : flat.normalized;
+    }
+
     public static bool OfferIdleHint(float timeFull)
     {
         return timeFull >= IDLE_HINT_SECONDS;

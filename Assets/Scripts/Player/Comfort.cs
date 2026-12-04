@@ -1,6 +1,6 @@
 /// <summary>
 /// Options → Accessibility → Reduce motion: with it on, boosting never widens the view (OrbitalCamera), a steal
-/// never kicks the camera, and the speed lines never show (BallDriving). Rumble: with it off, no pad shakes (Rumbler). Saved in settings.cfg
+/// never kicks the camera, and the speed lines never show (BallDriving). Rumble: how hard pads shake, OFF to STRONG (Haptics). Saved in settings.cfg
 /// </summary>
 public static class Comfort
 {
@@ -9,13 +9,20 @@ public static class Comfort
 
     public static bool ReduceMotion;
 
-    /// <summary>Whether pads shake</summary>
-    public static bool Rumble = true;
+    /// <summary>How hard pads shake: OFF, LOW, NORMAL or STRONG (HapticRules.Factor). Haptics writes every motor at it</summary>
+    public static RumbleLevel Level = RumbleLevel.Normal;
 
-    /// <summary>A pad's motor speed to set: none with rumble off</summary>
+    /// <summary>Whether pads shake at all. Setting it on picks NORMAL</summary>
+    public static bool Rumble
+    {
+        get { return Level != RumbleLevel.Off; }
+        set { Level = value ? RumbleLevel.Normal : RumbleLevel.Off; }
+    }
+
+    /// <summary>A pad's motor speed to set at the Rumble strength: none with it off, never over 1</summary>
     public static float Motor(float wanted)
     {
-        return Rumble ? wanted : 0f;
+        return HapticRules.Motor(wanted, Level);
     }
 
     /// <summary>The field of view a camera heads for: the boost's wide one only while boosting, and only with motion on</summary>

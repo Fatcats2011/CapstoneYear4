@@ -6,7 +6,12 @@ using UnityEngine;
 /// A player's ghost emoting in a match, from what this machine already sees, so every machine shows every ghost's emotes
 /// with nothing sent: a steal (StealFeedback), a delivery (ScoreFeedback), a boost (BallDriving.OnBoostStart), a hard bump
 /// (FeatSync.Bumped, offline and on the host), and, polled each frame, time in the air, the golden order, rivals close
-/// behind or a carrier ahead, and standing still; a Wheee still playing as the ghost lands eases out (LAND_EASE). Three
+/// behind or a carrier ahead, and standing still; a Wheee still playing as the ghost lands eases out (LAND_EASE). Also
+/// polled, the driving moves that come by themselves while it just drives (DrivingEmoteRules: a landing, a near miss, a
+/// lean into a hard turn, a look back at a rival behind, a glance at one alongside, a check on the parcel, a cruise on a
+/// long straight), turned to their side (the turn's, the rival's, the parcel's); like the others they come from what
+/// this machine sees (a remote scooter's boost, drift and ground from its DriveFlags), so bots, players and other
+/// machines' ghosts all play them with nothing sent (each machine rolls its own chances, so they needn't match). Three
 /// come as one-shots online (OnlineCues): the player's d-pad emotes (Pad, ShowPad), a wall hit, which only the scooter's
 /// own machine sees (HitWall, ShowWallBump), and, on clients, a hard bump (ShowDizzy). PlayerEmoteRules decides when; GhostEmotes plays it
 /// (priorities and cooldowns). Cosmetic only: nothing here changes play. Sits on the player's top object, put there as the
@@ -58,6 +63,21 @@ public class PlayerEmotes : MonoBehaviour, IGhostCarry
     Vector3 lastPosition;
     bool hasLast;
 
+    // The driving moves (DrivingEmoteRules)
+    /// <summary>Seconds over which the measured turn rate settles (a remote heading arrives in steps)</summary>
+    const float TURN_SMOOTHING = 0.12f;
+    Vector3 lastForward;
+    bool hasForward;
+    float yawRate;              // degrees a second, + to its right, smoothed
+    int turnSide;               // the way it turns hard now (+1 right, -1 left, 0 not)
+    float turnFor;              // seconds turning hard that way
+    float straightFor;          // seconds going straight and fast
+    float behindFor;            // seconds with a rival behind (holding nothing)
+    float besideFor;            // seconds with a rival alongside
+    float carryFor;             // seconds carrying with no rival near
+    float quietFor;             // seconds with nothing playing
+    readonly Dictionary<PlayerEmotes, bool> closingOn = new Dictionary<PlayerEmotes, bool>();   // each other, closing in last frame
+
     // The lobby and the countdown
     int materialiseIn = -1;     // frames until it Materialises (-1: not waiting to)
     float waitedFor;            // seconds ready while someone else isn't
@@ -88,6 +108,9 @@ public class PlayerEmotes : MonoBehaviour, IGhostCarry
 
     /// <summary>The ghost's flat velocity, smoothed, in m/s</summary>
     internal Vector3 Velocity { get; private set; }
+
+    /// <summary>How fast its heading turns, smoothed, in degrees a second (+ to its right)</summary>
+    internal float YawRate => yawRate;
 
     /// <summary>Where the ghost's ball is</summary>
     internal Vector3 Position { get; private set; }
@@ -355,14 +378,21 @@ public class PlayerEmotes : MonoBehaviour, IGhostCarry
         return false;
     }
 
-    /// <summary>Asks for an emote. False only when the ghost's emotes turned it away (true without any: nothing to wait for)</summary>
-    bool Ask(GhostAction action)
+    /// <summary>
+    /// Asks for an emote, turned to a side (+1 its right, -1 its left, 0 either). False only when the ghost's emotes
+    /// turned it away (true without any: nothing to wait for)
+    /// </summary>
+    bool Ask(GhostAction action, float side = 0f)
     {
         Asked = action;
+        AskedSide = side;
         AskCount++;
         askedEach[(int)action]++;
-        return emotes == null || emotes.Play(action);
+        return emotes == null || emotes.Play(action, 1f, side);
     }
+
+    /// <summary>The side the last emote was asked for on (tests): +1 its right, -1 its left, 0 either</summary>
+    internal float AskedSide { get; private set; }
 
     /// <summary>A bump on this machine: Cackle for this seat's steal, FistShake for being robbed</summary>
     internal void HearSteal(BumpNotice notice)
@@ -493,6 +523,7 @@ public class PlayerEmotes : MonoBehaviour, IGhostCarry
         }
 
         // In the air
+        float airBefore = airFor;
         airFor = PlayerEmoteRules.AirFor(airFor, ball == null || ball.Grounded, dt);
         if (airFor <= 0f)
         {
@@ -542,6 +573,173 @@ public class PlayerEmotes : MonoBehaviour, IGhostCarry
         stillFor = PlayerEmoteRules.StillFor(stillFor, Velocity.magnitude, dt);
         if (PlayerEmoteRules.Bored(stillBefore, stillFor))
             Ask(GhostAction.Bored);
+
+        TickDriving(dt, airBefore);
+    }
+
+    /// <summary>
+    /// The driving moves (DrivingEmoteRules), after the others: its turn rate and timers move on every frame; then at most
+    /// one is asked for: a landing or a near miss first (reactions), then, driving, a lean into a hard turn, and, steady,
+    /// a look back, a glance alongside, a parcel check or a cruise, each at its moment and by its chance
+    /// </summary>
+    void TickDriving(float dt, float airBefore)
+    {
+        Vector3 forward = Forward();
+        if (hasForward && dt > 0f)
+        {
+            float raw = DrivingEmoteRules.YawRate(lastForward, forward, dt);
+            yawRate = Mathf.Lerp(yawRate, raw, 1f - Mathf.Exp(-dt / TURN_SMOOTHING));
+        }
+        lastForward = forward;
+        hasForward = true;
+
+        float speed = Velocity.magnitude;
+        bool grounded = ball == null || ball.Grounded;
+        bool boosting = ball != null && ball.Boosting;
+        bool drifting = ball != null && ball.Drifting;
+        bool driftRight = ball != null && ball.driftDirection > 0;
+        GhostAction? playing = emotes != null && emotes.Playing != null ? emotes.Playing.Action : (GhostAction?)null;
+        quietFor = playing.HasValue ? 0f : quietFor + dt;
+        bool carrying = handler.HeldCount > 0;
+        Around around = Others(forward);
+
+        int side = DrivingEmoteRules.TurnSide(yawRate, speed, drifting, driftRight);
+        float turnBefore = side == turnSide ? turnFor : 0f;
+        turnSide = side;
+        turnFor = DrivingEmoteRules.For(turnBefore, side != 0, dt);
+        float straightBefore = straightFor, behindBefore = behindFor, besideBefore = besideFor, carryBefore = carryFor;
+        straightFor = DrivingEmoteRules.For(straightFor, grounded && DrivingEmoteRules.Straight(yawRate, speed), dt);
+        behindFor = DrivingEmoteRules.For(behindFor, !carrying && around.AnyBehind, dt);
+        besideFor = DrivingEmoteRules.For(besideFor, around.Beside != 0, dt);
+        // The golden order has its own (TreasureHold, every GOLDEN_EVERY)
+        carryFor = DrivingEmoteRules.For(carryFor, carrying && !handler.HoldsGoldenOrder && !around.Near, dt);
+
+        // Reactions: whenever the chance says so (a landing while it drives: a jump, not a hop on the spot)
+        bool driving = DrivingEmoteRules.Driving(speed, grounded);
+        if (driving && DrivingEmoteRules.Landed(airBefore, grounded))
+        {
+            if (Chance(DrivingEmoteRules.LAND_CHANCE))
+                Ask(GhostAction.Landing);
+            return;
+        }
+        if (around.NearMiss != 0)
+        {
+            if (Chance(DrivingEmoteRules.NEAR_MISS_CHANCE))
+                Ask(GhostAction.NearMiss, around.NearMiss);
+            return;
+        }
+
+        // Ambient: driving, after a quiet spell
+        if (!driving)
+            return;
+        if (DrivingEmoteRules.Due(turnBefore, turnFor, DrivingEmoteRules.TURN_SECONDS, 0f))
+        {
+            if (Free(GhostAction.TurnLean, playing) && Chance(DrivingEmoteRules.LEAN_CHANCE))
+                Ask(GhostAction.TurnLean, turnSide);
+            return;
+        }
+        if (!DrivingEmoteRules.Steady(yawRate, boosting))
+            return;
+        if (DrivingEmoteRules.Due(behindBefore, behindFor, DrivingEmoteRules.LOOK_BACK_FIRST, DrivingEmoteRules.LOOK_BACK_EVERY)
+            && Free(GhostAction.LookBack, playing))
+        {
+            if (Chance(DrivingEmoteRules.LOOK_BACK_CHANCE))
+                Ask(GhostAction.LookBack, around.Behind);
+            return;
+        }
+        if (DrivingEmoteRules.Due(besideBefore, besideFor, DrivingEmoteRules.ALONGSIDE_FIRST, DrivingEmoteRules.ALONGSIDE_EVERY)
+            && Free(GhostAction.SideGlance, playing))
+        {
+            if (Chance(DrivingEmoteRules.GLANCE_CHANCE))
+                Ask(GhostAction.SideGlance, around.Beside);
+            return;
+        }
+        if (DrivingEmoteRules.Due(carryBefore, carryFor, DrivingEmoteRules.PARCEL_FIRST, DrivingEmoteRules.PARCEL_EVERY)
+            && Free(GhostAction.ParcelCheck, playing))
+        {
+            if (Chance(DrivingEmoteRules.PARCEL_CHANCE))
+                Ask(GhostAction.ParcelCheck, ParcelSide(forward));
+            return;
+        }
+        if (DrivingEmoteRules.Due(straightBefore, straightFor, DrivingEmoteRules.CRUISE_FIRST, DrivingEmoteRules.CRUISE_EVERY)
+            && Free(GhostAction.Cruise, playing) && Chance(DrivingEmoteRules.CRUISE_CHANCE))
+            Ask(GhostAction.Cruise);
+    }
+
+    bool Free(GhostAction action, GhostAction? playing)
+    {
+        return DrivingEmoteRules.Free(action, quietFor, playing);
+    }
+
+    bool Chance(float chance)
+    {
+        return DrivingEmoteRules.Roll(Random.NextDouble(), chance);
+    }
+
+    // Which side its parcel rides on (+1 its right, -1 its left; 0 when it shows none)
+    int ParcelSide(Vector3 forward)
+    {
+        Transform parcel = Parcel();
+        return parcel != null ? DrivingEmoteRules.SideOf(forward, parcel.position - Position) : 0;
+    }
+
+    /// <summary>What the driving moves see of the others this frame</summary>
+    struct Around
+    {
+        /// <summary>The side of the nearest rival behind within LOOK_BACK_METRES (+1 right, -1 left; 0 dead behind: either)</summary>
+        public int Behind;
+        /// <summary>The side of the nearest rival alongside, going the same way, within ALONGSIDE_METRES (0 none)</summary>
+        public int Beside;
+        /// <summary>The side a rival just shaved past on (0 none)</summary>
+        public int NearMiss;
+        /// <summary>Anyone within PlayerEmoteRules.SIDE_EYE_METRES (a carrier's looks are SideEye's then)</summary>
+        public bool Near;
+        /// <summary>Whether a rival is behind at all (Behind is 0 for one dead behind)</summary>
+        public bool AnyBehind;
+    }
+
+    /// <summary>The others, as the driving moves see them; and whether each is closing in, for next frame's near miss</summary>
+    Around Others(Vector3 forward)
+    {
+        Around around = new Around();
+        float behindGap = float.MaxValue, besideGap = float.MaxValue;
+        for (int i = 0; i < all.Count; i++)
+        {
+            PlayerEmotes other = all[i];
+            if (other == this || other == null || other.handler == null || !other.hasLast)
+                continue;
+            Vector3 toOther = other.Position - Position;
+            toOther.y = 0f;
+            float gap = toOther.magnitude;
+            bool closing = PlayerEmoteRules.Closing(PlayerEmoteRules.ClosingSpeed(toOther, Velocity, other.Velocity));
+            bool wasClosing;
+            closingOn.TryGetValue(other, out wasClosing);
+            bool respawning = Respawning(other);
+            closingOn[other] = closing && !respawning;
+            if (respawning)
+                continue;
+
+            int side = DrivingEmoteRules.SideOf(forward, toOther);
+            Vector3 against = Velocity - other.Velocity;
+            against.y = 0f;
+            if (gap <= PlayerEmoteRules.SIDE_EYE_METRES)
+                around.Near = true;
+            if (side != 0 && DrivingEmoteRules.NearMiss(wasClosing, closing, gap, against.magnitude))
+                around.NearMiss = side;
+            if (gap <= DrivingEmoteRules.LOOK_BACK_METRES && gap < behindGap && PlayerEmoteRules.Behind(forward, toOther))
+            {
+                behindGap = gap;
+                around.Behind = side;
+                around.AnyBehind = true;
+            }
+            if (side != 0 && gap <= DrivingEmoteRules.ALONGSIDE_METRES && gap < besideGap && DrivingEmoteRules.Beside(forward, toOther)
+                && DrivingEmoteRules.SameWay(Velocity, other.Velocity))
+            {
+                besideGap = gap;
+                around.Beside = side;
+            }
+        }
+        return around;
     }
 
     /// <summary>Its timers back to the start (outside a match, respawning, switched off)</summary>
@@ -556,6 +754,16 @@ public class PlayerEmotes : MonoBehaviour, IGhostCarry
         sinceTreasure = 0f;
         treasureOwed = false;
         sinceSideEye = PlayerEmoteRules.SIDE_EYE_EVERY;
+        hasForward = false;
+        yawRate = 0f;
+        turnSide = 0;
+        turnFor = 0f;
+        straightFor = 0f;
+        behindFor = 0f;
+        besideFor = 0f;
+        carryFor = 0f;
+        quietFor = 0f;
+        closingOn.Clear();
     }
 
     /// <summary>Where the ball is now, and its flat velocity, smoothed. A teleport gives none</summary>
