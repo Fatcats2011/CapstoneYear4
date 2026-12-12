@@ -27,7 +27,7 @@ public class RulesPanel : MonoBehaviour
     const float NOTE_SIZE = 27f;
     const float VALUE_WIDTH = 380f;
     const float ARROW_SIZE = 30f;
-    const float PROMPT_BUTTON = 52f;
+    const float PROMPT_BUTTON = 60f;
     const float PROMPT_SIZE = 34f;
     const float POP_TIME = 0.16f; // how long a changed value takes to pop and settle
 

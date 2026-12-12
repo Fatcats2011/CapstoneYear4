@@ -20,7 +20,9 @@ public readonly struct Accented
 /// <summary>
 /// The accented letters the game's fonts lack (Jack's Candlestick and Bangers stop at Western Europe's): Polish,
 /// Czech, Turkish, Romanian and Hungarian ones. Each is shown as its base letter with a drawn mark placed on it
-/// (AccentOverlay), so the fonts stay untouched. Capital sharp s is written SS, as German does in capitals.
+/// (AccentOverlay), so the fonts stay untouched. Capital sharp s is written SS, as German does in capitals, and Turkish
+/// dotless ı, which no drawn mark can make (an i's dot can't be taken off), is written I, the nearest letter without a
+/// dot, rather than a missing-letter box.
 /// See docs/superpowers/specs/2026-10-24-localization-design.md
 /// </summary>
 public static class AccentRules
@@ -69,6 +71,8 @@ public static class AccentRules
             string with = null;
             if (c == 'ẞ' && !fontHas(c))
                 with = "SS";
+            else if (c == 'ı' && !fontHas(c))
+                with = "I";
             else if (TryGet(c, out Accented accented) && !fontHas(c))
                 with = accented.Base.ToString();
 

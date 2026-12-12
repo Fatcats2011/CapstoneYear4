@@ -29,13 +29,15 @@ public class GhostEmotes : MonoBehaviour
     public const string EMPTY = "Empty";
     static readonly int EMPTY_HASH = Animator.StringToHash(EMPTY);
     /// <summary>Seconds: the layer's weight eases up over the first of these, down over the last, and out on an interrupt</summary>
-    internal const float CLIP_IN = 0.25f, CLIP_OUT = 0.2f, CLIP_CUT = 0.1f;
+    internal const float CLIP_IN = 0.25f, CLIP_OUT = 0.2f, CLIP_CUT = 0.15f;
     /// <summary>Seconds: one clip move's hands cross-fade into the next's over this, when the layer is already up</summary>
     internal const float CLIP_CROSS = 0.12f;
     /// <summary>Above this layer weight a clip that follows another cross-fades instead of starting at once</summary>
     const float CROSS_FROM = 0.05f;
     /// <summary>Seconds: a move that interrupts another eases the body over from the interrupted pose</summary>
-    internal const float BLEND = 0.12f;
+    internal const float BLEND = 0.2f;
+    /// <summary>Seconds: a move that ends away from rest eases the body back to it over this (not in one frame)</summary>
+    internal const float SETTLE = 0.2f;
 
     /// <summary>The Zzz: a new z this often, each rising for this long</summary>
     const float ZZZ_EVERY = 0.7f, ZZZ_LIFE = 1.4f;
@@ -69,6 +71,8 @@ public class GhostEmotes : MonoBehaviour
     GhostPose shown = GhostPose.Rest;   // the pose last put on the bones
     GhostPose blendFrom;                // the interrupted move's pose, eased away from over BLEND
     bool blending;
+    GhostPose settleFrom;               // the pose a move ended on, eased back to rest over SETTLE
+    float settleTime;
 
     struct Zed
     {
@@ -322,6 +326,31 @@ public class GhostEmotes : MonoBehaviour
         shown = pose;
     }
 
+    /// <summary>
+    /// Ends whatever plays but eases the body back to rest over SETTLE and the hands over CLIP_CUT, instead of snapping
+    /// (for a stop in view: the results ending). Props and the Zzz still go at once
+    /// </summary>
+    public void Release()
+    {
+        if (playing == null)
+            return;
+        playing = null;
+        easeAt = -1f;
+        blending = false;
+        clipPlaying = false;
+        BeginSettle();
+        if (props != null)
+            props.Stop();
+        ClearZeds();
+    }
+
+    void BeginSettle()
+    {
+        resting = true;
+        settleFrom = shown;
+        settleTime = 0f;
+    }
+
     /// <summary>Stops at once and puts everything back</summary>
     public void Stop()
     {
@@ -429,8 +458,8 @@ public class GhostEmotes : MonoBehaviour
         if (time >= playing.Length || (easeAt >= 0f && time >= easeAt + easeFor))
         {
             playing = null;
-            resting = true;
             easeAt = -1f;
+            BeginSettle();
         }
     }
 
@@ -461,11 +490,20 @@ public class GhostEmotes : MonoBehaviour
         }
         else if (resting)
         {
-            rig.Apply(GhostPose.Rest);
-            rig.Clear();
-            shown = GhostPose.Rest;
-            blending = false;
-            resting = false;
+            settleTime += dt;
+            if (settleTime < SETTLE && !settleFrom.IsRest(1e-3f))
+            {
+                // Back to rest over SETTLE: a move ending mid pose doesn't jump
+                Show(GhostPose.Lerp(settleFrom, GhostPose.Rest, Mathf.SmoothStep(0f, 1f, settleTime / SETTLE)));
+            }
+            else
+            {
+                rig.Apply(GhostPose.Rest);
+                rig.Clear();
+                shown = GhostPose.Rest;
+                blending = false;
+                resting = false;
+            }
         }
 
         // The hands swell with the Emotes layer's weight (so they read at game size), on what the Animator wrote

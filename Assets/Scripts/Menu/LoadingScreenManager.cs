@@ -20,6 +20,10 @@ public class LoadingScreenManager : SingletonMonobehaviour<LoadingScreenManager>
 
         foreach (PlayerSlot player in roster.Players)
         {
+            // A CPU driver has no A to press (a local golden round's load)
+            if (player.IsBot)
+                continue;
+
             ButtonGameobjects[player.Index].gameObject.transform.position = buttonPositions[buttons].transform.position;
 
             // Enables buttons required for players

@@ -48,6 +48,37 @@ public static class MatchRules
     public static string NONE_FOUND_CLOSED => Loc.Get("matchmaking.nonefoundclosed");
     public static string FRIENDS_ONLY => Loc.Get("matchmaking.friends");
     public static string FIND_MATCH => Loc.Get("matchmaking.find");
+    /// <summary>
+    /// None found, but open matches on another build were: one of the players hasn't got the latest update (playtest,
+    /// 2026-12-11: two players a few hundred km apart never found each other, with nothing said)
+    /// </summary>
+    public static string OTHER_BUILD => Loc.Get("matchmaking.otherbuild");
+
+    /// <summary>
+    /// How many of the lobbies found would be candidates but for their build: this game, open to anyone, with room, not
+    /// this machine's own, on another build. Only the first MAX_RESULTS found are looked at
+    /// </summary>
+    public static int OnOtherBuild(
+        IEnumerable<(ulong lobby, ulong owner, string game, string build, string mm, string open)> found,
+        string myBuild, ulong ownLobby, int seatsNeeded)
+    {
+        int count = 0;
+        if (found == null)
+            return count;
+
+        int looked = 0;
+        foreach (var f in found)
+        {
+            if (looked++ >= MAX_RESULTS)
+                break;
+            if (f.lobby == 0 || f.lobby == ownLobby || f.game != LobbyRules.GAME || f.build == myBuild || !IsOpen(f.mm))
+                continue;
+            int seats = ParseOpenSeats(f.open);
+            if (seats >= 0 && seats >= seatsNeeded)
+                count++;
+        }
+        return count;
+    }
 
     /// <summary>A public lobby this machine could join</summary>
     public struct Candidate
@@ -181,13 +212,98 @@ public static class MatchRules
     }
 
     /// <summary>
-    /// Whether a lone Fill host may join another's lobby: only the higher Steam ID yields, so two hosts never join each other.
-    /// An unknown owner (0: no readable owner tag) is never yielded to
+    /// Whether a lone Fill host may join another lone host's lobby: only the higher Steam ID yields, so two hosts never join
+    /// each other. An unknown owner (0: no readable owner tag) is never yielded to
     /// </summary>
     public static bool MayYieldTo(ulong me, ulong otherOwner)
     {
         return otherOwner != 0 && me > otherOwner;
     }
+
+    /// <summary>
+    /// Whether an open lobby's quiet search moves its players into a found one: the smaller side always moves, so a lone
+    /// host joins any lobby with company (playtest, 2026-12-12: a lone host with the lowest
+    /// Steam ID sat alone beside a lobby of two for good, and two open pairs never merged). Two sides the same size leave
+    /// it to MayYieldTo, so only one of them moves
+    /// </summary>
+    /// <param name="mySeats">The seats taken in this machine's lobby</param>
+    /// <param name="theirSeats">The seats taken in the found lobby (from its open tag, or its members when more)</param>
+    public static bool ShouldMove(int mySeats, ulong me, int theirSeats, ulong theirOwner)
+    {
+        if (theirSeats > mySeats)
+            return true;
+        return theirSeats == mySeats && MayYieldTo(me, theirOwner);
+    }
+
+    /// <summary>
+    /// The seats a found lobby has taken: its open tag's count, or its Steam members when there are more (players still
+    /// connecting, or a tag not caught up yet)
+    /// </summary>
+    public static int SeatsTaken(int openSeats, int members)
+    {
+        return Math.Max(Constants.MAX_PLAYERS - openSeats, members);
+    }
+
+    /// <summary>
+    /// The seats an entered lobby has free now: its open tag, less any Steam members beyond the seats it shows taken
+    /// (players still connecting). -1 when the tag is missing or unreadable
+    /// </summary>
+    public static int FreeSeatsNow(string openTag, int members)
+    {
+        int open = ParseOpenSeats(openTag);
+        if (open < 0)
+            return -1;
+        // The members besides the one asking: this machine has entered the lobby to look
+        int others = Math.Max(0, members - 1);
+        return Math.Max(0, Math.Min(open, Constants.MAX_PLAYERS - others));
+    }
+
+    /// <summary>
+    /// The lobby tag a host moving its party writes into its own lobby: the lobby id its friends follow it into (empty
+    /// when no move is under way)
+    /// </summary>
+    public const string MOVE_KEY = "move";
+
+    /// <summary>The lobby id in a move tag, or 0 when it's empty or isn't plain digits that fit (never trusted)</summary>
+    public static ulong ParseMove(string tag)
+    {
+        return ParseOwner(tag);
+    }
+
+    /// <summary>
+    /// How long a lobby that couldn't be entered or joined (or that turned this machine away) is skipped by later searches,
+    /// in seconds, once it has failed twice. A lobby that banned this player is skipped for the session (playtest,
+    /// 2026-12-12: a crashed host's lobby, still listed, drew every search again and again)
+    /// </summary>
+    public const double FORGET_FAILED = 120.0;
+
+    /// <summary>
+    /// How long a lobby that failed once is skipped, in seconds: long enough that the quiet search again (every RESEARCH)
+    /// passes it once, short enough that a host whose relay failed just once isn't kept from the lone host it must join
+    /// (only the higher Steam ID moves) for long
+    /// </summary>
+    public const double FORGET_FAILED_ONCE = 30.0;
+
+    /// <summary>Whether a remembered failure still keeps a lobby out of a search: FORGET_FAILED_ONCE after its first, FORGET_FAILED after more</summary>
+    public static bool StillAvoided(double failedAt, int failures, double now)
+    {
+        if (double.IsNaN(failedAt) || failures <= 0)
+            return false;
+        return now - failedAt < (failures == 1 ? FORGET_FAILED_ONCE : FORGET_FAILED);
+    }
+
+    /// <summary>
+    /// Whether an open lobby's host searches quietly for a lobby to move its party into: only a party small enough to be
+    /// the smaller side somewhere (half the seats or fewer), and only once everyone in its Steam lobby has connected (so a
+    /// friend still connecting isn't left behind)
+    /// </summary>
+    public static bool PartyMaySearch(int partySeats, int members, int machines)
+    {
+        return partySeats >= 1 && partySeats * 2 <= Constants.MAX_PLAYERS && members <= machines;
+    }
+
+    /// <summary>The player's party is moving with its host into another open lobby</summary>
+    public static string PARTY_MOVE => Loc.Get("matchmaking.partymove");
 
     /// <summary>
     /// When an open lobby starts by itself: AUTO_START after its count began (AutoStartClock: a machine's first seat in

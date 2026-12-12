@@ -589,7 +589,8 @@ public class OrderHandler : MonoBehaviour
     public void BounceFrom(OrderHandler thief)
     {
         BallDriving control = GetComponent<BallDriving>();
-        if (control != null) control.BounceOff(thief.transform.position, control.ClashForce * 0.5f);
+        // The full clash force: the push robbed players have always felt (BounceOff once ignored the half asked here)
+        if (control != null) control.BounceOff(thief.transform.position, control.ClashForce);
     }
 
     /// <summary>
@@ -790,6 +791,8 @@ public class OrderHandler : MonoBehaviour
         if (RemoteAvatar.IsRemote(this))
             return;
 
+        TouchForPotato(otherHandler);
+
         if (ball.Boosting)
         {
             if (otherHandler != null) // I don't know why I have to do this but apparently I do
@@ -799,6 +802,23 @@ public class OrderHandler : MonoBehaviour
                 otherHandler.playerTouching = null;
             }
         }
+    }
+
+    /// <summary>
+    /// Hot Potato: any bump between the holder and another player passes it, boosting or not, whoever drove into whom
+    /// (playtest, 2026-12-11). The authority passes it at once (ModeReferee.Touch); a client asks the host (PotatoSync),
+    /// whose snapshot shows the pass on every machine. Both balls feel one bump: the no-tag-back window stops a second pass
+    /// </summary>
+    private void TouchForPotato(OrderHandler other)
+    {
+        ModeMatch match = ModeMatch.Current;
+        if (other == null || match == null || match.Mode != GameMode.HotPotato)
+            return;
+
+        if (GameAuthority.IsAuthority)
+            ModeReferee.Touch(this, other);
+        else
+            PotatoSync.Ask(OrderSync.SeatOf(this), OrderSync.SeatOf(other));
     }
 
     private void OnTriggerExit(Collider other)

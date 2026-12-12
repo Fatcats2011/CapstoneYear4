@@ -4,7 +4,8 @@ using UnityEngine;
 /// <summary>
 /// What a match of Kings Crown, Infection or Hot Potato is doing (docs/game-modes-ideas.md): who holds the crown or the
 /// potato, who is infected, who is out. The authority (this PC offline, the host online) runs it: Begin as the match
-/// starts, Strike when a boosting player hits another (OrderHandler.StealFrom), Tick every frame. Other machines Show
+/// starts, Strike when a boosting player hits another (OrderHandler.StealFrom), Touch when any two bump (Hot Potato),
+/// Tick every frame. Other machines Show
 /// the host's snapshot (OnlineModes). ModeVisuals draws it on every machine. Numbers: TimedModeRules
 /// </summary>
 public class ModeMatch
@@ -135,11 +136,28 @@ public class ModeMatch
                 }
                 return true;
             case GameMode.HotPotato:
-                if (PotatoSeat == attacker && !(safeSeat == attacker && now < safeUntil))
-                    Give(victim, now, ModeMomentKind.PotatoPassed, attacker);
+                // Any bump passes it, whoever hit whom (playtest, 2026-12-11)
+                Touch(attacker, victim, now);
                 return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// Authority, Hot Potato: two players bumped, boosting or not, either one into the other (ModeReferee.Touch). If
+    /// either holds the potato it goes to the other, unless they were only just passed it (TimedModeRules.PotatoTaker).
+    /// Both balls feel one bump: the second report finds the new holder in their no-tag-back window and does nothing.
+    /// True when the potato moved
+    /// </summary>
+    public bool Touch(int a, int b, float now)
+    {
+        if (Mode != GameMode.HotPotato || a < 0 || b < 0 || IsOut(a) || IsOut(b))
+            return false;
+        int taker = TimedModeRules.PotatoTaker(PotatoSeat, a, b, safeSeat == PotatoSeat && now < safeUntil);
+        if (taker == NONE)
+            return false;
+        Give(taker, now, ModeMomentKind.PotatoPassed, PotatoSeat);
+        return true;
     }
 
     void Give(int seat, float now, ModeMomentKind kind, int from)

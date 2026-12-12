@@ -7,6 +7,18 @@ namespace DoA.Tests
     /// </summary>
     public class DispatchMenuTests
     {
+        // A held asks Peek each frame: it must not close the sliders before the hold is done
+        [Test]
+        public void Peek_SaysWhatAPressWouldDo_AndLeavesTheSliders()
+        {
+            DispatchMenu menu = new DispatchMenu();
+            menu.Press(DispatchButton.West, false);
+            Assert.AreEqual(DispatchAction.CloseAndReady, menu.Peek(DispatchButton.South, false));
+            Assert.IsTrue(menu.Open, "still open");
+            Assert.AreEqual(DispatchAction.CloseAndReady, menu.Press(DispatchButton.South, false));
+            Assert.IsFalse(menu.Open);
+        }
+
         [TestCase(false, DispatchButton.West, false, DispatchAction.OpenSliders, true)]
         [TestCase(true, DispatchButton.West, false, DispatchAction.CloseSliders, false)]
         [TestCase(true, DispatchButton.West, true, DispatchAction.CloseSliders, false)]

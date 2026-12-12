@@ -48,6 +48,23 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void OnOtherBuild_CountsOpenMatchesWithRoom_OnAnotherBuildOnly()
+        {
+            var found = new List<(ulong, ulong, string, string, string, string)>
+            {
+                L(10, "2", build: "old"),           // counts
+                L(11, "2"),                         // this build: a candidate, not counted
+                L(12, "0", build: "old"),           // full
+                L(13, "2", build: "old", mm: "0"),  // friends only
+                L(14, "2", game: "x", build: "old"),// another game
+                L(99, "2", build: "old"),           // this machine's own
+            };
+
+            Assert.AreEqual(1, MatchRules.OnOtherBuild(found, "b", 99, 1));
+            Assert.AreEqual(0, MatchRules.OnOtherBuild(null, "b", 99, 1));
+        }
+
+        [Test]
         public void Candidates_FullestFirst()
         {
             var found = new List<(ulong, ulong, string, string, string, string)> { L(10, "3"), L(11, "1"), L(12, "2") };
@@ -194,6 +211,77 @@ namespace DoA.Tests
         {
             Assert.AreEqual("No open matches right now. Your lobby is open to anyone.", MatchRules.NONE_FOUND);
             Assert.AreEqual("No open matches right now.", MatchRules.NONE_FOUND_CLOSED);
+        }
+
+        // ---- Open lobbies merging (playtest, 2026-12-12) ----
+
+        [Test]
+        public void ShouldMove_TheSmallerSideMoves()
+        {
+            Assert.IsTrue(MatchRules.ShouldMove(1, 500, 2, 900), "a lone host into a lobby with company, whatever the IDs");
+            Assert.IsTrue(MatchRules.ShouldMove(2, 500, 3, 900), "a pair into a lobby of three");
+            Assert.IsFalse(MatchRules.ShouldMove(2, 900, 1, 500), "a pair never moves into a lone host's");
+        }
+
+        [Test]
+        public void ShouldMove_SameSize_OnlyTheHigherSteamIdMoves()
+        {
+            Assert.IsTrue(MatchRules.ShouldMove(1, 600, 1, 500));
+            Assert.IsFalse(MatchRules.ShouldMove(1, 500, 1, 600));
+            Assert.IsTrue(MatchRules.ShouldMove(2, 600, 2, 500), "two pairs: the higher host's moves");
+            Assert.IsFalse(MatchRules.ShouldMove(2, 500, 2, 600));
+            Assert.IsFalse(MatchRules.ShouldMove(1, 600, 1, 0), "an unknown owner is never yielded to");
+        }
+
+        [Test]
+        public void SeatsTaken_TheTagOrTheMembers_WhicheverIsMore()
+        {
+            Assert.AreEqual(1, MatchRules.SeatsTaken(3, 1));
+            Assert.AreEqual(2, MatchRules.SeatsTaken(2, 0), "members unknown: the tag");
+            Assert.AreEqual(2, MatchRules.SeatsTaken(3, 2), "a member still connecting counts");
+        }
+
+        [Test]
+        public void FreeSeatsNow_TheTag_LessMembersNotShownYet()
+        {
+            Assert.AreEqual(3, MatchRules.FreeSeatsNow("3", 2), "the host and this machine, looking");
+            Assert.AreEqual(2, MatchRules.FreeSeatsNow("3", 3), "someone else still connecting");
+            Assert.AreEqual(1, MatchRules.FreeSeatsNow("1", 2));
+            Assert.AreEqual(0, MatchRules.FreeSeatsNow("2", 9), "never below none");
+            Assert.AreEqual(2, MatchRules.FreeSeatsNow("2", 0), "members unknown: the tag");
+            Assert.AreEqual(-1, MatchRules.FreeSeatsNow("", 2));
+            Assert.AreEqual(-1, MatchRules.FreeSeatsNow("x", 2));
+        }
+
+        [Test]
+        public void PartyMaySearch_SmallParties_AllConnected()
+        {
+            Assert.IsTrue(MatchRules.PartyMaySearch(2, 2, 2));
+            Assert.IsTrue(MatchRules.PartyMaySearch(2, 0, 2), "members unknown");
+            Assert.IsFalse(MatchRules.PartyMaySearch(3, 3, 3), "three can't be the smaller side of four seats");
+            Assert.IsFalse(MatchRules.PartyMaySearch(2, 3, 2), "a friend still connecting");
+            Assert.IsFalse(MatchRules.PartyMaySearch(0, 1, 1));
+        }
+
+        [Test]
+        public void ParseMove_PlainDigitsOnly()
+        {
+            Assert.AreEqual(1234UL, MatchRules.ParseMove("1234"));
+            Assert.AreEqual(0UL, MatchRules.ParseMove(""));
+            Assert.AreEqual(0UL, MatchRules.ParseMove("12a"));
+            Assert.AreEqual(0UL, MatchRules.ParseMove("-5"));
+            Assert.AreEqual(0UL, MatchRules.ParseMove(new string('9', 30)));
+        }
+
+        [Test]
+        public void StillAvoided_ShortAfterOneFailure_LongerAfterMore()
+        {
+            Assert.IsTrue(MatchRules.StillAvoided(100, 1, 100 + MatchRules.FORGET_FAILED_ONCE - 1));
+            Assert.IsFalse(MatchRules.StillAvoided(100, 1, 100 + MatchRules.FORGET_FAILED_ONCE));
+            Assert.IsTrue(MatchRules.StillAvoided(100, 2, 100 + MatchRules.FORGET_FAILED - 1));
+            Assert.IsFalse(MatchRules.StillAvoided(100, 2, 100 + MatchRules.FORGET_FAILED));
+            Assert.IsFalse(MatchRules.StillAvoided(double.NaN, 1, 100));
+            Assert.IsFalse(MatchRules.StillAvoided(100, 0, 100));
         }
     }
 }

@@ -81,7 +81,7 @@ public class ControllerPrompts : MonoBehaviour
         area.anchorMin = viewport.min;
         area.anchorMax = viewport.max;
 
-        reconnectTexts[slot].text = ReconnectMessage(slot);
+        LocalizedText.On(reconnectTexts[slot], "prompt.disconnected", slot + 1); // ReconnectMessage, kept in the language spoken
         reconnectPanels[slot].SetActive(true);
     }
 

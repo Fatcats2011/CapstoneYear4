@@ -44,6 +44,18 @@ public class OrbitalCamera : MonoBehaviour
         iconOrb = virtualCameraIcon.GetCinemachineComponent<CinemachineOrbitalTransposer>();
     }
 
+    /// <summary>
+    /// A lerp factor tuned as "this share of the way each frame at 60 fps", for a frame of dt seconds: the same easing at
+    /// any frame rate (split-screen runs slower). Unchanged at 60 fps
+    /// </summary>
+    internal static float Ease(float perFrameAt60, float dt)
+    {
+        float k = Mathf.Clamp01(perFrameAt60);
+        if (k >= 1f)
+            return 1f;
+        return 1f - Mathf.Pow(1f - k, dt * 60f);
+    }
+
     // Update is called once per frame
     internal void Update()
     {
@@ -51,7 +63,9 @@ public class OrbitalCamera : MonoBehaviour
         // While boosting, the view goes wide after a moment, and stays wide a moment after (BoostFOV); never with
         // Reduce motion on (Comfort)
         float targetFOV = Comfort.TargetFov(boostHold.Active(Time.time), boostFOV, passInFOV);
-        fovValue = Mathf.Lerp(fovValue, targetFOV, changeSpeed);
+        // The eases are per frame at 60 fps, the same at any frame rate (Ease)
+        float dt = Time.deltaTime;
+        fovValue = Mathf.Lerp(fovValue, targetFOV, Ease(changeSpeed, dt));
 
         // Custom joystick camera aim
         if (!driver.LookBehind && reverseCamera == false)
@@ -59,8 +73,8 @@ public class OrbitalCamera : MonoBehaviour
             realXAxis = RangeMutations.Map_Linear(driver.CameraX, -1, 1, -maxXAngle, maxXAngle);
             realYAxis = RangeMutations.Map_Linear(driver.CameraY, -1, 1, yAngleMinMax.x, yAngleMinMax.y);
 
-            smoothXAxis = Mathf.Lerp(smoothXAxis, realXAxis, smoothSpeedValue);
-            smoothYAxis = Mathf.Lerp(smoothYAxis, realYAxis, smoothSpeedValue);
+            smoothXAxis = Mathf.Lerp(smoothXAxis, realXAxis, Ease(smoothSpeedValue, dt));
+            smoothYAxis = Mathf.Lerp(smoothYAxis, realYAxis, Ease(smoothSpeedValue, dt));
 
             mainOrb.m_XAxis.Value = smoothXAxis;
             iconOrb.m_XAxis.Value = smoothXAxis;

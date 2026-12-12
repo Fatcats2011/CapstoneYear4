@@ -162,7 +162,7 @@ public class NumberHandler : MonoBehaviour
 
         pulsedDigits = digits;
         pulsedScale = digits.localScale;
-        timerPulse = digits.DOPunchScale(pulsedScale * 0.25f, 0.4f, 1, 0.5f);
+        timerPulse = digits.DOPunchScale(pulsedScale * 0.25f, 0.4f, 1, 0.5f).SetUpdate(true); // as the other HUD tweens: a pause doesn't freeze it mid-pulse
     }
 
     public void UpdateOrderValueUI(string passedInScore)
@@ -223,6 +223,12 @@ public class NumberHandler : MonoBehaviour
         return numberSprites[intNum];
     }
 
+    /// <summary>The place's ending, in the language spoken (1st, 1er, 1.): hud.ordinal.1, .2, .3 or .other</summary>
+    internal static string OrdinalKey(int place)
+    {
+        return place >= 1 && place <= 3 ? "hud.ordinal." + place : "hud.ordinal.other";
+    }
+
     public void UpdatePlacement(int inPlace)
     {
         if (currPlace == inPlace)
@@ -231,21 +237,7 @@ public class NumberHandler : MonoBehaviour
         currPlace = inPlace;
         StartCoroutine(animateNumber(placementImage, inPlace));
 
-        switch(inPlace)
-        {
-            case 1:
-                suffix.text = "st";
-                break;
-            case 2:
-                suffix.text = "nd";
-                break;
-            case 3:
-                suffix.text = "rd";
-                break;
-            default:
-                suffix.text = "th";
-                break;
-        }
+        suffix.text = Loc.Get(OrdinalKey(inPlace));
         suffixBG.text = suffix.text;
     }
 

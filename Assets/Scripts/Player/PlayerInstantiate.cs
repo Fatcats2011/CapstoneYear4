@@ -1,3 +1,4 @@
+using DG.Tweening;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -92,6 +93,8 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
 
         // Online the match goes on while paused: a state that takes players out of driving closes the pause menu
         gameManager.StateApplied += ClosePauseForState;
+        // Local play: CPU drivers fill the empty seats as the match opens, and go in the menus (LocalBots)
+        gameManager.StateApplied += SeatLocalBots;
 
         // When players confirm load, disable all confirm bools
         sceneManager.OnConfirmToLoad += DisableLoadingConfirmCount;
@@ -173,6 +176,7 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
         gameManager.OnSwapMenu -= SwapForMainMenu;
 
         gameManager.StateApplied -= ClosePauseForState;
+        gameManager.StateApplied -= SeatLocalBots;
 
         // When players confirm load, disable all confirm bools
         sceneManager.OnConfirmToLoad -= DisableLoadingConfirmCount;
@@ -384,8 +388,38 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
         ball.transform.position = podium.position;
         ball.transform.rotation = podium.rotation;
 
-        slot.Player.GetComponentInChildren<BallDriving>(true).transform.position = podium.position;
-        slot.Player.GetComponentInChildren<BallDriving>(true).transform.rotation = podium.rotation;
+        BallDriving driving = slot.Player.GetComponentInChildren<BallDriving>(true);
+        driving.transform.position = podium.position;
+        driving.transform.rotation = podium.rotation;
+        SettleModel(driving);
+    }
+
+    /// <summary>
+    /// The scooter model back at rest: a wheelie or spin cut off at the match's end (its tweens add a tilt and take it
+    /// away again) or the last lean left it tilted on the lobby's podium (playtest, 2026-12-11). Rest as the prefab has
+    /// it: the model and its wheelie pivot square, the lean holder turned 90 degrees
+    /// </summary>
+    internal static void SettleModel(BallDriving driving)
+    {
+        Transform model = driving != null ? driving.ScooterModel : null;
+        if (model == null)
+            return;
+        Transform lean = model.parent;
+        Transform wheelie = lean != null ? lean.parent : null;
+        model.DOKill();
+        model.localRotation = Quaternion.identity;
+        if (lean != null)
+        {
+            lean.DOKill();
+            lean.localRotation = Quaternion.Euler(0f, 90f, 0f);
+        }
+        if (wheelie != null)
+        {
+            wheelie.DOKill();
+            wheelie.localRotation = Quaternion.identity;
+        }
+        if (driving.ScooterNormal != null)
+            driving.ScooterNormal.up = Vector3.up;
     }
 
     ///<summary>
@@ -613,6 +647,164 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
             CheckReadyUpCount();
     }
 
+    /// <summary>How many seats CPU drivers sit in (online, the host's; offline, LocalBots)</summary>
+    public int BotCount
+    {
+        get
+        {
+            int bots = 0;
+            foreach (PlayerSlot slot in roster.Players)
+            {
+                if (slot.IsBot)
+                    bots++;
+            }
+            return bots;
+        }
+    }
+
+    // The players who are people: they confirm the loading screen (CPU drivers sit in a local golden round's load)
+    int PeopleCount { get { return PlayerCount - BotCount; } }
+
+    // Local play: CPU drivers fill the empty seats as the match scene opens when the rules' Bots is on, and the menus
+    // take them away (playtest, 2026-12-11: local had no bots, whatever the rule said). Online the host seats its own
+    void SeatLocalBots(GameState state)
+    {
+        if (Instance != this || online || GameAuthority.IsOnline)
+            return;
+
+        switch (LocalBots.StepFor(state))
+        {
+            case LocalBots.Step.Fill:
+                AddLocalBots(LocalBots.ToAdd(roster.LocalCount, BotCount, HouseRules.Current.Bots));
+                break;
+            case LocalBots.Step.Clear:
+                RemoveLocalBots();
+                break;
+        }
+    }
+
+    ///<summary>
+    /// Local play: seats CPU drivers in the lowest empty seats, as the online host does (OnlineGame.SeatHostBots): a full
+    /// scooter with a BotDriver at the wheel that waits for the round, no view, pad or menus, no horn gauge or boost
+    /// ring, and a colour, hat and name nobody here has. Returns how many were seated
+    ///</summary>
+    public int AddLocalBots(int count)
+    {
+        OnlinePrefabs prefabs = count > 0 ? OnlinePrefabs.Load() : null;
+        if (prefabs == null || prefabs.RemoteAvatarPrefab == null)
+            return 0;
+
+        // Every bot seat, those there and those to come: the lowest is the thief (BotPersonality)
+        List<int> botSeats = new List<int>();
+        List<int> empty = new List<int>();
+        for (int seat = 0; seat < Constants.MAX_PLAYERS; seat++)
+        {
+            if (roster[seat] == null && empty.Count < count)
+                empty.Add(seat);
+            else if (roster[seat] != null && roster[seat].IsBot)
+                botSeats.Add(seat);
+        }
+        botSeats.AddRange(empty);
+
+        CustomizationSelector choices = prefabs.LocalPlayerPrefab != null
+            ? prefabs.LocalPlayerPrefab.GetComponentInChildren<CustomizationSelector>(true) : null;
+        int seated = 0;
+        foreach (int seat in empty)
+        {
+            if (SeatLocalBot(seat, prefabs.RemoteAvatarPrefab, BotPersonality.ForRank(BotPersonality.RankOf(seat, botSeats)), choices))
+                seated++;
+        }
+        return seated;
+    }
+
+    bool SeatLocalBot(int seat, GameObject avatarPrefab, BotKind kind, CustomizationSelector choices)
+    {
+        // Built switched off, so nothing starts before its seat is set (AddBotPlayer switches it on)
+        GameObject holder = new GameObject("CPU (being built)");
+        holder.SetActive(false);
+        GameObject avatar = Instantiate(avatarPrefab, holder.transform);
+        PlayerSlot slot = AddBotPlayer(avatar, seat, 0);
+        Destroy(holder);
+        if (slot == null)
+        {
+            Destroy(avatar);
+            return false;
+        }
+
+        // No horn gauge, and so nothing to drive its boost ring: a CPU driver has neither
+        foreach (PhaseIndicator horns in avatar.GetComponentsInChildren<PhaseIndicator>(true))
+            horns.enabled = false;
+        foreach (BoostRing ring in avatar.GetComponentsInChildren<BoostRing>(true))
+            ring.Hide();
+        BallDriving driving = avatar.GetComponentInChildren<BallDriving>(true);
+        BotDriver bot = driving.gameObject.AddComponent<BotDriver>();
+        bot.OnlyInRound = true; // parked through the cutscene and the people's tutorial
+        bot.Kind = kind;
+        bot.Drive(driving);
+
+        DressLocalBot(seat, avatar, kind, choices);
+        return true;
+    }
+
+    // A local CPU driver's colour and hat, from those nobody here wears, and a name that fits its personality and no
+    // other bot has
+    void DressLocalBot(int seat, GameObject avatar, BotKind kind, CustomizationSelector choices)
+    {
+        if (choices != null)
+        {
+            HashSet<int> colours = new HashSet<int>();
+            HashSet<int> hats = new HashSet<int>();
+            foreach (PlayerSlot local in roster.LocalPlayers)
+            {
+                PlayerUIHandler ui = local.Input != null ? local.Input.GetComponent<PlayerUIHandler>() : null;
+                if (ui == null || ui.customizationSelector == null)
+                    continue;
+                colours.Add(ui.customizationSelector.ColourIndex);
+                hats.Add(ui.customizationSelector.HatIndex);
+            }
+            foreach (int bot in localBotLooks.Keys)
+            {
+                if (bot != seat && roster[bot] != null && roster[bot].IsBot)
+                {
+                    colours.Add(localBotLooks[bot].colour);
+                    hats.Add(localBotLooks[bot].hat);
+                }
+            }
+
+            int colour = LocalBots.FirstUnused(choices.Colours.Count, colours);
+            int hat = LocalBots.FirstUnused(choices.Hats.Count, hats);
+            localBotLooks[seat] = (colour, hat);
+            PlayerColorInformationSO colourLook = OnlineGame.Pick(choices.Colours, colour);
+            if (colourLook != null)
+                ScooterLook.ShowColour(avatar, colourLook);
+            PlayerHatInformationSO hatLook = OnlineGame.Pick(choices.Hats, hat);
+            if (hatLook != null)
+                ScooterLook.ShowHat(avatar, hatLook);
+        }
+
+        List<string> taken = new List<string>(LocalBots.Names);
+        LocalBots.Name(seat, BotNames.Pick(kind, taken, UnityEngine.Random.Range(0, int.MaxValue)));
+    }
+
+    // Each local bot's colour and hat, by seat
+    readonly Dictionary<int, (int colour, int hat)> localBotLooks = new Dictionary<int, (int colour, int hat)>();
+
+    ///<summary>
+    /// Local play: every CPU driver leaves its seat (back in the menus). Their orders go back to the pool first
+    ///</summary>
+    public void RemoveLocalBots()
+    {
+        for (int seat = 0; seat < Constants.MAX_PLAYERS; seat++)
+        {
+            PlayerSlot slot = roster[seat];
+            if (slot == null || !slot.IsBot)
+                continue;
+            LocalBots.Forget(seat);
+            localBotLooks.Remove(seat);
+            RemoveRemotePlayer(seat);
+        }
+    }
+
     ///<summary>
     /// Whether a slot's player is ready in player select
     ///</summary>
@@ -719,16 +911,32 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
                 readyUpCounter++;
         }
 
-        // Checks if players are greater then 1 and all players are readied up
-        if (readyUpCounter >= PlayerCount && PlayerCount >= 1)
+        // Checks if players are greater then 1 and all players are readied up. A public lobby (the matchmaking queue) fills
+        // no bots, so it needs two people: the other leaving after everyone was readied must not start a match alone
+        if (BotFill.MayStart(readyUpCounter, PlayerCount, PeopleCount, InQueue()))
         {
             if(readyUpCountdown == null)
                 readyUpCountdown = StartCoroutine(ReadyUpCountdown());
         }
-        else
-        {
+        else if (InQueue() && PeopleCount < BotFill.MIN_QUEUE_PEOPLE)
+            BackToWaiting();
+    }
+
+    // Online, in a public lobby (open to anyone, or searching)
+    bool InQueue()
+    {
+        return online && OrderManager.PublicLobby();
+    }
+
+    // A public lobby dropped below two people with everyone ready: a countdown stops and whoever is left here is no longer
+    // ready (the lobby shows it looking for players again), so a newcomer starts the countdown by readying up themselves
+    void BackToWaiting()
+    {
+        if (readyUpCountdown == null)
             return;
-        }
+
+        StopReadyUpCountdown();
+        UnreadyLocalPlayers();
     }
 
     ///<summary>
@@ -741,6 +949,13 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
             PlayerSelectCanvas.Instance.BeginCountdown();
         }
         yield return new WaitForSeconds(3f);
+
+        // The queue's last other person left in the final moment: no match to start (the check on leaving may have missed it)
+        if (InQueue() && PeopleCount < BotFill.MIN_QUEUE_PEOPLE)
+        {
+            BackToWaiting();
+            yield break;
+        }
 
         OnReadiedUp?.Invoke();
         readyUpCountdown = null;
@@ -785,8 +1000,8 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
                 readyUpCounter++;
         }
 
-        // Checks if players are greater then 1 and all players are readied up
-        if (readyUpCounter >= PlayerCount && PlayerCount >= 1)
+        // Every person has confirmed: CPU drivers have no A to press (a local golden round's load)
+        if (readyUpCounter >= PeopleCount && PeopleCount >= 1)
         {
             SceneFlow.Current.ConfirmLoad();
         }

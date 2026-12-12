@@ -66,7 +66,7 @@ public class BeconIndicator : MonoBehaviour
             if (distance <= fadeDistance)
             {
                 float alpha = RangeMutations.Map_Linear(distance, fadeDistance - fadeLength, fadeDistance, 0f, 1);
-                newColor = new Color(cahceColor.r, cahceColor.b, cahceColor.g, alpha);
+                newColor = new Color(cahceColor.r, cahceColor.g, cahceColor.b, alpha);
             }
             // Normal
             else

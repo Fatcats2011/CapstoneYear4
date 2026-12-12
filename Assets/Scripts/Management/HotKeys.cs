@@ -24,7 +24,7 @@ public class HotKeys : SingletonMonobehaviour<HotKeys>
             SceneFlow.Current.LoadGameScene();
         }
 
-        // Test players: F1 adds one, F2 presses A on all of them, F3 unplugs / replugs the newest
+        // Test players: F1 adds one, F2 holds A on all of them (long enough for a held prompt), F3 unplugs / replugs the newest
         if (DevTools.GetKeyDown(KeyCode.F1))
         {
             TestPlayers.Add();
@@ -32,7 +32,7 @@ public class HotKeys : SingletonMonobehaviour<HotKeys>
 
         if (DevTools.GetKeyDown(KeyCode.F2))
         {
-            TestPlayers.PressSouthOnAll();
+            StartCoroutine(TestPlayers.HoldSouthOnAll());
         }
 
         if (DevTools.GetKeyDown(KeyCode.F3))

@@ -21,10 +21,13 @@ namespace DoA.Tests
         const float LOADING = 90f;
         const float TO_PICK_UP = 90f;
 
+        // These tests seat their own drivers: no local CPU drivers fill the empty seats (LocalBots)
+        static readonly HouseRules NO_BOTS = new HouseRules(MatchLength.Normal, true, true, false);
+
         [UnityTearDown]
         public IEnumerator TearDown()
         {
-            HouseRules.Playing = HouseRules.Normal;
+            HouseRules.Current = HouseRules.Playing = HouseRules.Normal;
             BotDriver.UsePlanner = true;
             BotDriver.Strength = 1f;
             if (Application.isPlaying)
@@ -71,6 +74,7 @@ namespace DoA.Tests
                 yield return null;
 
             // Into a match the quick way: a rematch skips the loading screen's A and the tutorial
+            HouseRules.Current = NO_BOTS;
             GameManager.Instance.SetGameState(GameState.PlayerSelect);
             SceneFlow.Current.Rematch();
             deadline = Time.realtimeSinceStartup + LOADING;
@@ -147,6 +151,7 @@ namespace DoA.Tests
             deadline = Time.realtimeSinceStartup + 10;
             while (PlayerInstantiate.Instance.PlayerCount < 1 && Time.realtimeSinceStartup < deadline)
                 yield return null;
+            HouseRules.Current = NO_BOTS;
             GameManager.Instance.SetGameState(GameState.PlayerSelect);
             SceneFlow.Current.Rematch();
             deadline = Time.realtimeSinceStartup + LOADING;
@@ -219,6 +224,7 @@ namespace DoA.Tests
             deadline = Time.realtimeSinceStartup + 10;
             while (PlayerInstantiate.Instance.PlayerCount < 1 && Time.realtimeSinceStartup < deadline)
                 yield return null;
+            HouseRules.Current = NO_BOTS;
             GameManager.Instance.SetGameState(GameState.PlayerSelect);
             TestPlayers.Add();
             deadline = Time.realtimeSinceStartup + 10;
@@ -316,6 +322,7 @@ namespace DoA.Tests
             deadline = Time.realtimeSinceStartup + 10;
             while (PlayerInstantiate.Instance.PlayerCount < 1 && Time.realtimeSinceStartup < deadline)
                 yield return null;
+            HouseRules.Current = NO_BOTS;
             GameManager.Instance.SetGameState(GameState.PlayerSelect);
             TestPlayers.Add();
             deadline = Time.realtimeSinceStartup + 10;
@@ -427,6 +434,7 @@ namespace DoA.Tests
             deadline = Time.realtimeSinceStartup + 10;
             while (PlayerInstantiate.Instance.PlayerCount < 1 && Time.realtimeSinceStartup < deadline)
                 yield return null;
+            HouseRules.Current = NO_BOTS;
             GameManager.Instance.SetGameState(GameState.PlayerSelect);
             if (players > 1)
             {

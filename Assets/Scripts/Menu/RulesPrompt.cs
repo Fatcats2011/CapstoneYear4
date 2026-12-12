@@ -7,6 +7,9 @@ using UnityEngine;
 /// </summary>
 public static class RulesPrompt
 {
+    /// <summary>The prompt's name in its row</summary>
+    public const string NAME = "Match Rules Prompt";
+
     /// <summary>
     /// Builds "[Start] MATCH RULES" under parent: the button height tall, the word in font at size
     /// </summary>
@@ -17,7 +20,7 @@ public static class RulesPrompt
         {
             xbox = art.startXbox, playStation = art.startPlayStation, keyboard = art.startKeyboard,
         };
-        GameObject prompt = ButtonPrompt.Build(parent, "Match Rules Prompt", start, font, height, size);
+        GameObject prompt = ButtonPrompt.Build(parent, NAME, start, font, height, size);
         LocalizedText.On(prompt.GetComponentInChildren<TMP_Text>(true), "rules.title");
         return prompt;
     }

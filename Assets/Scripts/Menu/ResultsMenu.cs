@@ -260,6 +260,10 @@ public class ResultsMenu : SingletonMonobehaviour<ResultsMenu>
         int hostSeat = -1;
         foreach (PlayerSlot player in PlayerInstantiate.Instance.Roster.Players)
         {
+            // Locally a CPU driver isn't in the vote: it plays on whenever the people rematch, and a vote of bots alone
+            // can't rematch without them (LocalBots, playtest 2026-12-11). Online it votes Rematch below
+            if (player.IsBot && !GameAuthority.IsOnline)
+                continue;
             seats.Add(player.Index);
             // Online, the host's own player: its leaving (or running out of time) takes everyone back
             if (GameAuthority.IsOnline && hostSeat < 0 && player.IsLocal && GameAuthority.IsAuthority)
@@ -268,7 +272,7 @@ public class ResultsMenu : SingletonMonobehaviour<ResultsMenu>
         vote.Open(seats, hostSeat, GameAuthority.IsAuthority);
 
         // A CPU driver always wants another round
-        if (GameAuthority.IsAuthority)
+        if (GameAuthority.IsAuthority && GameAuthority.IsOnline)
         {
             foreach (PlayerSlot player in PlayerInstantiate.Instance.Roster.Players)
             {

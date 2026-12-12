@@ -21,9 +21,13 @@ namespace DoA.Tests
         [Test]
         public void IntroVolume_FollowsTheSavedMasterAndEffects()
         {
-            int top = GameSettings.MAX_VOLUME_POSITION - 1;
+            int top = GameSettings.MAX_VOLUME_POSITION;
             GameSettings saved = new GameSettings(top, top, 0, 0);
             Assert.AreEqual(SplashScreen.FULL_VOLUME, SplashScreen.IntroVolume(saved.ToText()), 0.0001f, "both at the top");
+
+            saved.sfxPosition = top - 1;
+            Assert.Less(SplashScreen.IntroVolume(saved.ToText()), SplashScreen.FULL_VOLUME, "90% Effects is quieter than 100%");
+            saved.sfxPosition = top;
 
             saved.masterPosition = 0;
             Assert.AreEqual(0f, SplashScreen.IntroVolume(saved.ToText()), 0.0001f, "Master at nothing");

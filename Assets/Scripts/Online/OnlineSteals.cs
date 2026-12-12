@@ -119,7 +119,7 @@ public class OnlineSteals : MonoBehaviour
 
         // A client shows a pair's hits no closer together than the host could decide them (half its cooldown, for
         // network jitter): another machine's host can't lock this machine's player in bounces
-        if (!GameAuthority.IsAuthority && TooSoon(hit.Attacker, hit.Victim, Time.realtimeSinceStartup))
+        if (!GameAuthority.IsAuthority && TooSoon(hit.Attacker, hit.Victim, Time.time)) // game time, as the host judges the pair's cooldown
             return;
 
         if (hit.Kind == HitKind.Steal)

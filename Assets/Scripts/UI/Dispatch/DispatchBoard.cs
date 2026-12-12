@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -52,8 +53,20 @@ public class DispatchBoard : MonoBehaviour
     /// <summary>The Find prompt's name in the prompt row</summary>
     public const string FIND_PROMPT = "Find Prompt";
 
+    /// <summary>The word HOLD before a held prompt's button (FIND PLAYERS, CLOCK IN, VOTE START), as the cutscene skip's
+    /// HOLD [A] TO SKIP</summary>
+    public const string HOLD_WORD = "Hold Word";
+
     /// <summary>The A / Space prompt's name in the prompt row: CLOCK IN, or the vote to start in a matchmaking queue</summary>
     public const string CLOCK_IN_PROMPT = "CLOCK IN";
+
+    /// <summary>The X, Y and B prompts' names in the prompt row (the builder names them by their words)</summary>
+    public const string CUSTOMIZE_PROMPT = "CUSTOMIZE", INVITE_PROMPT = "INVITE", LEAVE_PROMPT = "LEAVE";
+
+    /// <summary>How much a prompt grows for a moment when its button is pressed</summary>
+    public const float PRESS_PUNCH = 0.22f;
+
+    static DispatchBoard current; // the board in the scene, for Pressed
 
     /// <summary>Whether the board is up (OnlinePlay hides its hint bar then)</summary>
     public static bool Showing { get; private set; }
@@ -102,11 +115,156 @@ public class DispatchBoard : MonoBehaviour
 
     void Start()
     {
+        current = this;
         Hook();
+        Loc.Changed += Relabel;
+    }
+
+    // The language changed: the words set only when they change are set again, and the podiums' HOLD FIND PLAYERS
+    void Relabel()
+    {
+        findPromptState = -1;
+        clockInKeyed = false;
+        statusKeyed = false;
+        if (seatFinds == null)
+            return;
+        foreach (GameObject seat in seatFinds)
+        {
+            TMP_Text word = seat != null ? seat.GetComponentInChildren<TMP_Text>(true) : null;
+            if (word != null)
+                word.text = SeatFindWords();
+        }
+    }
+
+    // A podium's words: HOLD FIND PLAYERS
+    static string SeatFindWords()
+    {
+        return Loc.Get("cutscene.hold") + " " + MatchRules.FindPrompt(false);
+    }
+
+    /// <summary>
+    /// A button was pressed in Dispatch: its prompt (by name, in the prompt row) jumps for a moment, so every press shows
+    /// it landed (playtest, 2026-12-12). done: a held prompt (FIND PLAYERS, A's ready or vote) was held to the end, its
+    /// rings flash out. Nothing while the board is down
+    /// </summary>
+    public static void Pressed(string prompt, bool done = false)
+    {
+        DispatchBoard board = current;
+        if (board == null || !board.showing || board.root == null)
+            return;
+
+        Transform row = board.root.transform.Find("Prompts");
+        Transform shown = row != null ? row.Find(prompt) : null;
+        if (prompt == FIND_PROMPT && shown == null && board.findPrompt != null)
+            shown = board.findPrompt.transform;
+        if (!done)
+        {
+            Punch(shown);
+            return;
+        }
+        Pop(shown);
+        if (prompt == FIND_PROMPT && board.seatFinds != null)
+        {
+            foreach (GameObject seat in board.seatFinds)
+                Pop(seat == null ? null : seat.transform);
+        }
+    }
+
+    static void Punch(Transform prompt)
+    {
+        if (prompt == null || !prompt.gameObject.activeInHierarchy)
+            return;
+        prompt.DOKill(true);
+        prompt.localScale = Vector3.one;
+        prompt.DOPunchScale(Vector3.one * PRESS_PUNCH, 0.2f, 6, 0.6f).SetUpdate(true);
+    }
+
+    static void Pop(Transform prompt)
+    {
+        if (prompt == null || !prompt.gameObject.activeInHierarchy)
+            return;
+        HoldRing ring = RingOf(prompt);
+        if (ring != null)
+            ring.Pop();
+    }
+
+    // The hold ring on a prompt's button (its "Button" child), made the first time
+    static HoldRing RingOf(Transform prompt)
+    {
+        Transform button = prompt == null ? null : prompt.Find("Button");
+        return button == null ? null : HoldRing.Attach(button as RectTransform);
+    }
+
+    /// <summary>
+    /// A's hold to ready or vote, drawn on the CLOCK IN prompt: progress is this machine's players' furthest hold
+    /// </summary>
+    void ShowReadyHold(float progress)
+    {
+        Transform row = root != null ? root.transform.Find("Prompts") : null;
+        Transform prompt = row != null ? row.Find(CLOCK_IN_PROMPT) : null;
+        if (prompt != null && prompt.gameObject.activeInHierarchy)
+            ShowHold(prompt, progress, Time.unscaledDeltaTime);
+    }
+
+    /// <summary>
+    /// FIND PLAYERS' hold, drawn on the row's Find prompt and each seat's: progress is this machine's players' furthest
+    /// hold (LocalHold)
+    /// </summary>
+    void ShowFindHold(float progress)
+    {
+        float seconds = Time.unscaledDeltaTime;
+        if (findPrompt != null && findPrompt.activeInHierarchy)
+            ShowHold(findPrompt.transform, progress, seconds);
+        if (seatFinds == null)
+            return;
+        foreach (GameObject seat in seatFinds)
+        {
+            if (seat != null && seat.activeInHierarchy)
+                ShowHold(seat.transform, progress, seconds);
+        }
+    }
+
+    static void ShowHold(Transform prompt, float progress, float seconds)
+    {
+        Transform button = prompt.Find("Button");
+        if (button == null)
+            return;
+        HoldRing ring = button.GetComponent<HoldRing>();
+        if (ring == null)
+        {
+            if (progress <= 0f)
+                return; // made the first time it's held
+            ring = HoldRing.Attach(button as RectTransform);
+        }
+        ring.Show(progress, seconds);
+    }
+
+    // How far this machine's players are through holding FIND PLAYERS (ready false) or A (ready): the furthest. The slots
+    // by index, no iterator
+    static float LocalHold(bool ready)
+    {
+        PlayerInstantiate players = PlayerInstantiate.Instance;
+        if (players == null)
+            return 0f;
+        float furthest = 0f;
+        for (int i = 0; i < Constants.MAX_PLAYERS; i++)
+        {
+            PlayerSlot slot = players.Roster[i];
+            if (slot == null || !slot.IsLocal)
+                continue;
+            PlayerUIHandler handler = slot.Input == null ? null : slot.Input.GetComponent<PlayerUIHandler>();
+            if (handler != null && handler.menuInteractions != null)
+                furthest = Mathf.Max(furthest, ready ? handler.menuInteractions.ReadyHoldProgress
+                    : handler.menuInteractions.FindHoldProgress);
+        }
+        return furthest;
     }
 
     void OnDestroy()
     {
+        Loc.Changed -= Relabel;
+        if (current == this)
+            current = null;
         if (hooked != null)
         {
             hooked.CountdownBegan -= OnCountdownBegan;
@@ -147,9 +305,17 @@ public class DispatchBoard : MonoBehaviour
             bool looking = (play != null && play.Match != null && play.Match.Searching) || (host && play.Lobby.Filling);
             ShowFindPrompt(host, looking);
             ShowFindHints(host && !looking && room != null && room.RoomCamera != null, buffer);
+            ShowFindHold(host && !looking ? LocalHold(false) : 0f);
+            ShowReadyHold(LocalHold(true));
             ShowRulesPrompt(host);
             bool voting = game != null && game.Voting; // CLOCK IN again once the queue's start has passed
-            ShowClockIn(voting, voting && LocalVoted(), game == null ? 0 : game.Votes, game == null ? 0 : game.SeatsTaken);
+            bool voted = voting && LocalVoted();
+            ShowClockIn(voting, voted, game == null ? 0 : game.Votes, game == null ? 0 : game.SeatsTaken);
+            // HOLD before what's held: FIND PLAYERS (not STOP LOOKING), CLOCK IN and VOTE START (not UNVOTE, a tap)
+            if (findPrompt != null && findPrompt.activeSelf)
+                ShowHoldWord(findPrompt.transform, !looking);
+            Transform prompts = root != null ? root.transform.Find("Prompts") : null;
+            ShowHoldWord(prompts != null ? prompts.Find(CLOCK_IN_PROMPT) : null, !voted);
             ShowMatchmaking();
         }
         else if (play.Match.Searching)
@@ -213,12 +379,61 @@ public class DispatchBoard : MonoBehaviour
         findPromptState = state;
         if (shown)
         {
-            TMP_Text label = findPrompt.GetComponentInChildren<TMP_Text>(true);
+            TMP_Text label = PromptWord(findPrompt.transform);
             if (label != null)
                 label.text = MatchRules.FindPrompt(looking);
         }
         if (findPrompt.activeSelf != shown)
             findPrompt.SetActive(shown);
+    }
+
+    // A prompt's word (its Label; an older scene's, the first word that isn't HOLD)
+    static TMP_Text PromptWord(Transform prompt)
+    {
+        Transform label = prompt.Find("Label");
+        TMP_Text word = label != null ? label.GetComponent<TMP_Text>() : null;
+        if (word != null)
+            return word;
+        foreach (TMP_Text each in prompt.GetComponentsInChildren<TMP_Text>(true))
+        {
+            if (each.name != HOLD_WORD)
+                return each;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The word HOLD before a prompt's button, in its word's font and size: shown while the prompt is held, not tapped.
+    /// Made the first time it shows
+    /// </summary>
+    internal static void ShowHoldWord(Transform prompt, bool on)
+    {
+        if (prompt == null)
+            return;
+        Transform hold = prompt.Find(HOLD_WORD);
+        if (hold == null)
+        {
+            if (!on)
+                return;
+            TMP_Text like = PromptWord(prompt);
+            TextMeshProUGUI word = new GameObject(HOLD_WORD, typeof(RectTransform)).AddComponent<TextMeshProUGUI>();
+            word.gameObject.layer = prompt.gameObject.layer;
+            word.transform.SetParent(prompt, false);
+            word.transform.SetSiblingIndex(0);
+            if (like != null)
+            {
+                word.font = like.font;
+                word.fontSize = like.fontSize;
+                word.color = like.color;
+            }
+            word.alignment = TextAlignmentOptions.Left;
+            word.enableWordWrapping = false;
+            word.raycastTarget = false;
+            LocalizedText.On(word, "cutscene.hold");
+            hold = word.transform;
+        }
+        if (hold.gameObject.activeSelf != on)
+            hold.gameObject.SetActive(on);
     }
 
     GameObject BuildFindPrompt()
@@ -312,7 +527,7 @@ public class DispatchBoard : MonoBehaviour
             word.alignment = TextAlignmentOptions.Center;
             word.enableWordWrapping = false;
             word.raycastTarget = false;
-            word.text = MatchRules.FindPrompt(false);
+            word.text = SeatFindWords();
             RectTransform under = word.rectTransform;
             under.anchorMin = under.anchorMax = new Vector2(0.5f, 0);
             under.pivot = new Vector2(0.5f, 1);

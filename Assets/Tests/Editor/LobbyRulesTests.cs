@@ -132,6 +132,38 @@ namespace DoA.Tests
             Assert.AreEqual(LobbyRules.ALREADY_ONLINE, LobbyRules.Busy(GameState.MainLoop, true));
         }
 
+        // Playtest, 2026-12-11: an invite was always refused while the player sat in their own lobby
+        [Test]
+        public void Busy_HostingAloneInTheMenus_IsFree()
+        {
+            Assert.IsNull(LobbyRules.Busy(GameState.PlayerSelect, true, true, 0), "a lone host moves into the friend's lobby");
+        }
+
+        [Test]
+        public void Busy_HostingWithOthers_SaysLeaveYourLobbyFirst()
+        {
+            Assert.AreEqual(LobbyRules.LEAVE_LOBBY_FIRST, LobbyRules.Busy(GameState.PlayerSelect, true, true, 1));
+        }
+
+        [Test]
+        public void Busy_HostingInAMatch_StillAlreadyOnline()
+        {
+            Assert.AreEqual(LobbyRules.ALREADY_ONLINE, LobbyRules.Busy(GameState.MainLoop, true, true, 0));
+        }
+
+        [Test]
+        public void Busy_InAFriendsLobby_StillAlreadyOnline()
+        {
+            Assert.AreEqual(LobbyRules.ALREADY_ONLINE, LobbyRules.Busy(GameState.PlayerSelect, true, false, 0), "a client isn't moved out of its friend's lobby");
+        }
+
+        [Test]
+        public void Busy_Offline_AsBefore()
+        {
+            Assert.IsNull(LobbyRules.Busy(GameState.Menu, false, false, 0));
+            Assert.AreEqual(LobbyRules.BUSY, LobbyRules.Busy(GameState.MainLoop, false, false, 0));
+        }
+
         [Test]
         public void VersionOf_NoTag_IsEmpty()
         {

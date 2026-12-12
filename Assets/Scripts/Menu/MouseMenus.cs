@@ -93,11 +93,42 @@ public class MouseMenus : MonoBehaviour
 
         int hovered = MouseMenuRules.Hovered(rects, point);
         if (MouseMenuRules.Selects(moved || click, hovered, menu.MouseSelected))
+        {
             menu.MouseSelect(hovered);
+            Sound?.Invoke(UiSound.Scroll);
+        }
         if (click && hovered >= 0)
+        {
             menu.MouseClick(hovered, point, camera);
+            Sound?.Invoke(UiSound.Scroll); // a pad's A in these menus plays the scroll sound too
+        }
         if (back)
+        {
             menu.MouseBack();
+            Sound?.Invoke(UiSound.Back);
+        }
+    }
+
+    internal enum UiSound { Scroll, Back }
+
+    /// <summary>The menu sound for a mouse move, click or right click, as a pad's press plays it (tests swap it)</summary>
+    internal System.Action<UiSound> Sound = PlayUi;
+
+    static SoundPool pool;
+
+    // Through a player's SoundPool, as MenuInteractions plays the pad's: the same sounds at the same Effects volume
+    static void PlayUi(UiSound sound)
+    {
+        if (SoundManager.Instance == null)
+            return;
+        if (pool == null || !pool.isActiveAndEnabled)
+            pool = FindObjectOfType<SoundPool>();
+        if (pool == null)
+            return;
+        if (sound == UiSound.Back)
+            pool.PlayBackUI();
+        else
+            pool.PlayScrollUI();
     }
 
     static Camera CameraOf(RectTransform row)

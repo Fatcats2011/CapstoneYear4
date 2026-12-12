@@ -553,7 +553,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
         }
         // Its own boosts wait for water ahead to be passed; the planner's has had 70 m of road checked already
         bool ownBoost = hit || (jumping && Mathf.Abs(bearing) <= JUMP_BOOST_ANGLE && speed >= JUMP_BOOST_SPEED) || cruise;
-        if (UsesBoost && boostHeld < 0f && !stuck.Reversing && ((ownBoost && !(edgeAhead && water)) || (planned && planBoost)))
+        // Only a boost that's ready: pressing a charging one did nothing but drop the plan every 0.2 s
+        if (UsesBoost && boostHeld < 0f && driving.BoostReady && !stuck.Reversing && ((ownBoost && !(edgeAhead && water)) || (planned && planBoost)))
         {
             boostHeld = 0f;
             sinceBoost = 0f;

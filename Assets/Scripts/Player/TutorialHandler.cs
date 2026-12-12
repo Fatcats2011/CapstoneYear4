@@ -150,7 +150,9 @@ public class TutorialHandler : MonoBehaviour
 
         // final tutorial
         hasLearnt = true;
-        ball.SetBoostModifier(true);
+        // The recharge as the player is now: slow only with an order in hand
+        OrderHandler orders = ball != null ? ball.GetComponent<OrderHandler>() : null;
+        ball.SetBoostModifier(orders != null && orders.HasOrder);
         tutorialText.text = "";
         tutorialTextPurple.text = "";
 

@@ -36,6 +36,22 @@ public static class TimedModeRules
     /// <summary>Points a second for every player still in</summary>
     public const float SURVIVOR_POINTS_PER_SECOND = 10f;
 
+    /// <summary>
+    /// Hot Potato: who takes the potato when players a and b bump (either way round, boosting or not): the one of them
+    /// not holding it, when the other holds it and isn't in their no-tag-back window (holderSafe). ModeMatch.NONE: it
+    /// stays where it is (playtest, 2026-12-11)
+    /// </summary>
+    public static int PotatoTaker(int holder, int a, int b, bool holderSafe)
+    {
+        if (holder < 0 || holderSafe || a == b)
+            return ModeMatch.NONE;
+        if (holder == a)
+            return b;
+        if (holder == b)
+            return a;
+        return ModeMatch.NONE;
+    }
+
     /// <summary>Whether a mode is played on the round timer, with ModeMatch's objectives instead of deliveries</summary>
     public static bool IsTimed(GameMode mode) => !ModeRules.HasDeliveries(mode);
 
@@ -92,7 +108,11 @@ public static class TimedModeRules
         if (mode == GameMode.Infection)
             return Count(players) > 1 && (players & ~infected) == 0;
         if (mode == GameMode.HotPotato)
-            return Count(players & ~out_) <= 1 && Count(players) > 1;
+        {
+            // Down to one survivor; or, alone from the start (no bots), once that player is out
+            int left = Count(players & ~out_);
+            return Count(players) > 1 ? left <= 1 : Count(players) == 1 && left == 0;
+        }
         return false;
     }
 }

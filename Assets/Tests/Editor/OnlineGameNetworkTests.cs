@@ -51,10 +51,15 @@ namespace DoA.Tests
             SceneFlow.Current = null;
         }
 
+        // A readies online only once held (HoldRule.READY_HOLD): a fresh press, left down. Callers press again every
+        // A_AGAIN seconds, longer than the hold
         static void PressA(Gamepad pad)
         {
-            Press(pad, GamepadButton.South);
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.South));
         }
+
+        const float A_AGAIN = HoldRule.READY_HOLD + 0.5f;
 
         // The colour a local player picked in player select
         static int Colour(int slot)
@@ -230,7 +235,7 @@ namespace DoA.Tests
                 if (Time.realtimeSinceStartup >= nextPress)
                 {
                     PressA(pad);
-                    nextPress = Time.realtimeSinceStartup + 0.5f;
+                    nextPress = Time.realtimeSinceStartup + A_AGAIN;
                 }
                 yield return null;
             }
@@ -320,7 +325,7 @@ namespace DoA.Tests
                 if (Time.realtimeSinceStartup >= nextPress)
                 {
                     PressA(pad);
-                    nextPress = Time.realtimeSinceStartup + 0.5f;
+                    nextPress = Time.realtimeSinceStartup + A_AGAIN;
                 }
                 yield return null;
             }
@@ -391,7 +396,7 @@ namespace DoA.Tests
                 if (Time.realtimeSinceStartup >= nextPress)
                 {
                     PressA(sessionPad);
-                    nextPress = Time.realtimeSinceStartup + 0.5f;
+                    nextPress = Time.realtimeSinceStartup + A_AGAIN;
                 }
                 yield return null;
             }
@@ -420,7 +425,7 @@ namespace DoA.Tests
                 if (Time.realtimeSinceStartup >= nextPress)
                 {
                     PressA(sessionPad);
-                    nextPress = Time.realtimeSinceStartup + 0.5f;
+                    nextPress = Time.realtimeSinceStartup + A_AGAIN;
                 }
                 yield return null;
             }

@@ -8,7 +8,7 @@ using UnityEngine.Serialization;
 /// round in the horns' colours, dashed while the recharge is slowed (a package), and glows and pulses when full, with
 /// the boost button in front of it for its own player only (their world layer). Spending the boost bursts it outward
 /// (Burst, on BallDriving.OnBoostStart). A boost left full for a while offers the BoostReady hint once a full spell.
-/// It sits on the ground under BallDriving.ScooterNormal, not under the wheelie or lean, and fades out in the air.
+/// It sits on the ground under BallDriving.ScooterNormal, not under the wheelie or lean, and stays shown in the air (it rides with the scooter).
 /// Another machine's scooter shows none (Hide, from RemoteAvatar). Every timing is in BoostRingRules.
 /// Built into PlayerAvatar.prefab by DoA/Setup/Boost Ring (BoostRingSetup)
 /// </summary>
@@ -51,7 +51,7 @@ public class BoostRing : MonoBehaviour
     [SerializeField] internal float lift = 0.12f;
     [Tooltip("How far below the ground-check point (BallDriving.ScooterNormal) the ground is")]
     [SerializeField] float groundBelowCheck = 0.11f;
-    [Tooltip("How fast the ring fades out in the air and back on landing, per second")]
+    [Tooltip("How fast the ring fades in, per second")]
     [SerializeField] float fadeSpeed = 6f;
 
     [Header("Prompt")]
@@ -71,6 +71,13 @@ public class BoostRing : MonoBehaviour
 
     /// <summary>How long the boost has sat full and unspent</summary>
     internal float TimeFull { get; private set; }
+
+    /// <summary>How long since this player last boosted, in a match (BoostRingRules.PromptPulse)</summary>
+    internal float SinceBoost { get; private set; }
+
+    // The prompt's button picture, which pulses (not the prompt itself: FaceCamera places and turns that), and its size
+    Transform promptButton;
+    Vector3 promptButtonScale;
 
     MaterialPropertyBlock block;
     PlayerCameraResizer view;
@@ -165,9 +172,12 @@ public class BoostRing : MonoBehaviour
             TimeFull = 0f;
             hintOffered = false;
         }
+        if (inMatch)
+            SinceBoost += dt;
         burstAge = Mathf.Min(burstAge + dt, BoostRingRules.BURST_SECONDS); // held at the end: no burst
-        bool grounded = control == null || control.Grounded;
-        fade = Mathf.MoveTowards(fade, grounded ? 1f : 0f, fadeSpeed * dt);
+        // Shown in the air too: it used to fade out off the ground, and the boost gauge vanished on every jump just when a
+        // boost would help (playtest, 2026-12-11)
+        fade = Mathf.MoveTowards(fade, 1f, fadeSpeed * dt);
 
         Draw(fill, slowed, isFull);
 
@@ -197,6 +207,7 @@ public class BoostRing : MonoBehaviour
             if (fromOutsideAMatch)
             {
                 TimeFull = 0f;
+                SinceBoost = 0f;
                 hintOffered = false;
             }
             fromOutsideAMatch = false;
@@ -270,6 +281,21 @@ public class BoostRing : MonoBehaviour
             && OnlyItsPlayerSees();
         if (prompt.activeSelf != show)
             prompt.SetActive(show);
+        if (show)
+            PulsePrompt();
+    }
+
+    // A gentle pulse on the button once the player hasn't boosted for a while
+    void PulsePrompt()
+    {
+        if (promptButton == null)
+        {
+            if (prompt.transform.childCount == 0)
+                return;
+            promptButton = prompt.transform.GetChild(0);
+            promptButtonScale = promptButton.localScale;
+        }
+        promptButton.localScale = promptButtonScale * BoostRingRules.PromptPulse(SinceBoost);
     }
 
     /// <summary>
@@ -308,6 +334,7 @@ public class BoostRing : MonoBehaviour
     public void Burst()
     {
         TimeFull = 0f;
+        SinceBoost = 0f;
         hintOffered = false;
         burstAge = 0f;
     }

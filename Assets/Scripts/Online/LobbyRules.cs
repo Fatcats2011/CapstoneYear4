@@ -12,6 +12,7 @@ public static class LobbyRules
     public static string NOT_THIS_GAME => Loc.Get("online.lobbynotthisgame");
     public static string BUSY => Loc.Get("online.busy");
     public static string ALREADY_ONLINE => Loc.Get("online.alreadyonline");
+    public static string LEAVE_LOBBY_FIRST => Loc.Get("online.leavelobbyfirst");
 
     /// <summary>
     /// A build's tag: its version, then its Netcode setup (OnlineSession.NetcodeSetup), the hash Netcode compares when a
@@ -152,5 +153,21 @@ public static class LobbyRules
             return BUSY;
 
         return null;
+    }
+
+    /// <summary>
+    /// Why this machine can't answer an invite now, or null when it can, for a machine that may be hosting its own lobby.
+    /// A host alone in its lobby in the menus (Dispatch) may: it moves into the friend's (OnlineLobby.Answer). A host
+    /// with other machines in its lobby is told to leave it first, so nobody is dropped by an invite (playtest,
+    /// 2026-12-11: every invite was refused while the player sat in their own lobby). Anything else is Busy's answer
+    /// </summary>
+    /// <param name="hosting">Whether this machine hosts a lobby (OnlineLobby.IsHost with a lobby)</param>
+    /// <param name="otherMachines">How many machines besides this host's are in its session</param>
+    public static string Busy(GameState state, bool online, bool hosting, int otherMachines)
+    {
+        if (online && hosting && InTheMenus(state))
+            return otherMachines > 0 ? LEAVE_LOBBY_FIRST : null;
+
+        return Busy(state, online);
     }
 }

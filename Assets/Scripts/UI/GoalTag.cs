@@ -65,12 +65,36 @@ public class GoalTag : MonoBehaviour
         rect.anchoredPosition = new Vector2(0f, Y);
         text.text = "";
         text.alpha = 0f;
+        Loc.Changed += ShowWords;
     }
 
     void OnDestroy()
     {
+        Loc.Changed -= ShowWords;
         if (text != null)
             Destroy(text.gameObject);
+    }
+
+    // The goal's words, in the language spoken now (again when it changes mid-match)
+    void ShowWords()
+    {
+        string key = ModeFeedbackRules.GoalKey(shown);
+        if (text != null)
+            text.text = key != null ? Loc.Get(key) : "";
+    }
+
+    float lastTick = -1f;
+
+    /// <summary>
+    /// A pause holds the tag's seconds, as the info box's (ModeInfoBox): the time paused is added back, so the tag doesn't
+    /// run out unseen behind the pause menu
+    /// </summary>
+    internal void Tick(bool paused)
+    {
+        float now = Clock();
+        if (paused && lastTick >= 0f && shown != ModeRole.None)
+            shownAt += now - lastTick;
+        lastTick = now;
     }
 
     /// <summary>
@@ -83,9 +107,7 @@ public class GoalTag : MonoBehaviour
             return;
 
         shown = goal;
-        string key = ModeFeedbackRules.GoalKey(goal);
-        if (text != null)
-            text.text = key != null ? Loc.Get(key) : "";
+        ShowWords();
         shownAt = Mathf.Max(Clock(), notBefore);
     }
 
@@ -116,6 +138,7 @@ public class GoalTag : MonoBehaviour
             See(ModeFeedbackRules.GoalFor(ModeWatcher.ViewOf(ModeMatch.Current), seat), notBefore);
         }
 
+        Tick(state == GameState.Paused);
         text.alpha = Alpha(state == GameState.Paused);
     }
 }

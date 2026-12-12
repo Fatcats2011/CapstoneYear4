@@ -196,7 +196,7 @@ public class GameManager : SingletonMonobehaviour<GameManager>
     {
         MatchPhysics.Reset();
         ModeMatch.End();
-        OnNewMatch?.Invoke();
+        Raise(OnNewMatch); // as the menus do: one reset that throws doesn't skip the rest
     }
 
     public void InvokeFinalOrderDelivered()

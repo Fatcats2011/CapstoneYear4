@@ -21,9 +21,10 @@ using UnityEngine;
 /// </summary>
 public class OnlinePlay : MonoBehaviour, ISessionControl
 {
-    public static string HINT_PLAY_ONLINE => Loc.Get("online.hint.playonline");
-    public static string HINT_IN_LOBBY => Loc.Get("online.hint.inlobby");
-    public static string HINT_LEAVE => Loc.Get("online.hint.leave");
+    // The buttons named for the device in use (a keyboard player reads Tab and Backspace, not Y and B)
+    public static string HINT_PLAY_ONLINE => Loc.Get("online.hint.playonline", GlyphRules.HintName("north"));
+    public static string HINT_IN_LOBBY => Loc.Get("online.hint.inlobby", GlyphRules.HintName("north"), GlyphRules.HintName("east"));
+    public static string HINT_LEAVE => Loc.Get("online.hint.leave", GlyphRules.HintName("east"));
 
     public static OnlinePlay Instance { get; internal set; }
 
@@ -47,7 +48,7 @@ public class OnlinePlay : MonoBehaviour, ISessionControl
     /// Multiplayer was picked and the lobby is still being made: Dispatch shows already, so Local Play's player select
     /// never flashes up first. Ends once online, on a failure, or when the player leaves player select
     /// </summary>
-    public bool GettingOnline { get { return startingOnline; } }
+    public bool GettingOnline { get { return startingOnline || (Lobby != null && Lobby.AnsweringBySwitch); } }
     bool stateShown;
     GameState shownState;
     string shownHint = "";
@@ -142,6 +143,7 @@ public class OnlinePlay : MonoBehaviour, ISessionControl
             // The replaced lobby flow stops hearing the lobby service and the session
             Lobby.Notice -= Tell;
             Lobby.HostFailed -= OnHostFailed;
+            Lobby.AnswerSwitchFailed -= BackToTitleAfterFailing;
             Lobby.Detach();
         }
         if (Match != null)
@@ -157,6 +159,8 @@ public class OnlinePlay : MonoBehaviour, ISessionControl
         Lobby = new OnlineLobby(lobbies, this, build, Clock, OtherMachines);
         Lobby.Notice += Tell;
         Lobby.HostFailed += OnHostFailed;
+        // An invite answered from the player's own lobby that failed once that lobby was gone: back to the title screen
+        Lobby.AnswerSwitchFailed += BackToTitleAfterFailing;
         Match = new Matchmaker(lobbies, Lobby, build, Clock, OtherMachines, InMenus);
         Match.Notice += Tell;
         Match.RehostFailed += BackToTitleAfterFailing;
@@ -199,7 +203,10 @@ public class OnlinePlay : MonoBehaviour, ISessionControl
     public void StartOnline()
     {
         startingOnline = true;
-        Lobby.Host(invite: false);
+        // Nothing started and nothing to wait for (a session still running): Dispatch isn't held up for a lobby that
+        // never comes (playtest, 2026-12-12). A session still stopping holds the lobby until it has (OnlineLobby.Tick)
+        if (!Lobby.Host(invite: false) && !Lobby.Making)
+            startingOnline = false;
     }
 
     /// <summary>
@@ -341,6 +348,7 @@ public class OnlinePlay : MonoBehaviour, ISessionControl
             Lobby.ShowOpenSeats(Constants.MAX_PLAYERS - seated);
         Lobby.ShowLocation();
 
+        Lobby.Tick();
         Match.Tick();
 
         bool hasOnlineEntry = MainMenu.Instance != null && MainMenu.Instance.HasOnlineEntry;
@@ -371,7 +379,9 @@ public class OnlinePlay : MonoBehaviour, ISessionControl
         return seated;
     }
 
-    // A friend's invite: from options or credits it goes through the title screen
+    // A friend's invite: from options or credits it goes through the title screen. A host alone in its own lobby moves
+    // into the friend's (a Find under way stops first, OnlineLobby.Answering); with others in its lobby it's told to leave
+    // it first (playtest, 2026-12-11: every invite was refused while the player sat in their own lobby)
     void AnswerRequest(GameManager game)
     {
         if ((game.MainState == GameState.Options || game.MainState == GameState.Credits) && MainMenu.Instance != null)
@@ -379,7 +389,8 @@ public class OnlinePlay : MonoBehaviour, ISessionControl
 
         ulong lobby = requested;
         requested = 0;
-        Lobby.Answer(lobby, LobbyRules.Busy(game.MainState, GameAuthority.IsOnline));
+        bool hosting = Lobby.IsHost && Lobby.Current != 0;
+        Lobby.Answer(lobby, LobbyRules.Busy(game.MainState, GameAuthority.IsOnline, hosting, OtherMachines()));
     }
 
     void Tell(string message)
@@ -389,6 +400,8 @@ public class OnlinePlay : MonoBehaviour, ISessionControl
 
     // The lobby flow starts the session through here, so nothing else hosts or joins around it
     bool ISessionControl.IsRunning { get { return joinWaiting || (session != null && session.IsRunning); } }
+
+    bool ISessionControl.Stopping { get { return !joinWaiting && session != null && session.Stopping; } }
 
     bool ISessionControl.Host()
     {

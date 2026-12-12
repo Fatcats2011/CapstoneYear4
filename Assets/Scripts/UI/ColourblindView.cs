@@ -127,7 +127,7 @@ public class ColourblindView : MonoBehaviour
 public class ColourblindBadge : MonoBehaviour
 {
     /// <summary>How high over the scooter's base the badge's centre floats, in metres</summary>
-    internal const float HEIGHT = 2.8f;
+    internal const float HEIGHT = 3.2f; // over the player's colour marker (playtest, 2026-12-11)
 
     /// <summary>...or over a Steam icon, with one</summary>
     internal const float OVER_ICON = SteamIcon.HEIGHT + 0.85f;
@@ -210,7 +210,7 @@ public class ColourblindBadge : MonoBehaviour
 
     void Face(Camera camera)
     {
-        bool on = SteamIcon.ShowsFor(true, respawn == null || !respawn.RiderHidden, camera.targetTexture != null);
+        bool on = SteamIcon.ShowsFor(true, respawn == null || !respawn.RiderHidden, camera.targetTexture != null, SteamIcon.OnPodium());
         if (picture.activeSelf != on)
             picture.SetActive(on);
         if (on)

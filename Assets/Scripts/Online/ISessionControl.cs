@@ -8,6 +8,12 @@ public interface ISessionControl
 {
     bool IsRunning { get; }
 
+    /// <summary>
+    /// Whether Leave ended the session and it hasn't finished stopping yet (OnlineSession.Stopping): a new one can't start
+    /// until it has
+    /// </summary>
+    bool Stopping { get; }
+
     /// <summary>Hosts a session. False when it can't start</summary>
     bool Host();
 

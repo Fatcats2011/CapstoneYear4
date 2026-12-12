@@ -9,7 +9,8 @@ using UnityEngine.UI;
 /// <summary>
 /// Skipping a cutscene (CutsceneManager opens it with each cutscene). A second in (SkipHold.SHOW_AFTER) the prompt
 /// "HOLD A TO SKIP n/m" shows; each player on this machine holds A for half a second to vote (a fresh press: an A
-/// held from the loading screen doesn't count). The rules are SkipVote's.
+/// held from the loading screen doesn't count), with a ring filling round A as on the Dispatch board's held prompts. The
+/// rules are SkipVote's.
 /// - Locally, and on the host online, it decides: once everyone still in has voted, the cutscene ends (Skip, once).
 ///   The host shares the count with every machine.
 /// - An online client sends its players' votes to the host and shows the host's count; the host's next state ends the
@@ -133,10 +134,15 @@ public class CutsceneSkip : MonoBehaviour
 
         elapsed += deltaTime;
         bool shown = elapsed >= SkipHold.SHOW_AFTER;
+        float furthest = 0f;
+        bool counted = false;
         foreach (KeyValuePair<int, SkipHold> hold in holds)
         {
-            if (!hold.Value.Tick(Pressed(hold.Key), deltaTime, shown))
+            bool done = hold.Value.Tick(Pressed(hold.Key), deltaTime, shown);
+            furthest = Mathf.Max(furthest, hold.Value.Progress);
+            if (!done)
                 continue;
+            counted = true;
             if (decides)
                 vote.Vote(hold.Key);
             else
@@ -167,6 +173,27 @@ public class CutsceneSkip : MonoBehaviour
             }
         }
         ShowPrompt();
+        ShowRing(furthest, deltaTime, counted);
+    }
+
+    // The ring round the prompt's button, as on the Dispatch board's held prompts (HoldRing): this machine's players'
+    // furthest hold; a hold that counted pops it
+    void ShowRing(float progress, float deltaTime, bool counted)
+    {
+        Transform button = prompt != null && prompt.activeInHierarchy ? prompt.transform.Find("Button") : null;
+        if (button == null)
+            return;
+        HoldRing ring = button.GetComponent<HoldRing>();
+        if (ring == null)
+        {
+            if (progress <= 0f && !counted)
+                return; // made the first time it's held
+            ring = HoldRing.Attach((RectTransform)button);
+        }
+        if (counted)
+            ring.Pop();
+        else
+            ring.Show(progress, deltaTime);
     }
 
     // Host: another machine's player voted (OnlineCutsceneSkip checked it's their own seat)

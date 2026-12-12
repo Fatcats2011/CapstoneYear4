@@ -1,5 +1,20 @@
 using System;
 
+/// <summary>Why Steam didn't let this machine into a lobby, as far as it says</summary>
+public enum LobbyRefusal
+{
+    /// <summary>No reason known (or it was entered)</summary>
+    Unknown,
+    /// <summary>The lobby doesn't exist any more</summary>
+    Gone,
+    /// <summary>Its host closed it: the game left the menus, its match has started (OnlineLobby.ShowState)</summary>
+    Closed,
+    /// <summary>Its member cap is reached</summary>
+    Full,
+    /// <summary>This user is banned from it</summary>
+    Banned
+}
+
 /// <summary>
 /// Lobbies where friends meet before an online match: Steam's in the game (SteamLobbyService), a fake in tests. Every
 /// answer comes back through an event, maybe much later. See docs/online.md
@@ -33,6 +48,18 @@ public interface ILobbyService
 
     /// <summary>Who owns a lobby (a Steam ID), or 0 when it's unknown</summary>
     ulong Owner(ulong lobby);
+
+    /// <summary>
+    /// How many Steam users are in a lobby now, connected to its host's session or not (0 when it's unknown): live for a
+    /// lobby this machine is in, as the last search saw it for one it found
+    /// </summary>
+    int MemberCount(ulong lobby);
+
+    /// <summary>Why the last enter of a lobby failed (Unknown when Steam didn't say, or it was entered)</summary>
+    LobbyRefusal WhyNotEntered(ulong lobby);
+
+    /// <summary>Whether a Steam user is this player's Steam friend (false without Steam)</summary>
+    bool IsFriend(ulong steamId);
 
     void SetJoinable(ulong lobby, bool joinable);
 

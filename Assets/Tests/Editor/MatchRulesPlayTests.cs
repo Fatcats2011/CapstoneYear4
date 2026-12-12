@@ -52,7 +52,7 @@ namespace DoA.Tests
             deadline = Time.realtimeSinceStartup + 10;
             while (PlayerInstantiate.Instance.PlayerCount < 1 && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            HouseRules.Current = new HouseRules(MatchLength.Short, true, false);
+            HouseRules.Current = new HouseRules(MatchLength.Short, true, false, false); // no local CPU drivers (LocalBots): the player alone
 
             // Into a match the quick way: a rematch skips the loading screen's A and the tutorial
             GameManager.Instance.SetGameState(GameState.PlayerSelect);
@@ -104,7 +104,7 @@ namespace DoA.Tests
             deadline = Time.realtimeSinceStartup + 10;
             while (PlayerInstantiate.Instance.PlayerCount < 1 && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            HouseRules.Current = new HouseRules(MatchLength.Short, true, false, true, GameMode.Standard, 6);
+            HouseRules.Current = new HouseRules(MatchLength.Short, true, false, false, GameMode.Standard, 6);
 
             GameManager.Instance.SetGameState(GameState.PlayerSelect);
             SceneFlow.Current.Rematch();
@@ -144,7 +144,7 @@ namespace DoA.Tests
             deadline = Time.realtimeSinceStartup + 10;
             while (PlayerInstantiate.Instance.PlayerCount < 1 && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            HouseRules.Current = new HouseRules(MatchLength.Normal, false, true, true, GameMode.GoldRush);
+            HouseRules.Current = new HouseRules(MatchLength.Normal, false, true, false, GameMode.GoldRush);
 
             GameManager.Instance.SetGameState(GameState.PlayerSelect);
             SceneFlow.Current.Rematch();
@@ -186,7 +186,7 @@ namespace DoA.Tests
             deadline = Time.realtimeSinceStartup + 10;
             while (PlayerInstantiate.Instance.PlayerCount < 1 && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            HouseRules.Current = new HouseRules(MatchLength.Normal, true, true, true, GameMode.Standard, 1);
+            HouseRules.Current = new HouseRules(MatchLength.Normal, true, true, false, GameMode.Standard, 1);
 
             GameManager.Instance.SetGameState(GameState.PlayerSelect);
             SceneFlow.Current.Rematch();

@@ -152,5 +152,81 @@ namespace DoA.Tests
             Assert.AreEqual(golden[0].transform.position, mine.transform.position, "this machine's player");
             Assert.AreEqual(new Vector3(50f, 5f, 50f), theirs.transform.position, "its own machine places it");
         }
+
+        // The main map's lanes and their nearest city points (Design Scene(Main)): every lane's nearest is the same point
+        static readonly Vector3?[] MAP_LANES =
+        {
+            new Vector3(16.6f, 2f, -417.1f), new Vector3(28.6f, 2f, -417.1f), new Vector3(41.1f, 2f, -417.1f), new Vector3(53.2f, 2f, -417.1f)
+        };
+        static readonly Vector3[] MAP_POINTS =
+        {
+            new Vector3(-24.4f, 3f, -61.1f), new Vector3(100.5f, 3f, -59.1f), new Vector3(48.9f, 3f, -51.3f),
+            new Vector3(72f, 3f, -52.3f), new Vector3(35.8f, 3f, -49.9f), new Vector3(7.1f, 3f, -49.9f)
+        };
+
+        // Playtest, 2026-12-11: online every player started on the same city point ("on my friend's head")
+        [Test]
+        public void CityStarts_EverySeatGetsItsOwnPoint()
+        {
+            int[] starts = SpawnManager.CityStarts(MAP_LANES, MAP_POINTS, SpawnManager.START_APART);
+
+            CollectionAssert.AllItemsAreUnique(starts);
+            CollectionAssert.DoesNotContain(starts, -1);
+            Assert.AreEqual(0, starts[0], "seat 1 takes the point nearest its lane");
+        }
+
+        [Test]
+        public void CityStarts_PointsAreApart()
+        {
+            int[] starts = SpawnManager.CityStarts(MAP_LANES, MAP_POINTS, SpawnManager.START_APART);
+
+            for (int a = 0; a < starts.Length; a++)
+                for (int b = a + 1; b < starts.Length; b++)
+                    Assert.GreaterOrEqual(Vector3.Distance(MAP_POINTS[starts[a]], MAP_POINTS[starts[b]]), SpawnManager.START_APART,
+                        "seats " + (a + 1) + " and " + (b + 1));
+        }
+
+        [Test]
+        public void CityStarts_TheSameWhoeverIsSeated()
+        {
+            // Every machine works it out over all four seats: one machine's seats 2 and 4, another's seat 1, agree
+            int[] first = SpawnManager.CityStarts(MAP_LANES, MAP_POINTS, SpawnManager.START_APART);
+            int[] again = SpawnManager.CityStarts(MAP_LANES, MAP_POINTS, SpawnManager.START_APART);
+
+            CollectionAssert.AreEqual(first, again);
+        }
+
+        [Test]
+        public void CityStarts_TooCloseEverywhere_StillDistinctPoints()
+        {
+            Vector3?[] lanes = { Vector3.zero, Vector3.zero, Vector3.zero };
+            Vector3[] points = { new Vector3(1f, 0f, 0f), new Vector3(2f, 0f, 0f), new Vector3(3f, 0f, 0f) };
+
+            int[] starts = SpawnManager.CityStarts(lanes, points, 10f);
+
+            CollectionAssert.AreEquivalent(new[] { 0, 1, 2 }, starts, "none far enough apart: the nearest free one each");
+        }
+
+        [Test]
+        public void CityStarts_SkipsACloseOneForOneApart()
+        {
+            Vector3?[] lanes = { Vector3.zero, Vector3.zero };
+            Vector3[] points = { new Vector3(1f, 0f, 0f), new Vector3(2f, 0f, 0f), new Vector3(30f, 0f, 0f) };
+
+            int[] starts = SpawnManager.CityStarts(lanes, points, 10f);
+
+            CollectionAssert.AreEqual(new[] { 0, 2 }, starts, "the second seat passes the point touching the first's");
+        }
+
+        [Test]
+        public void CityStarts_MorePlayersThanPoints_LastHasNone()
+        {
+            Vector3?[] lanes = { Vector3.zero, Vector3.zero, null };
+            Vector3[] points = { new Vector3(1f, 0f, 0f) };
+
+            int[] starts = SpawnManager.CityStarts(lanes, points, 10f);
+
+            CollectionAssert.AreEqual(new[] { 0, -1, -1 }, starts);
+        }
     }
 }

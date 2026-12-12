@@ -174,8 +174,16 @@ public class SteamFeatures : MonoBehaviour
     void Earn(Feat feat)
     {
         Earned?.Invoke(feat.Seat, feat.Achievement);
-        if (!GameAuthority.IsOnline)
+        // Locally every seat is this PC's Steam user, except a CPU driver's: it earns none (LocalBots)
+        if (!GameAuthority.IsOnline && !IsBotSeat(feat.Seat))
             Unlock(feat.Achievement);
+    }
+
+    static bool IsBotSeat(int seat)
+    {
+        PlayerInstantiate players = PlayerInstantiate.Instance;
+        PlayerSlot slot = players != null && seat >= 0 && seat < Constants.MAX_PLAYERS ? players.Roster[seat] : null;
+        return slot != null && slot.IsBot;
     }
 
     void ShowPresence(GameState state)

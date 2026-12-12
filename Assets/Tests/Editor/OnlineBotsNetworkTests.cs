@@ -128,5 +128,38 @@ namespace DoA.Tests
             host.Leave();
             yield return null;
         }
+
+        // A rematch after a human left (here: the bots all gone) tops the empty seats up again, and a rematch with the bots
+        // still seated adds none
+        [UnityTest]
+        public IEnumerator Rematch_TopsTheEmptySeatsUpWithBots_AndNeverDoublesThemUp()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode(); // only a test itself may yield this
+            yield return StartAlone(true);
+
+            float deadline = Time.realtimeSinceStartup + LOADING;
+            while (!(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == GAME && State() == GameState.MainLoop)
+                && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.AreEqual(4, host.PlayersIn, "the first match is full");
+
+            host.RemoveBots(); // the seats of people who left
+            yield return new WaitForSeconds(1f);
+            Assert.AreEqual(1, host.PlayersIn, "short-handed");
+
+            SceneFlow.Current.Rematch();
+            deadline = Time.realtimeSinceStartup + 10;
+            while (host.PlayersIn < 4 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.AreEqual(4, host.PlayersIn, "the rematch tops up to four");
+
+            // Another rematch with the bots seated: nothing is added
+            SceneFlow.Current.Rematch();
+            yield return new WaitForSeconds(2f);
+            Assert.AreEqual(4, host.PlayersIn, "no bot doubles up");
+            host.Leave();
+            yield return null;
+        }
     }
 }

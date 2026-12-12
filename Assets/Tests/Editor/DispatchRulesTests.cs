@@ -16,6 +16,42 @@ public class DispatchRulesTests
         return new TicketState { Seat = seat, Taken = taken, Ready = ready, Name = "x" };
     }
 
+    [TestCase(0.565f)]
+    [TestCase(0.5f)]
+    [TestCase(0.42f)]
+    [TestCase(0.7f)]
+    public void CustomizeCrop_CentresOnTheGhost(float ghostCentre)
+    {
+        Rect crop = DispatchRules.CustomizeCrop(ghostCentre);
+
+        Assert.AreEqual(ghostCentre, crop.center.x, 1e-5f, "the ghost is in the middle of the card's picture");
+        Assert.AreEqual(DispatchRules.CustomizeCrop(0).width, crop.width, 1e-6f, "same size crop");
+        Assert.AreEqual(DispatchRules.CustomizeCrop(0).y, crop.y, 1e-6f);
+    }
+
+    [TestCase(0.1f)]
+    [TestCase(0.95f)]
+    public void CustomizeCrop_NearAnEdge_StaysInsideThePicture(float ghostCentre)
+    {
+        Rect crop = DispatchRules.CustomizeCrop(ghostCentre);
+
+        Assert.That(crop.xMin, Is.GreaterThanOrEqualTo(0f));
+        Assert.That(crop.xMax, Is.LessThanOrEqualTo(1f + 1e-6f));
+    }
+
+    [Test]
+    public void CustomizeCrop_Unmeasured_KeepsTheDefault()
+    {
+        Assert.AreEqual(DispatchRules.CustomizeCrop(0), DispatchRules.CustomizeCrop(float.NaN));
+        Assert.AreEqual(DispatchRules.CUSTOMIZE_GHOST_CENTRE, DispatchRules.CustomizeCrop(0).center.x, 1e-5f);
+    }
+
+    [Test]
+    public void GhostCentre_IsTheMiddleOfItsEdges()
+    {
+        Assert.AreEqual(0.4f, DispatchRules.GhostCentre(0.3f, 0.5f), 1e-6f);
+    }
+
     [Test]
     public void Tickets_EmptyInput_FourFreeSeats()
     {

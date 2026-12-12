@@ -423,8 +423,58 @@ namespace DoA.Tests
                 Assert.IsFalse(match.Searching);
 
                 ui.LeftShoulderEvent.Invoke(true);
+                menu.TickFindHold(HoldRule.FIND_HOLD * 0.5f);
+                Assert.IsFalse(match.Searching, "not until it's been held");
+                Assert.Greater(menu.FindHoldProgress, 0f, "the ring fills while held");
 
-                Assert.IsTrue(match.Searching, "L1 starts a search");
+                menu.TickFindHold(HoldRule.FIND_HOLD);
+
+                Assert.IsTrue(match.Searching, "L1 held starts a search");
+                Assert.AreEqual(0f, menu.FindHoldProgress, "the hold is done");
+            }
+            finally
+            {
+                EndHosting();
+            }
+        }
+
+        [Test]
+        public void Online_A_IsHeldToReady_AndLettingGoEarlyDoesNothing()
+        {
+            try
+            {
+                HostOnline(fill: false);
+
+                ui.SouthFaceEvent.Invoke(true);
+                menu.TickReadyHold(HoldRule.READY_HOLD * 0.5f);
+                Assert.IsFalse((bool)Get(menu, "readiedUp"), "a tap doesn't ready");
+                Assert.Greater(menu.ReadyHoldProgress, 0f, "the ring fills while A is held");
+
+                ui.SouthReleaseEvent.Invoke();
+                menu.TickReadyHold(HoldRule.READY_HOLD);
+                Assert.IsFalse((bool)Get(menu, "readiedUp"), "let go early, nothing happens");
+                Assert.AreEqual(0f, menu.ReadyHoldProgress, "the ring drains");
+            }
+            finally
+            {
+                EndHosting();
+            }
+        }
+
+        [Test]
+        public void Online_LeftShoulder_LetGoEarly_DoesNotFind()
+        {
+            try
+            {
+                HostOnline(fill: false);
+
+                ui.LeftShoulderEvent.Invoke(true);
+                menu.TickFindHold(HoldRule.FIND_HOLD * 0.9f);
+                ui.LeftShoulderReleaseEvent.Invoke();
+                menu.TickFindHold(HoldRule.FIND_HOLD);
+
+                Assert.IsFalse(match.Searching, "a tap or a short hold does nothing");
+                Assert.AreEqual(0f, menu.FindHoldProgress, "the ring drains");
             }
             finally
             {
@@ -441,6 +491,7 @@ namespace DoA.Tests
                 GameAuthority.Role = NetworkRole.Offline;
 
                 ui.LeftShoulderEvent.Invoke(true);
+                menu.TickFindHold(HoldRule.FIND_HOLD * 2f);
 
                 Assert.IsFalse(match.Searching, "no search offline");
             }
@@ -457,6 +508,7 @@ namespace DoA.Tests
             {
                 HostOnline(fill: false);
                 ui.LeftShoulderEvent.Invoke(true);
+                menu.TickFindHold(HoldRule.FIND_HOLD * 2f);
                 Assert.IsTrue(match.Searching);
                 Set(menu, "readiedUp", true);
 

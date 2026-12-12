@@ -24,11 +24,11 @@ public struct OrderChange : INetworkSerializable
     public bool Flag;
     /// <summary>Drop: the order in the second slot (OrderBook.NONE when it's empty)</summary>
     public int Order2;
-    /// <summary>Drop: where the first order lands</summary>
+    /// <summary>Drop: where the first order lands. SpawnLode: its pickup</summary>
     public Vector3 Spot;
     /// <summary>Drop: how high the first order flies first</summary>
     public float Height;
-    /// <summary>Drop: where the second order lands</summary>
+    /// <summary>Drop: where the second order lands. SpawnLode: its drop-off</summary>
     public Vector3 Spot2;
     /// <summary>Drop: how high the second order flies first</summary>
     public float Height2;
@@ -39,10 +39,10 @@ public struct OrderChange : INetworkSerializable
         return new OrderChange { Kind = OrderChangeKind.Spawn, Order = order, Seat = -1, Seat2 = -1, Flag = addToActive };
     }
 
-    /// <summary>The order appears at its pickup as Gold Rush's Mother Lode</summary>
-    public static OrderChange SpawnLode(int order, bool addToActive)
+    /// <summary>The order appears as Gold Rush's Mother Lode at a pickup (Spot), to be delivered to a drop-off (Spot2): the host's picks</summary>
+    public static OrderChange SpawnLode(int order, bool addToActive, Vector3 pickup, Vector3 dropoff)
     {
-        return new OrderChange { Kind = OrderChangeKind.SpawnLode, Order = order, Seat = -1, Seat2 = -1, Flag = addToActive };
+        return new OrderChange { Kind = OrderChangeKind.SpawnLode, Order = order, Seat = -1, Seat2 = -1, Flag = addToActive, Spot = pickup, Spot2 = dropoff };
     }
 
     /// <summary>The Mother Lode's carrier (their seat) spills a nugget here. Order is the nugget's id, not an order's key</summary>
@@ -117,8 +117,9 @@ public struct OrderChange : INetworkSerializable
         switch (Kind)
         {
             case OrderChangeKind.Spawn:
-            case OrderChangeKind.SpawnLode:
                 return Kind + " " + Order + (Flag ? " (active)" : "");
+            case OrderChangeKind.SpawnLode:
+                return Kind + " " + Order + (Flag ? " (active)" : "") + " from " + Spot + " to " + Spot2;
             case OrderChangeKind.Pickup:
             case OrderChangeKind.Deliver:
                 return Kind + " " + Order + " seat " + Seat;

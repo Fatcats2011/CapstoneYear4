@@ -26,6 +26,21 @@ public enum GlyphStyle
 /// </summary>
 public static class GlyphRules
 {
+    /// <summary>
+    /// A face button's name for a written hint line, for the device in use: a pad's ("Y / Triangle"), or the keyboard
+    /// key that does the same ("Tab"). face is north, east or south (strings button.face.pad / .key)
+    /// </summary>
+    public static string HintName(string face, GlyphStyle style)
+    {
+        return Loc.Get("button." + face + (style == GlyphStyle.Keyboard ? ".key" : ".pad"));
+    }
+
+    /// <summary>HintName for the device used last (LastDevice)</summary>
+    public static string HintName(string face)
+    {
+        return HintName(face, StyleFor(LastDevice.Current));
+    }
+
     public static GlyphStyle StyleFor(InputDevice device)
     {
         switch (device)
@@ -123,6 +138,7 @@ public class ButtonGlyph : MonoBehaviour
 
     Image image;
     PlayerInput player;
+    PlayerInput followed;   // a player this prompt follows though it isn't in their hierarchy (Follow)
 
     public GlyphStyle Shown { get; private set; }
 
@@ -142,7 +158,7 @@ public class ButtonGlyph : MonoBehaviour
 
     void OnEnable()
     {
-        player = GetComponentInParent<PlayerInput>();
+        player = followed != null ? followed : GetComponentInParent<PlayerInput>();
         if (player != null)
         {
             player.onControlsChanged += OnControlsChanged;
@@ -161,6 +177,22 @@ public class ButtonGlyph : MonoBehaviour
         if (player != null)
             player.onControlsChanged -= OnControlsChanged;
         LastDevice.Changed -= Show;
+    }
+
+    /// <summary>
+    /// Follows one player's device though the prompt isn't in their hierarchy (a screen overlay over their view: the
+    /// spectator's NEXT PLAYER)
+    /// </summary>
+    internal void Follow(PlayerInput input)
+    {
+        if (input == null)
+            return;
+        bool on = isActiveAndEnabled;
+        if (on)
+            OnDisable();
+        followed = input;
+        if (on)
+            OnEnable();
     }
 
     /// <summary>Shows the device in use again: its art was just set (ButtonGlyphs)</summary>

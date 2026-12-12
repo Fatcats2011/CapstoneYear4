@@ -1,3 +1,4 @@
+using UnityEngine;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -53,6 +54,9 @@ public class SkipHold
     bool armed; // the button was seen up while the prompt showed
     float held;
     bool done;
+
+    /// <summary>How far through the hold it is, 0 to 1 (the prompt's ring); 0 before a fresh press and once it counted</summary>
+    public float Progress { get { return done || !armed ? 0f : Mathf.Clamp01(held / HOLD); } }
 
     /// <summary>One frame of the player's A: true once, the frame the hold completes</summary>
     public bool Tick(bool pressed, float deltaTime, bool promptShown)

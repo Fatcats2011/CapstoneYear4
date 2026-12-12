@@ -38,6 +38,7 @@ public class Scoreboard : MonoBehaviour
     internal const float TAPER = 0.3f; // how much shorter the row's right end is than its left
     internal const float TIP = 22f;    // how far the right end's slanted cut leans
     const int BANNER_DETAIL = 2;       // the row's shape is drawn at this many pixels per reference pixel
+    internal const float GO_CLEAR = 1.2f; // a board in the screen's centre waits this long after GO!, which shows there
     const float SLIDE_SPEED = 10f;   // how quickly a row reaches its place (1 / seconds, roughly)
     const float FLAME_FPS = 14f;
     const float SEAT_BADGE = 30f;   // colourblind mode's badges
@@ -51,7 +52,9 @@ public class Scoreboard : MonoBehaviour
     const float GAIN_TOP = 2f;       // its gap from the row's top edge
 
     static readonly Color INK = new Color(0.06f, 0.05f, 0.08f, 1f);
-    static readonly Color PAPER = new Color(1f, 1f, 1f, 0.2f); // mostly see through
+    // The game's purple card (GameCard), dark and a little see-through so the board doesn't hide the road behind it
+    static readonly Color PAPER = new Color(0.24f, 0.14f, 0.38f, 0.78f);
+    static readonly Color WORDS = Color.white;
     static readonly Color INFECTED_TINT = new Color(1f, 0.35f, 0.35f, 1f); // over an infected player's picture
     const float OUT_FADE = 0.55f;                                          // how solid an eliminated player's row is
 
@@ -197,6 +200,12 @@ public class Scoreboard : MonoBehaviour
             Destroy(portraits.gameObject);
         if (instance == this)
             instance = null;
+    }
+
+    /// <summary>A board in the middle of the screen keeps out of the way of the countdown's 3, 2, 1, GO! (drawn there too)</summary>
+    internal static bool UnderCountdown(BoardLayout layout, float now, float drivingFrom)
+    {
+        return layout.Anchor == new Vector2(0.5f, 0.5f) && now < drivingFrom + GO_CLEAR;
     }
 
     /// <summary>The states the board shows in: the match's driving</summary>
@@ -502,7 +511,9 @@ public class Scoreboard : MonoBehaviour
         bool showing = ShowsIn(state);
         if (showing)
             KeepRowsFor(players.Roster, layout, StripGap(boardScale));
-        canvas.enabled = showing && rows.Count > 0;
+        // Not over a cutscene: the opening one plays with the game already in MainLoop under it (SpawnManager)
+        canvas.enabled = showing && rows.Count > 0 && !CameraBudget.CoveredNow()
+            && !UnderCountdown(layout, Time.time, PlayerInstantiate.DrivingFrom);
         if (!canvas.enabled)
             return;
 
@@ -625,6 +636,10 @@ public class Scoreboard : MonoBehaviour
                 return PlayerNames.Shown(online.Name, seat);
             return PlayerNames.Fallback(seat);
         }
+        // A local CPU driver's name fits its personality, as online (LocalBots)
+        string bot = OnlineGame.Playing == null ? LocalBots.NameOf(seat) : null;
+        if (bot != null && roster[seat] != null && roster[seat].IsBot)
+            return PlayerNames.Shown(bot, seat);
         if (OnlineGame.Playing == null && seat == FirstLocalSeat(roster))
         {
             string mine = PlayerNames.Clean(SteamNames.Mine());
@@ -756,7 +771,8 @@ public class Scoreboard : MonoBehaviour
                 nameText = Label(rect, "Name", x, NAME_WIDTH, 28f, FontStyles.Bold);
                 x += NAME_WIDTH;
             }
-            moneyText = Label(rect, "Money", x, MONEY_WIDTH, 26f, FontStyles.Normal);
+            moneyText = Label(rect, "Money", x, MONEY_WIDTH, 30f, FontStyles.Normal);
+            moneyText.color = GameCard.GOLD;
             // The "+$" of a recent gain: small, in the top of the money column, over the number, so the row doesn't grow
             gainText = Label(rect, "Money Gain", x, MONEY_WIDTH, GAIN_SIZE, FontStyles.Bold);
             gainText.rectTransform.sizeDelta = new Vector2(MONEY_WIDTH - PAD, GAIN_HEIGHT);
@@ -901,7 +917,7 @@ public class Scoreboard : MonoBehaviour
             {
                 if (nameText.fontStyle != style)
                     nameText.fontStyle = style;
-                Color nameColour = infected ? ModeIcons.RED : INK;
+                Color nameColour = infected ? ModeIcons.RED : WORDS;
                 if (nameText.color != nameColour)
                     nameText.color = nameColour;
             }
@@ -1004,12 +1020,17 @@ public class Scoreboard : MonoBehaviour
 
         static TMP_Text Label(RectTransform row, string name, float x, float width, float size, FontStyles style)
         {
-            TMP_Text text = ResolutionRow.Text(row, name, null, size, TextAlignmentOptions.MidlineLeft, new Vector2(0f, 0.5f), Vector2.zero, width);
+            // Bangers, white with a dark edge, as every other card in the game (GameCard)
+            TMP_Text text = GameCard.Words(row, name, size, WORDS);
+            text.alignment = TextAlignmentOptions.MidlineLeft;
+            text.enableWordWrapping = false;
             RectTransform rect = text.rectTransform;
+            rect.pivot = new Vector2(0f, 0.5f);
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 0.5f);
             rect.anchoredPosition = new Vector2(x, 0f);
             rect.sizeDelta = new Vector2(width - PAD, ROW_HEIGHT);
-            text.color = INK;
+            text.outlineWidth = 0.2f;
+            text.outlineColor = INK;
             text.fontStyle = style;
             text.enableAutoSizing = true;
             text.fontSizeMin = size * 0.55f;

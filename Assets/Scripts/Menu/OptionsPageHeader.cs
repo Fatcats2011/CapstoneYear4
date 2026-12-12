@@ -32,13 +32,13 @@ public class OptionsPageHeader : MonoBehaviour
     /// Builds the header across the top of the screen, this far below its top edge, in the screen's look. It hangs from
     /// the edge: the canvas matches the screen's width, so a wide screen has less height to show
     /// </summary>
-    public static OptionsPageHeader Create(RectTransform screen, TMP_Text style, string[] names, float belowTop)
+    public static OptionsPageHeader Create(RectTransform screen, TMP_Text style, string[] names, float belowTop, float right = 0f)
     {
         GameObject holder = new GameObject("Page Header", typeof(RectTransform));
         RectTransform rect = holder.GetComponent<RectTransform>();
         rect.SetParent(screen, false);
         rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
-        rect.anchoredPosition = new Vector2(0f, -belowTop);
+        rect.anchoredPosition = new Vector2(right, -belowTop);
 
         OptionsPageHeader header = holder.AddComponent<OptionsPageHeader>();
         header.names = names;

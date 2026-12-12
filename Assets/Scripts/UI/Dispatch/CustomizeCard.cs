@@ -38,6 +38,7 @@ public class CustomizeCard : MonoBehaviour
     Row colourRow, hatRow;
     ButtonGlyph doneGlyph;
     InputDevice glyphFor;
+    bool measured;  // the crop is centred on the ghost as the preview now has it
 
     /// <summary>The words each row shows now (tests)</summary>
     internal string ColourShown { get { return colourRow.Name.text; } }
@@ -101,6 +102,57 @@ public class CustomizeCard : MonoBehaviour
         hatRow = BuildRow(content, "Hat", "dispatch.hat");
 
         BuildDone(content);
+    }
+
+    /// <summary>
+    /// How far across the preview the ghost's middle is (0 to 1): the preview camera's view of the ghost's bounds, for
+    /// the player whose camera draws into this picture. NaN when it can't be found or the ghost isn't in front of it
+    /// (then the crop keeps its default)
+    /// </summary>
+    internal static float GhostCentreOf(Texture preview)
+    {
+        if (preview == null)
+            return float.NaN;
+        foreach (PlayerCameraResizer view in FindObjectsByType<PlayerCameraResizer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            Camera camera = view.PlayerRenderCamera;
+            if (camera == null || camera.targetTexture != preview)
+                continue;
+            SkinnedMeshRenderer ghost = GhostOf(view.transform);
+            if (ghost == null)
+                return float.NaN;
+            Bounds box = ghost.bounds;
+            float left = float.MaxValue, right = float.MinValue;
+            for (int corner = 0; corner < 8; corner++)
+            {
+                Vector3 point = box.center + Vector3.Scale(box.extents,
+                    new Vector3((corner & 1) == 0 ? -1f : 1f, (corner & 2) == 0 ? -1f : 1f, (corner & 4) == 0 ? -1f : 1f));
+                Vector3 seen = camera.WorldToViewportPoint(point);
+                if (seen.z <= 0f)
+                    return float.NaN;
+                left = Mathf.Min(left, seen.x);
+                right = Mathf.Max(right, seen.x);
+            }
+            return DispatchRules.GhostCentre(left, right);
+        }
+        return float.NaN;
+    }
+
+    // The ghost's skinned mesh under a player's view (its avatar, or the view itself)
+    static SkinnedMeshRenderer GhostOf(Transform view)
+    {
+        for (Transform at = view; at != null && at.parent != null; at = at.parent)
+        {
+            Transform ghost = at.Find(ScooterLook.GHOST);
+            if (ghost != null)
+                return ghost.GetComponent<SkinnedMeshRenderer>();
+        }
+        foreach (SkinnedMeshRenderer skin in view.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            if (skin.name == "Player_Model")
+                return skin;
+        }
+        return null;
     }
 
     /// <summary>The ghost's picture's size on the card for a crop of the 16:9 preview: PICTURE_WIDTH wide, as tall as its shape</summary>
@@ -190,11 +242,17 @@ public class CustomizeCard : MonoBehaviour
         if (!open)
         {
             glyphFor = null;
+            measured = false;
             return;
         }
 
-        if (picture.texture != preview)
+        // Centred on the ghost where the preview camera really has it (measured as the picture changes or the card opens)
+        if (picture.texture != preview || !measured)
+        {
             picture.texture = preview;
+            picture.uvRect = DispatchRules.CustomizeCrop(GhostCentreOf(preview));
+            measured = true;
+        }
 
         PlayerColorInformationSO colour = OnlineGame.Pick(choices.Colours, choices.ColourIndex);
         PlayerHatInformationSO hat = OnlineGame.Pick(choices.Hats, choices.HatIndex);

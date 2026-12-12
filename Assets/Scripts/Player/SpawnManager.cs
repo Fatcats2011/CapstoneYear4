@@ -70,27 +70,118 @@ public class SpawnManager : SingletonMonobehaviour<SpawnManager>
         gameManager.SetGameState(GameState.MainLoop);
     }
 
+    /// <summary>
+    /// How far apart (metres) two seats' city starting points should be: no two scooters start touching. A seat takes
+    /// the nearest free point to its lane at least this far from those taken; with none, the nearest free one
+    /// </summary>
+    internal const float START_APART = 10f;
+
     ///<summary>
     /// Puts this machine's players on their starting spawn points: the start of their seat's tutorial lane. A rematch
-    /// skips the tutorial, whose area goes at the first wave: there each player starts in the city, on the respawn
-    /// point nearest their lane
+    /// skips the tutorial, whose area goes at the first wave: there each player starts in the city, on a respawn point
+    /// near their lane (CityStarts). A CPU driver always starts in the city: it skips the tutorial
     ///</summary>
     public void PlacePlayersAtStart()
     {
+        // Every seat's city point, the same on every machine: each machine places only its own players (and the host its
+        // bots), so a point taken on one machine can't be seen on another. Online every player once started on the same
+        // point (playtest, 2026-12-11: "every game I spawned on my friend's head")
+        RespawnPoint[] points = RespawnManager.Instance != null ? RespawnManager.Instance.Points : null;
+        int[] city = points != null && points.Length > 0 ? CityStarts(LanePositions(), PointPositions(points), START_APART) : null;
+
         // Each machine places its own players (and the host its bots): online, another machine's scooter is where its owner puts it
         foreach (PlayerSlot player in playerInstantiate.Roster.SimulatedHere)
         {
             GameObject lane = SpawnPoint(player.Index, gameSpawnPositions, null);
-            RespawnPoint city = TutorialManager.Skipping && lane != null && RespawnManager.Instance != null
-                ? RespawnManager.Instance.GetRespawnPoint(lane.transform.position) : null;
-            if (city == null)
+            bool inCity = TutorialManager.Skipping || player.IsBot;
+            int index = inCity && city != null && player.Index < city.Length ? city[player.Index] : -1;
+            if (index < 0)
             {
                 PlacePlayer(player, lane);
                 continue;
             }
-            city.HoldFor(1f); // the next player gets another point
-            PlacePlayer(player, city.PlayerSpawn, city.PlayerFacing);
+            RespawnPoint start = points[index];
+            start.HoldFor(1f); // nobody rising from a fall takes it at once
+            PlacePlayer(player, start.PlayerSpawn, start.PlayerFacing);
         }
+    }
+
+    // Every seat's tutorial lane start, by seat (null: the seat has none)
+    Vector3?[] LanePositions()
+    {
+        Vector3?[] lanes = new Vector3?[Constants.MAX_PLAYERS];
+        for (int seat = 0; seat < lanes.Length; seat++)
+        {
+            GameObject lane = SpawnPoint(seat, gameSpawnPositions, null);
+            if (lane != null)
+                lanes[seat] = lane.transform.position;
+        }
+        return lanes;
+    }
+
+    static Vector3[] PointPositions(RespawnPoint[] points)
+    {
+        Vector3[] positions = new Vector3[points.Length];
+        for (int i = 0; i < points.Length; i++)
+            positions[i] = points[i] != null ? points[i].PlayerSpawn : new Vector3(float.NaN, float.NaN, float.NaN);
+        return positions;
+    }
+
+    /// <summary>
+    /// Each seat's starting point in the city (an index into points, -1 for a seat with no lane or no point left). Seats
+    /// claim in seat order, every seat whether taken or not, so every machine works out the same: each takes the free
+    /// point nearest its lane that is at least apart from those already taken, else the nearest free one. A point with
+    /// a NaN position (missing) is never taken
+    /// </summary>
+    public static int[] CityStarts(Vector3?[] lanes, Vector3[] points, float apart)
+    {
+        int[] starts = new int[lanes.Length];
+        List<Vector3> taken = new List<Vector3>();
+        HashSet<int> used = new HashSet<int>();
+        for (int seat = 0; seat < lanes.Length; seat++)
+        {
+            starts[seat] = -1;
+            if (lanes[seat] == null)
+                continue;
+
+            Vector3 lane = lanes[seat].Value;
+            int spaced = -1, any = -1;
+            float spacedDist = float.MaxValue, anyDist = float.MaxValue;
+            for (int i = 0; i < points.Length; i++)
+            {
+                if (used.Contains(i) || float.IsNaN(points[i].x))
+                    continue;
+                float dist = Vector3.Distance(lane, points[i]);
+                if (dist < anyDist)
+                {
+                    any = i;
+                    anyDist = dist;
+                }
+                if (dist < spacedDist && FarFromAll(points[i], taken, apart))
+                {
+                    spaced = i;
+                    spacedDist = dist;
+                }
+            }
+
+            int pick = spaced >= 0 ? spaced : any;
+            if (pick < 0)
+                continue;
+            starts[seat] = pick;
+            used.Add(pick);
+            taken.Add(points[pick]);
+        }
+        return starts;
+    }
+
+    static bool FarFromAll(Vector3 point, List<Vector3> taken, float apart)
+    {
+        foreach (Vector3 other in taken)
+        {
+            if (Vector3.Distance(point, other) < apart)
+                return false;
+        }
+        return true;
     }
 
     ///<summary>

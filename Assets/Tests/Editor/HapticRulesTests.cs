@@ -61,6 +61,17 @@ namespace DoA.Tests
             }
         }
 
+        // Knocking a bin or a can over is felt, very faintly: fainter than a scrape, under everything (playtest, 2026-12-11)
+        [Test]
+        public void AKick_IsFainterThanAScrape_AndUnderEverything()
+        {
+            HapticPattern kick = HapticRules.Pattern(HapticKind.Kick);
+            HapticStep scrape = HapticRules.Pattern(HapticKind.Scrape).Steps[0];
+            Assert.Less(kick.Steps[0].Low + kick.Steps[0].High, scrape.Low + scrape.High);
+            Assert.AreEqual(HapticRules.PRIORITY_TICK, kick.Priority);
+            Assert.Greater(kick.MinGap, 0f, "a run of cans is a few ticks, not a buzz");
+        }
+
         [Test]
         public void TheBoost_IsPunchy_NotASecondLong()
         {

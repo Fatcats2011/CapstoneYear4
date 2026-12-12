@@ -143,24 +143,48 @@ def memo():
 
 
 def _dpad(name, lit_horizontal):
-    """A pad's d-pad as a face button's art: the green disc, the cross in white, the two arms it means lit"""
-    img, d = buttons.disc()
-    c = buttons.SIZE * SS / 2
-    arm, width = 70 * SS, 40 * SS
-    dim = (255, 255, 255, 110)
-    across = (c - arm, c - width / 2, c + arm, c + width / 2)
-    down_ = (c - width / 2, c - arm, c + width / 2, c + arm)
-    d.rounded_rectangle(down_ if lit_horizontal else across, radius=8 * SS, fill=dim)
-    d.rounded_rectangle(across if lit_horizontal else down_, radius=8 * SS, fill=WHITE)
-    # The arrowheads on the lit arms
-    tip = arm + 2 * SS
-    head = 30 * SS
+    """A pad's d-pad, readable small: a dark rounded cross with a light rim filling the canvas, the two arms it means
+    lit white with a big dark arrowhead each, the other two arms left dark"""
+    n = buttons.SIZE
+    S = n * SS
+    c = S / 2
+    arm, width = 120 * SS, 96 * SS          # half the cross's length, the arms' thickness
+    DARK, RIM, OUTER = (44, 22, 78), (236, 230, 246), (22, 8, 44)
+
+    def cross(grow):
+        m = Image.new("L", (S, S), 0)
+        md = ImageDraw.Draw(m)
+        r = 22 * SS + grow
+        md.rounded_rectangle((c - arm - grow, c - width / 2 - grow, c + arm + grow, c + width / 2 + grow), radius=r, fill=255)
+        md.rounded_rectangle((c - width / 2 - grow, c - arm - grow, c + width / 2 + grow, c + arm + grow), radius=r, fill=255)
+        return m
+
+    def fill(colour, mask):
+        img.paste(Image.new("RGBA", (S, S), colour + (255,)), (0, 0), mask)
+
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    img.paste(Image.new("RGBA", (S, S), (0, 0, 0, 110)), (0, 5 * SS), cross(0).filter(ImageFilter.GaussianBlur(3 * SS)))
+    fill(OUTER, cross(0))
+    fill(RIM, art._shrink(cross(0), 5 * SS))
+    face = art._shrink(cross(0), 9 * SS)
+    fill(DARK, face)
+    d = ImageDraw.Draw(img)
+    # The lit arms: the face turned white beyond the hub, each with a big dark arrowhead pointing out
+    hub = 30 * SS
     for sign in (-1, 1):
+        part = Image.new("L", (S, S), 0)
+        pd = ImageDraw.Draw(part)
         if lit_horizontal:
-            pts = [(c + sign * (tip + 22 * SS), c), (c + sign * (tip - 6 * SS), c - head), (c + sign * (tip - 6 * SS), c + head)]
+            pd.rectangle((c + hub, 0, S, S) if sign > 0 else (0, 0, c - hub, S), fill=255)
         else:
-            pts = [(c, c + sign * (tip + 22 * SS)), (c - head, c + sign * (tip - 6 * SS)), (c + head, c + sign * (tip - 6 * SS))]
-        d.polygon(pts, fill=WHITE)
+            pd.rectangle((0, c + hub, S, S) if sign > 0 else (0, 0, S, c - hub), fill=255)
+        fill(WHITE, ImageChops.multiply(part, face))
+        tip, back, half = arm - 14 * SS, arm - 82 * SS, 34 * SS
+        if lit_horizontal:
+            pts = [(c + sign * tip, c), (c + sign * back, c - half), (c + sign * back, c + half)]
+        else:
+            pts = [(c, c + sign * tip), (c - half, c + sign * back), (c + half, c + sign * back)]
+        d.polygon(pts, fill=DEEP)
     save(buttons.down(img), name)
 
 
@@ -177,7 +201,7 @@ def _keys(name, labels):
         d.rounded_rectangle((pad, pad + 18 * SS, kw - pad, size - 14 * SS), radius=36 * SS, fill=buttons.DEEP)
         d.rounded_rectangle((pad + 10 * SS, pad + 10 * SS, kw - pad - 10 * SS, size - 36 * SS), radius=28 * SS, fill=buttons.KEY_SIDE)
         d.rounded_rectangle((pad + 20 * SS, pad + 16 * SS, kw - pad - 20 * SS, size - 60 * SS), radius=22 * SS, fill=buttons.KEY)
-        cx, cy, r = kw / 2, (pad + 16 * SS + size - 60 * SS) / 2, 30 * SS
+        cx, cy, r = kw / 2, (pad + 16 * SS + size - 60 * SS) / 2, 44 * SS
         points = {
             "left": [(cx - r, cy), (cx + r * 0.7, cy - r), (cx + r * 0.7, cy + r)],
             "right": [(cx + r, cy), (cx - r * 0.7, cy - r), (cx - r * 0.7, cy + r)],

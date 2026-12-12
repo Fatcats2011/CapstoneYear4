@@ -53,10 +53,11 @@ public class CutsceneManager : SingletonMonobehaviour<CutsceneManager>
     {
         if (!GameAuthority.IsAuthority)
             return;
+        // Only a cutscene that's playing: L before any had played threw (no cutscene's cameras) and forced the next state
+        if (cutsceneCoroutine == null)
+            return;
 
-        if (cutsceneCoroutine != null)
-            StopCoroutine(cutsceneCoroutine);
-
+        StopCoroutine(cutsceneCoroutine);
         EndCutscene();
     }
 

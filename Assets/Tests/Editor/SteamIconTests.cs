@@ -18,6 +18,7 @@ namespace DoA.Tests
             Assert.IsFalse(SteamIcon.ShowsFor(false, true, false), "no picture: no Steam, a CPU driver, still loading");
             Assert.IsFalse(SteamIcon.ShowsFor(true, false, false), "the rider's hidden, respawning");
             Assert.IsFalse(SteamIcon.ShowsFor(true, true, true), "the minimap draws to a texture");
+            Assert.IsFalse(SteamIcon.ShowsFor(true, true, false, onPodium: true), "not over the ghosts on the results podium");
         }
 
         [Test]

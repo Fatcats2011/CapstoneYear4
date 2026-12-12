@@ -82,7 +82,7 @@ public static class FeatSync
     }
 
     /// <summary>
-    /// A player driven on this machine fell in the water
+    /// A player driven on this machine fell in the water (never a CPU driver: the callers check BallDriving.DrivenByBot)
     /// </summary>
     public static void Fall()
     {

@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -30,6 +31,7 @@ public class OnlineGame : MonoBehaviour
 {
     /// <summary>How long a message about online play shows (ControllerPrompts)</summary>
     public const float NOTICE_SECONDS = 5f;
+    const float TAKE_OUT_WAIT = 3f; // how long a rematch's bots wait for the seats taken out to come free
 
     static OnlineGame playing; // the game whose session this machine plays online (none offline)
 
@@ -183,6 +185,7 @@ public class OnlineGame : MonoBehaviour
     double graceFor;         // host: the automatic start whose grace ran out (other machines' players made ready, or already counting down)
     double forcedFor;        // host: the automatic start other machines' players were made ready for
     readonly List<OnlinePlayer> botsToSeat = new List<OnlinePlayer>(); // host: CPU drivers spawned, until their seat is free here
+    readonly HashSet<int> takenOutSeats = new HashSet<int>(); // host: the seats the results' vote took out of the rematch
     readonly HashSet<OnlinePlayer> seatedBots = new HashSet<OnlinePlayer>(); // host: CPU drivers with a scooter here
 
     /// <summary>
@@ -258,6 +261,8 @@ public class OnlineGame : MonoBehaviour
         prefabs = OnlinePrefabs.Load();
         sceneFlow = new OnlineSceneFlow(SceneFlow.Current, SceneFlow.Loader, RealTime);
         sceneFlow.LoadTimed += LogLoad;
+        sceneFlow.RematchStarted += TopUpBotsForRematch;
+        RematchSync.TakenOut += NoteTakenOut;
         hostMessages = new HostQueue(IsChangingScene);
         sceneFlow.SceneChanged += hostMessages.Release;
         choices = prefabs.LocalPlayerPrefab.GetComponentInChildren<CustomizationSelector>(true);
@@ -345,8 +350,12 @@ public class OnlineGame : MonoBehaviour
                 session.Match.ReturnRequested -= DropAbandonedMatch;
             }
         }
+        RematchSync.TakenOut -= NoteTakenOut;
         if (sceneFlow != null)
+        {
+            sceneFlow.RematchStarted -= TopUpBotsForRematch;
             sceneFlow.Unlink();
+        }
         if (GameManager.Instance != null)
             GameManager.Instance.StateApplied -= OnStateApplied;
         HookPlayers(null);
@@ -371,6 +380,10 @@ public class OnlineGame : MonoBehaviour
         SceneFlow.Current = null;
         sceneFlow.Unlink();
         hostMessages.Clear();
+        // The host's seat lists belong to that session: a session that left before its rematch never cleared them
+        takenOutSeats.Clear();
+        botsToSeat.Clear();
+        seatedBots.Clear();
         PlayerInstantiate players = PlayerInstantiate.Instance;
         // Player select doesn't count down to an offline match nobody chose: this machine's players unready first, which
         // also stops a countdown that's running. Removing the others then starts none
@@ -622,6 +635,47 @@ public class OnlineGame : MonoBehaviour
             session.Match.SendState(state);
     }
 
+    // Host: the results' vote took a seat out of the rematch (its machine is on its way out)
+    void NoteTakenOut(int seat)
+    {
+        takenOutSeats.Add(seat);
+    }
+
+    // Host: a rematch starts. A human who left or was taken out leaves empty seats, which CPU drivers fill as they did for
+    // the first match (the bots already seated stay, so they never double up). Not in a public lobby (BotFill.On)
+    void TopUpBotsForRematch()
+    {
+        HashSet<int> taken = new HashSet<int>(takenOutSeats);
+        takenOutSeats.Clear();
+        if (session != null && session.Match != null && session.Match.IsServer)
+            StartCoroutine(TopUpBotsWhenSeatsLeave(taken));
+    }
+
+    // The seats taken out of the rematch come free as their machines leave (a moment): the bots wait for that, then fill up
+    IEnumerator TopUpBotsWhenSeatsLeave(HashSet<int> taken)
+    {
+        float deadline = Time.realtimeSinceStartup + TAKE_OUT_WAIT;
+        while (Time.realtimeSinceStartup < deadline && TakenOutStillSeated(taken))
+            yield return null;
+
+        if (session == null || session.Match == null || !session.Match.IsServer)
+            yield break;
+
+        bool publicLobby = OrderManager.PublicLobby();
+        bool botsOn = BotFill.On(session.FillsWithBots, HouseRules.Current.ForMatch(publicLobby).Bots, publicLobby);
+        session.AddBots(BotFill.Needed(session.PlayersIn, botsOn));
+    }
+
+    bool TakenOutStillSeated(HashSet<int> taken)
+    {
+        foreach (OnlinePlayer player in session.Players)
+        {
+            if (player.IsSpawned && !player.IsBot && taken.Contains(player.Seat))
+                return true;
+        }
+        return false;
+    }
+
     // Client: the host switched state. While this machine's new scene is still coming up, the state waits for it: its
     // objects (the spawns, the cutscene) must hear it. When the scene is up, what waited goes in order (HostQueue)
     void FollowHost(GameState hostState)
@@ -725,7 +779,13 @@ public class OnlineGame : MonoBehaviour
         {
             // Leaving player select (the match starting) stops it
             bool filling = Filling();
-            double at = autoStartClock.StartAt(inPlayerSelect && filling, SeatsTaken, Votes, now);
+            // A queue below two people has nothing to start (nobody else would be in the match): its start is dropped, as
+            // when a vote is lost, so the next arrival or vote counts a fresh AUTO_START
+            int seats = SeatsTaken;
+            int votes = Votes;
+            if (seats < BotFill.MIN_QUEUE_PEOPLE)
+                seats = votes = 0;
+            double at = autoStartClock.StartAt(inPlayerSelect && filling, seats, votes, now);
             match.SetAutoStart(at);
             match.SetQueue(filling, autoStartClock.LastArrivalAt);
 
@@ -749,6 +809,8 @@ public class OnlineGame : MonoBehaviour
         // Whatever the host sends goes through AutoStartRemaining, which reads nonsense as no time left. Only a start this
         // machine saw counting down readies its players, so nonsense never does
         double shared = match.AutoStartAt;
+        if (shared == 0)
+            countingTo = readiedFor = graceFor = forcedFor = 0; // no start set: the next one is a fresh one for everything above
         if (MatchRules.AutoStartRemaining(shared, now) > 0)
         {
             countingTo = shared;

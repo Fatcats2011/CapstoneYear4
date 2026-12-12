@@ -686,6 +686,32 @@ namespace DoA.Tests
             AssertSame(before, "after easing out");
         }
 
+        /// <summary>
+        /// Release (a stop in view) eases the body back to rest over SETTLE instead of snapping: a frame later it is still
+        /// off rest, and after SETTLE it is home
+        /// </summary>
+        [Test]
+        public void Release_EasesBackToRest_NotInOneFrame()
+        {
+            GhostEmotes emotes = GhostEmotes.On(animator, new System.Random(4));
+            List<Snap> before = Take();
+            emotes.Play(GhostMoves.All.First(m => m.Name == "Arms Up"), 1f);
+            for (int i = 0; i < 12; i++)
+                emotes.Step(1f / 30f);
+            Vector3 rest = emotes.Rig.Torso.parent.TransformPoint(before.First(s => s.transform == emotes.Rig.Torso).position);
+            float away = (emotes.Rig.Torso.position - rest).magnitude;
+            Assert.Greater(away, 1e-3f, "off rest mid move");
+
+            emotes.Release();
+            Assert.IsNull(emotes.Playing);
+            emotes.Step(1f / 60f);
+            float later = (emotes.Rig.Torso.position - rest).magnitude;
+            Assert.Greater(later, 0.3f * away, "a frame after: not snapped home");
+            for (int i = 0; i < 20; i++)
+                emotes.Step(1f / 60f);
+            AssertSame(before, "after SETTLE");
+        }
+
         /// <summary>A wall hit's sway plays smaller for a softer hit: the same pose, eased toward rest by the strength</summary>
         [Test]
         public void Play_AtAStrength_ScalesThePose()
@@ -985,9 +1011,10 @@ namespace DoA.Tests
             emotes.Play(leap, 1f);
             emotes.Step(0.01f);
             Assert.Less((rig.Torso.position - low).magnitude, 0.1f * u, "no snap to the new move");
-            for (int i = 0; i < 15; i++)
+            int steps = Mathf.CeilToInt(GhostEmotes.BLEND / 0.01f) + 1;   // past the blend, whatever it is
+            for (int i = 0; i < steps; i++)
                 emotes.Step(0.01f);
-            GhostPose own = leap.At(0.16f / leap.Length, 1f);
+            GhostPose own = leap.At((0.01f * (steps + 1)) / leap.Length, 1f);
             Assert.AreEqual(own.Lift * u, Vector3.Dot(rig.Torso.position - rest, rig.Up), 0.01f * u, "the new move's own pose once blended");
             emotes.Stop();
         }

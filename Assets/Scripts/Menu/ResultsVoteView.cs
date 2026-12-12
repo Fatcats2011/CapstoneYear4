@@ -14,6 +14,9 @@ public class ResultsVoteView : MonoBehaviour
     const float CORNER_X = 60f; // in from the left edge
     const float LABEL_SIZE = 42f;
     const float LINE_SIZE = 44f;
+    const float BLOCK_WIDTH = 440f;   // the countdown and prompts: clear of EMPLOYEE OF THE MONTH
+    const float BACKING_PAD = 18f;
+    const float BACKING_ALPHA = 0.72f;
     const float COUNTDOWN_SIZE = 36f; // short of the title in the top middle, in the longest languages too
     static readonly Color DIMMED = new Color(1f, 1f, 1f, 0.35f);
 
@@ -26,6 +29,15 @@ public class ResultsVoteView : MonoBehaviour
     ResultsAwardsView cards; // the players' cards, which carry the marks (null: the marks sit under the scores)
 
     /// <summary>Builds the view under parent, in the font of the scores (one per seat)</summary>
+    /// <summary>
+    /// B's word: BACK TO LOBBY, but LEAVE on an online guest, whose B (with no vote to take back) leaves the session for the
+    /// title screen (ResultsVote.Press)
+    /// </summary>
+    internal static string BackKey(bool online, bool authority)
+    {
+        return online && !authority ? "dispatch.leave" : "results.backtolobby";
+    }
+
     public static ResultsVoteView Build(Transform parent, TMP_Text[] scores, ResultsAwardsView cards = null)
     {
         GameObject root = new GameObject("Rematch Vote", typeof(RectTransform));
@@ -36,15 +48,27 @@ public class ResultsVoteView : MonoBehaviour
         view.CoverCanvas();
         TMP_FontAsset font = scores.Length > 0 && scores[0] != null ? scores[0].font : null;
 
-        // The top-left corner: the title takes the top middle, the scores and their award cards the bottom
+        // The top-left corner: the title takes the top middle, the scores and their award cards the bottom. On a dark card,
+        // so the words read over the bright windows behind, and never wider than the gap left of the title
+        Image backing = new GameObject("Backing", typeof(RectTransform)).AddComponent<Image>();
+        backing.transform.SetParent(root.transform, false);
+        backing.sprite = GameCard.Rounded();
+        backing.type = Image.Type.Sliced;
+        backing.color = new Color(GameCard.FRAME.r, GameCard.FRAME.g, GameCard.FRAME.b, BACKING_ALPHA);
+        backing.raycastTarget = false;
+        Place(backing.rectTransform, new Vector2(CORNER_X - BACKING_PAD, -60 + BACKING_PAD), new Vector2(BLOCK_WIDTH + 2 * BACKING_PAD, 50 + PROMPT_HEIGHT * 2 + 16 + 2 * BACKING_PAD));
+
         view.line = Text(root.transform, "Countdown", font, COUNTDOWN_SIZE);
         view.line.alignment = TextAlignmentOptions.Left;
-        Place(view.line.rectTransform, new Vector2(CORNER_X, -60), new Vector2(700, 60));
+        view.line.enableAutoSizing = true;
+        view.line.fontSizeMin = COUNTDOWN_SIZE * 0.6f;
+        view.line.fontSizeMax = COUNTDOWN_SIZE;
+        Place(view.line.rectTransform, new Vector2(CORNER_X, -60), new Vector2(BLOCK_WIDTH, 60));
 
         GameObject row = new GameObject("Prompts", typeof(RectTransform));
         row.transform.SetParent(root.transform, false);
         RectTransform rowRect = (RectTransform)row.transform;
-        Place(rowRect, new Vector2(CORNER_X, -110), new Vector2(700, PROMPT_HEIGHT * 2 + 16));
+        Place(rowRect, new Vector2(CORNER_X, -110), new Vector2(BLOCK_WIDTH, PROMPT_HEIGHT * 2 + 16));
         VerticalLayoutGroup rowLayout = row.AddComponent<VerticalLayoutGroup>();
         rowLayout.spacing = 16;
         rowLayout.childAlignment = TextAnchor.UpperLeft;
@@ -53,7 +77,7 @@ public class ResultsVoteView : MonoBehaviour
 
         ButtonArtSet art = ButtonArtSet.Results();
         Prompt(row.transform, "results.rematch", font, art != null ? art.confirmXbox : null, art != null ? art.confirmPlayStation : null, art != null ? art.confirmKeyboard : null);
-        Prompt(row.transform, "results.backtolobby", font, art != null ? art.backXbox : null, art != null ? art.backPlayStation : null, art != null ? art.backKeyboard : null);
+        Prompt(row.transform, BackKey(GameAuthority.IsOnline, GameAuthority.IsAuthority), font, art != null ? art.backXbox : null, art != null ? art.backPlayStation : null, art != null ? art.backKeyboard : null);
 
         view.scores = scores;
         view.marks = new TMP_Text[scores.Length];

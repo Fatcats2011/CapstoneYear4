@@ -38,5 +38,29 @@ namespace DoA.Tests
         {
             Assert.AreEqual(0, BotFill.Needed(seated, true));
         }
+
+        // A public lobby plays with people only, so it never counts down to a match with one person (the other left after
+        // the queue's countdown readied everyone). Private lobbies and local play are unchanged: one person starts, bots fill
+        [TestCase(2, 2, 2, true, true)]
+        [TestCase(1, 1, 1, true, false)]
+        [TestCase(1, 2, 2, true, false)]
+        [TestCase(1, 1, 1, false, true)]
+        [TestCase(4, 4, 1, false, true)]
+        [TestCase(2, 4, 2, true, false)]
+        [TestCase(0, 0, 0, false, false)]
+        [TestCase(0, 0, 0, true, false)]
+        public void MayStart_AllReady_ANeedsTwoPeopleInAPublicLobby(int ready, int seated, int people, bool queue, bool may)
+        {
+            Assert.AreEqual(may, BotFill.MayStart(ready, seated, people, queue));
+        }
+
+        // A rematch tops up from the seats still taken: bots kept from the match count as seated, so none double up
+        [TestCase(3, 1)]
+        [TestCase(4, 0)]
+        [TestCase(2, 2)]
+        public void Rematch_TopsUpFromTheSeatsStillTaken(int seatedWithBots, int added)
+        {
+            Assert.AreEqual(added, BotFill.Needed(seatedWithBots, true));
+        }
     }
 }

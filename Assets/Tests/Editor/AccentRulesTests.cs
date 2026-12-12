@@ -55,6 +55,13 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void Replace_DotlessI_IsI_OnlyWhereTheFontLacksIt()
+        {
+            Assert.AreEqual("HIRSIZLIK", AccentRules.Replace("HıRSıZLıK", HasNone));
+            Assert.AreEqual("Hırsızlık", AccentRules.Replace("Hırsızlık", c => true), "a font with ı keeps it");
+        }
+
+        [Test]
         public void Replace_SharpS_IsSS()
         {
             Assert.AreEqual("STRASSE", AccentRules.Replace("STRAẞE", HasNone));

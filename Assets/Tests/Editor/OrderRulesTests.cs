@@ -184,7 +184,8 @@ namespace DoA.Tests
                 Assert.LessOrEqual(over, Order.ARROW_GAP + Order.ARROW_BOB + 1e-5f, "a gentle bob");
                 Assert.AreEqual(over, Order.ArrowSpot(tall, t).y - tall.max.y, 1e-5f, "the same gap over a bigger one");
             }
-            Assert.AreNotEqual(Order.ArrowSpot(small, 0f).y, Order.ArrowSpot(small, Order.ARROW_BOB_SECONDS * 0.5f).y, "it bobs");
+            // It adds no bob of its own: it rides the package's, so the two (and the x2 stamp) bob as one (playtest, 2026-12-11)
+            Assert.AreEqual(Order.ArrowSpot(small, 0f).y, Order.ArrowSpot(small, Order.ARROW_BOB_SECONDS * 0.5f).y, 1e-5f, "no bob of its own");
         }
 
         // The golden order, held by a player, with the parts letting go of it touches (Awake sets these in a real order)

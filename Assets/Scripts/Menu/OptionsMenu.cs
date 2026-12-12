@@ -68,7 +68,8 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
 
     // The pages after GENERAL (the drawn screen), built by code, turned with the shoulders. See
     // docs/superpowers/specs/2026-10-24-options-pages-design.md
-    const float HEADER_BELOW_TOP = 60f;
+    const float HEADER_BELOW_TOP = 72f;
+    const float HEADER_RIGHT = 150f; // clear of the logo in the top left
     static readonly int[] FRAME_CAPS = { 0, 30, 60, 120, 144, 165, 240 };
     OptionsBook book;
     readonly List<List<OptionRow>> pageRows = new List<List<OptionRow>>();
@@ -168,7 +169,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         string[] names = new string[book.Pages.Count];
         for (int i = 0; i < names.Length; i++)
             names[i] = book.Pages[i].Name;
-        header = OptionsPageHeader.Create(screen, style, names, HEADER_BELOW_TOP);
+        header = OptionsPageHeader.Create(screen, style, names, HEADER_BELOW_TOP, HEADER_RIGHT);
         Loc.Changed += OnLanguage;
     }
 
@@ -950,6 +951,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
                 fullscreenSelector.transform.position.y, fullscreenSelector.transform.position.z);
 
             UpdateFullscreen(fullscreenPosition);
+            SaveOptions(); // at once, as the code pages save: Options can be left other ways than B, or the game quit
         }
         else if (optionSelected == OptionSelected.RESOLUTION && resolutionRow != null)
         {
@@ -979,6 +981,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
                 qualitySelector.transform.position.y, qualitySelector.transform.position.z);
 
             GraphicsQuality.Apply(qualityPosition);
+            SaveOptions(); // at once, as the code pages save
         }
     }
 

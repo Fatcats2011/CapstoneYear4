@@ -48,7 +48,8 @@ public class SplashScreen : MonoBehaviour
         if (settingsText == null)
             return DEFAULT_VOLUME;
 
-        int top = GameSettings.MAX_VOLUME_POSITION - 1;
+        // Effects' steps run 0 to MAX_VOLUME_POSITION (Options shows the top one as 100%)
+        int top = GameSettings.MAX_VOLUME_POSITION;
         GameSettings defaults = new GameSettings(top, top, 0, 0);
         GameSettings settings = GameSettings.Parse(settingsText, defaults);
         float master = Mathf.Clamp01(settings.masterPosition / (float)GameSettings.MAX_MASTER_POSITION);

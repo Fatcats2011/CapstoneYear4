@@ -19,7 +19,8 @@ public class BallDriving : MonoBehaviour
     private const float DRIFTING_MODEL_ROTATION = 30.0f; //How far the model rotates when drifting
     private const float MODEL_TILT_MULTIPLIER = 0.5f; //How much the model tilts compared to rotates
     private const float DRIFTING_MODEL_TILT_MULTIPLIER = 0.8f; //How much again the model tilts compared to rotates when drifting (compounded with the regular one; stops the scooter from just leaning all the way over)
-    private const float MODEL_ROTATION_TIME = 0.2f; //How long it takes the model to rotate into full position
+    private const float SPEED_DAMP = 0.1f; //Seconds: the speed the Animator sees eases to the real one over this
+    private const float MODEL_ROTATION_TIME = 0.075f; //Seconds: the time constant the model eases into its rotation over (was a 0.2 per-frame factor at 60 fps)
     private const float DRIFT_HOP_AMOUNT = 0.25f; //How high the little pre-drift hop is
     private const float DRIFT_HOP_TIME = 0.4f; //How fast the little hop is in seconds
     /// <summary>Seconds each half of the boost wheelie takes (up, then back down); the wheelie, and so the push along the heading and the start of the recharge, lasts two of them from the boost's start</summary>
@@ -104,7 +105,7 @@ public class BallDriving : MonoBehaviour
     [SerializeField] private float driftSidewaysScalar = 3.0f;
     [Tooltip("The minimum multipler applied to drifting. It's hard to explain exactly what this is but you'll get a feel for it. ALWAYS KEEP IT LESS THAN DRIFTTURNSCALAR")]
     [SerializeField] private float driftTurnMinimum = 0.0f;
-    [Tooltip("How many 'drift points' are needed to achieve the drift boost. This is a semi-arbitrary unit, though if the drift boost is being based entirely on time, 100 drift points equals 1 second")]
+    [Tooltip("How many 'drift points' are needed to achieve the drift boost. A semi-arbitrary unit: the time part gains 2 points a second (scaled by 1 - driftBoostMode), the turning part 100 a second at full turn (scaled by driftBoostMode)")]
     [SerializeField] private float driftBoostThreshold = 100.0f;
     [Tooltip("How much time vs turning amount is factored into drift boost. 0 is full time, 1 is full turning amount")]
     [SerializeField] private float driftBoostMode = 0.0f;
@@ -387,7 +388,7 @@ public class BallDriving : MonoBehaviour
         respawn.ShowRemote(flags.Hidden);
 
         if (playerAnimator.isActiveAndEnabled)
-            playerAnimator.SetFloat(HashReference._speedFloat, RangeMutations.Map_Linear(speed, 0, 30, 0, 10));
+            playerAnimator.SetFloat(HashReference._speedFloat, RangeMutations.Map_Linear(speed, 0, 30, 0, 10), SPEED_DAMP, Time.deltaTime);
     }
 
     /// <summary>
@@ -409,6 +410,9 @@ public class BallDriving : MonoBehaviour
     /// <summary>
     /// Who drives this scooter: the controller on this machine unless something else is set. Can change at any time
     /// </summary>
+    /// <summary>Whether a CPU driver drives this scooter (it earns no achievements for the PC's player)</summary>
+    public bool DrivenByBot { get { return DriveInput is BotDriver; } }
+
     public IDriveInput DriveInput
     {
         get { return driveInput ?? inp; }
@@ -512,6 +516,8 @@ public class BallDriving : MonoBehaviour
         if (sphereBody.drag != drag)
             sphereBody.drag = drag;
 
+        // The speed others read (slipstream, pedestrians, cans) follows the ball even while it can't be driven (a spin-out)
+        currentVelocity = sphereBody.velocity.magnitude;
         if (!canDrive)
             return;
 
@@ -618,7 +624,7 @@ public class BallDriving : MonoBehaviour
 
         //Applies model rotation
         Quaternion intendedRotation = Quaternion.Euler((modelRotateAmount - 90f) * MODEL_TILT_MULTIPLIER * (drifting ? DRIFTING_MODEL_TILT_MULTIPLIER : 1), modelRotateAmount, 0);
-        Quaternion newRotation = Quaternion.Lerp(scooterModel.parent.localRotation, intendedRotation, MODEL_ROTATION_TIME);
+        Quaternion newRotation = Quaternion.Lerp(scooterModel.parent.localRotation, intendedRotation, 1f - Mathf.Exp(-Time.deltaTime / MODEL_ROTATION_TIME));
         scooterModel.parent.localRotation = newRotation;
 
         //Rotates the control object (faster under the Speed mutator, or the turns widen with the speed)
@@ -629,7 +635,7 @@ public class BallDriving : MonoBehaviour
         // Updates player driving animations
 
         float speedValue = RangeMutations.Map_Linear(currentVelocity, 0, 30, 0, 10);
-        playerAnimator.SetFloat(HashReference._speedFloat, speedValue);
+        playerAnimator.SetFloat(HashReference._speedFloat, speedValue, SPEED_DAMP, Time.deltaTime);
     }
 
     /// <summary>
@@ -880,23 +886,16 @@ public class BallDriving : MonoBehaviour
                     if (currentMovingPlatform == null)
                     {
                         currentMovingPlatform = hit.collider.gameObject.GetComponent<MovingPlatform>();
-                        if ((movingPlatformIndex = currentMovingPlatform.AddToScooterList(this)) == -1)
-                        {
-                            #if ENABLEDEBUGLOG
-
-                            #endif
-                        }
-                    }
-                    break;
-
-                default:
-                    if (currentMovingPlatform != null)
-                    {
-                        currentMovingPlatform.RemoveFromScooterList(movingPlatformIndex);
-                        currentMovingPlatform = null;
+                        movingPlatformIndex = currentMovingPlatform != null ? currentMovingPlatform.AddToScooterList(this) : -1;
+                        if (movingPlatformIndex == -1)
+                            currentMovingPlatform = null; // full (or not a platform): it doesn't carry this scooter
                     }
                     break;
             }
+
+            // Off the platform onto anything else (road, a speed pad, grass): it stops carrying the scooter
+            if (currentMovingPlatform != null && groundTag != "MovingPlatform")
+                LeavePlatform();
         }
         else if (!coyoteing && !hasCoyoted && boosting && coyoteTimeCoroutine == null)
         {
@@ -911,7 +910,8 @@ public class BallDriving : MonoBehaviour
                 {
                     respawn.StartRespawnCoroutine();
                     dirtyTerrainRespawn = true;
-                    FeatSync.Fall();
+                    if (!DrivenByBot) // a bot's fall isn't this PC's player's
+                        FeatSync.Fall();
                 }
             }
         }
@@ -1116,6 +1116,10 @@ public class BallDriving : MonoBehaviour
     /// <param name="WestFaceState">The state of the south face button, passed by the event</param>
     private void BoostFlag(bool SouthFaceState)
     {
+        // Only the press boosts: the button's release (InputManager sends it too, and bots let go 0.2 s after a press)
+        // must not, or a press made while the boost charged fired late, on letting go once it was ready
+        if (!SouthFaceState)
+            return;
         if (boostAble && !callToDrift && !drifting && !reverseGear && !spinningOut && !isFrozen) //& by Tally Hall
         {
             StartBoostActive();
@@ -1371,6 +1375,15 @@ public class BallDriving : MonoBehaviour
     /// Simultaneously rocks the model side to side. Once done, returns the ability to drive.
     /// </summary>
     /// <returns>IEnumerator boilerplate</returns>
+    // This scooter is off its moving platform: the platform stops carrying it
+    void LeavePlatform()
+    {
+        if (currentMovingPlatform != null && movingPlatformIndex >= 0)
+            currentMovingPlatform.RemoveFromScooterList(movingPlatformIndex);
+        currentMovingPlatform = null;
+        movingPlatformIndex = -1;
+    }
+
     private IEnumerator SpinOutTime()
     {
         scooterModel.parent.DOComplete(); //make sure nothing's in the wrong place
@@ -1383,7 +1396,8 @@ public class BallDriving : MonoBehaviour
 
         yield return spinning.WaitForCompletion();
 
-        canDrive = true;
+        // Driving comes back only if nothing else holds it (the results freeze, a respawn)
+        canDrive = !isFrozen && (respawn == null || !respawn.IsRespawning);
         spinningOut = false;
         scooterModel.parent.localEulerAngles = new Vector3(scooterModel.rotation.x, 90, scooterModel.rotation.z); //prevents the model from misaligning
     }
@@ -1415,13 +1429,12 @@ public class BallDriving : MonoBehaviour
         difference.y = 0.15f;
         difference.Normalize();
 
-        sphereBody.AddForce(difference * clashForce, ForceMode.Impulse);
+        sphereBody.AddForce(difference * force, ForceMode.Impulse);
         PeterSparker.Instance.CreateImpactFromCollider(sphereCollider, oppositePoint);
     }
 
     /// <summary>
     /// Online: another machine's player bumped this one (OnlineBumps): pushed away from them, as hard as the host says.
-    /// (BounceOff always pushes with the full clash force)
     /// </summary>
     public void PushFrom(Vector3 bumperPosition, float force)
     {

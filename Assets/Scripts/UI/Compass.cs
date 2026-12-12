@@ -25,12 +25,14 @@ public class Compass : MonoBehaviour
 
     private void OnEnable()
     {
-        GameManager.Instance.OnNewMatch += ResetCompass;
+        if (GameManager.Instance != null)
+            GameManager.Instance.OnNewMatch += ResetCompass;
     }
 
     private void OnDisable()
     {
-        GameManager.Instance.OnNewMatch -= ResetCompass;
+        if (GameManager.Instance != null)
+            GameManager.Instance.OnNewMatch -= ResetCompass;
     }
 
     private void Start()
@@ -181,7 +183,7 @@ public class Compass : MonoBehaviour
         float dotProduct = Vector3.Dot(playerToObjectVector.normalized, playerForwardVector.normalized);
 
         // Calculate the angle in radians
-        float angleRadians = Mathf.Acos(dotProduct);
+        float angleRadians = Mathf.Acos(Mathf.Clamp(dotProduct, -1f, 1f)); // rounding past ±1 gave NaN dead ahead or behind
 
         // Convert the angle to degrees, and adjust for negative values when turning counterclockwise (west)
         float angleDegrees = Mathf.Rad2Deg * angleRadians;

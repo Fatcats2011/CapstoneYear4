@@ -104,7 +104,10 @@ public class OnlineOrders : MonoBehaviour
                 order.InitOrder(change.Flag);
                 break;
             case OrderChangeKind.SpawnLode:
-                order.InitOrder(change.Flag, true);
+                // The host's pickup and drop-off, found in this machine's scene (not found: the order's own)
+                OrderManager orders = OrderManager.Instance;
+                order.InitOrder(change.Flag, true, orders != null ? orders.LodeSpot(change.Spot, true) : null,
+                    orders != null ? orders.LodeSpot(change.Spot2, false) : null);
                 break;
             case OrderChangeKind.Pickup:
                 handler.AddOrder(order);

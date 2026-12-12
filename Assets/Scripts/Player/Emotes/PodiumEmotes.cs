@@ -64,6 +64,6 @@ public class PodiumEmotes
             return;
         GhostAction playing = emotes.Playing.Action;
         if (playing == a || playing == b)
-            emotes.Stop();
+            emotes.Release();
     }
 }

@@ -113,5 +113,30 @@ namespace DoA.Tests
                 Answers.Add(entered);
             }
         }
+
+        // Playtest, 2026-12-12: why an enter failed, from Steam's answer (a closed lobby: its match has started)
+        [Test]
+        public void Refusal_FromSteamsAnswer()
+        {
+            Assert.AreEqual(LobbyRefusal.Closed,
+                SteamLobbyService.Refusal((uint)Steamworks.EChatRoomEnterResponse.k_EChatRoomEnterResponseNotAllowed));
+            Assert.AreEqual(LobbyRefusal.Gone,
+                SteamLobbyService.Refusal((uint)Steamworks.EChatRoomEnterResponse.k_EChatRoomEnterResponseDoesntExist));
+            Assert.AreEqual(LobbyRefusal.Full,
+                SteamLobbyService.Refusal((uint)Steamworks.EChatRoomEnterResponse.k_EChatRoomEnterResponseFull));
+            Assert.AreEqual(LobbyRefusal.Banned,
+                SteamLobbyService.Refusal((uint)Steamworks.EChatRoomEnterResponse.k_EChatRoomEnterResponseBanned));
+            Assert.AreEqual(LobbyRefusal.Unknown,
+                SteamLobbyService.Refusal((uint)Steamworks.EChatRoomEnterResponse.k_EChatRoomEnterResponseError));
+        }
+
+        [Test]
+        public void WithoutSteam_NoMembers_NoFriends_NoRefusal()
+        {
+            SteamLobbyService lobbies = new SteamLobbyService();
+            Assert.AreEqual(0, lobbies.MemberCount(42));
+            Assert.IsFalse(lobbies.IsFriend(7));
+            Assert.AreEqual(LobbyRefusal.Unknown, lobbies.WhyNotEntered(42));
+        }
     }
 }

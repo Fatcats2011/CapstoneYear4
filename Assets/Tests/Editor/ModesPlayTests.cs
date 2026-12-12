@@ -32,7 +32,8 @@ namespace DoA.Tests
             MatchPhysics.Reset();
         }
 
-        static HouseRules Rules(GameMode mode) => new HouseRules(MatchLength.Normal, true, true, true, mode, 3, 100, false, 2);
+        // Bots off: the two players alone, no local CPU drivers (LocalBots)
+        static HouseRules Rules(GameMode mode) => new HouseRules(MatchLength.Normal, true, true, false, mode, 3, 100, false, 2);
 
         // Two players into a match of a mode, the quick way (a rematch skips the loading screen's A)
         static IEnumerator IntoMatch(GameMode mode)

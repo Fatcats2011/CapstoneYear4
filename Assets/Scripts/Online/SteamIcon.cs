@@ -14,7 +14,7 @@ using UnityEngine.Rendering;
 public class SteamIcon : MonoBehaviour
 {
     /// <summary>How high over the scooter's base the picture's centre floats, in metres</summary>
-    internal const float HEIGHT = 2.6f;
+    internal const float HEIGHT = 3.15f; // over the player's colour marker, which is drawn over everything (playtest, 2026-12-11)
 
     /// <summary>The picture's width, in metres</summary>
     internal const float SIZE = 0.6f;
@@ -131,10 +131,19 @@ public class SteamIcon : MonoBehaviour
         face.sprite = SquareOf(steam, SIZE);
     }
 
-    /// <summary>Whether the picture shows for a camera: there's one, the scooter's there, and it's not the minimap</summary>
-    internal static bool ShowsFor(bool hasPicture, bool scooterShown, bool drawsToTexture)
+    /// <summary>
+    /// Whether the picture shows for a camera: there's one, the scooter's there, it's not the minimap, and it's not the
+    /// results podium (the cards show each player's picture; over the ghosts' heads it was clutter: playtest, 2026-12-11)
+    /// </summary>
+    internal static bool ShowsFor(bool hasPicture, bool scooterShown, bool drawsToTexture, bool onPodium = false)
     {
-        return hasPicture && scooterShown && !drawsToTexture;
+        return hasPicture && scooterShown && !drawsToTexture && !onPodium;
+    }
+
+    /// <summary>Whether the game is on the results podium</summary>
+    internal static bool OnPodium()
+    {
+        return GameManager.Instance != null && GameManager.Instance.MainState == GameState.Results;
     }
 
     static void FaceCamera(ScriptableRenderContext context, Camera camera)
@@ -145,7 +154,7 @@ public class SteamIcon : MonoBehaviour
 
     void Face(Camera camera)
     {
-        bool on = ShowsFor(pictureOf != null, respawn == null || !respawn.RiderHidden, camera.targetTexture != null);
+        bool on = ShowsFor(pictureOf != null, respawn == null || !respawn.RiderHidden, camera.targetTexture != null, OnPodium());
         if (picture.activeSelf != on)
             picture.SetActive(on);
         if (on)

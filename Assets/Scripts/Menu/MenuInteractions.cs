@@ -20,7 +20,6 @@ public class MenuInteractions : MonoBehaviour
     [Header("Bool Information")]
     public bool hostPlayer;
     [SerializeField] bool readiedUp = false;
-    private bool loadReady = false;
     public bool hostPause = false;
 
     [Header("Object References")]
@@ -44,6 +43,26 @@ public class MenuInteractions : MonoBehaviour
     // Dispatch (online player select): X opens the customization sliders. Offline it does nothing
     private readonly DispatchMenu dispatchMenu = new DispatchMenu();
 
+    // F / LB's FIND PLAYERS acts only once held for HoldRule.FIND_HOLD (playtest, 2026-12-12): a tap shows the ring and
+    // lets it drain, so nobody starts a search by accident
+    private readonly HoldRule findHold = new HoldRule(HoldRule.FIND_HOLD);
+
+    /// <summary>How far through holding FIND PLAYERS this player is, 0 to 1 (the board's ring shows it)</summary>
+    internal float FindHoldProgress { get { return findHold.Progress; } }
+
+    // A (Space) readies, or votes to start, only once held for HoldRule.READY_HOLD (playtest, 2026-12-12), with the same
+    // ring. Taking a vote back stays a tap
+    private readonly HoldRule readyHold = new HoldRule(HoldRule.READY_HOLD);
+
+    /// <summary>How far through holding A to ready (or vote) this player is, 0 to 1 (the board's ring shows it)</summary>
+    internal float ReadyHoldProgress { get { return readyHold.Progress; } }
+
+    // The A actions that wait for a hold
+    static bool HeldAction(DispatchAction action)
+    {
+        return action == DispatchAction.Ready || action == DispatchAction.CloseAndReady || action == DispatchAction.Vote;
+    }
+
     /// <summary>On Dispatch, whether this player has the sliders open (the board shows their preview panel then)</summary>
     internal bool DispatchCustomizing { get { return dispatchMenu.Open; } }
 
@@ -56,11 +75,85 @@ public class MenuInteractions : MonoBehaviour
         {
             SwapMenuType(curentMenuType);
         }
+        TickFindHold(Time.unscaledDeltaTime);
+        TickReadyHold(Time.unscaledDeltaTime);
+    }
+
+    ///<summary>
+    /// Runs A's hold: once held long enough it readies (closing the sliders first) or votes to start. The hold drops when
+    /// A no longer means that (left player select, went offline, a lobby switch, readied another way) or MATCH RULES came up
+    ///</summary>
+    internal void TickReadyHold(float seconds)
+    {
+        if (!readyHold.Holding)
+            return;
+        if (curentMenuType != MenuType.PlayerSelect || !GameAuthority.IsOnline || Switching() || RulesPanel.Showing != null
+            || !HeldAction(dispatchMenu.Peek(DispatchButton.South, readiedUp, Searching(), InQueue(), Voted, StartPassed())))
+        {
+            readyHold.Release();
+            return;
+        }
+        if (!readyHold.Tick(seconds))
+            return;
+
+        DispatchBoard.Pressed(DispatchBoard.CLOCK_IN_PROMPT, true);
+        switch (dispatchMenu.Press(DispatchButton.South, readiedUp, Searching(), InQueue(), Voted, StartPassed()))
+        {
+            case DispatchAction.Vote:
+                ToggleVote();
+                PlayDispatchSound(true);
+                break;
+            case DispatchAction.CloseAndReady:
+                RefreshDispatchSliders();
+                PlayerReady(true);
+                break;
+            case DispatchAction.Ready:
+                PlayerReady(true);
+                break;
+        }
+    }
+
+    private void ReadyRelease()
+    {
+        readyHold.Release();
+    }
+
+    ///<summary>
+    /// Runs FIND PLAYERS' hold: it looks for players once held long enough. The hold drops when the press no longer means
+    /// Find (left player select, went offline, readied, a search began) or MATCH RULES came up
+    ///</summary>
+    internal void TickFindHold(float seconds)
+    {
+        if (!findHold.Holding)
+            return;
+        if (curentMenuType != MenuType.PlayerSelect || !GameAuthority.IsOnline || RulesPanel.Showing != null
+            || dispatchMenu.Press(DispatchButton.LeftShoulder, readiedUp, Searching(), InQueue(), Voted, StartPassed()) != DispatchAction.Find)
+        {
+            findHold.Release();
+            return;
+        }
+        if (!findHold.Tick(seconds))
+            return;
+
+        OnlinePlay play = OnlinePlay.Instance;
+        if (play != null && play.Match != null && play.Match.Find())
+        {
+            PlayDispatchSound(true);
+            DispatchBoard.Pressed(DispatchBoard.FIND_PROMPT, true);
+        }
+    }
+
+    private void FindMatchRelease()
+    {
+        findHold.Release();
     }
 
     private void OnEnable()
     {
         soundPool = GetComponentInParent<SoundPool>();
+        // The menus' presses all play through it (only PlayDispatchSound checks): a player without one is a broken prefab
+        if (soundPool == null)
+            Debug.LogError("MenuInteractions: no SoundPool above " + name + "; menu presses will throw", this);
 
         GameManager.Instance.OnSwapPlayerSelect += SwapToPlayerSelect;
         GameManager.Instance.OnSwapOptions += SwapToOptions;
@@ -152,10 +245,14 @@ public class MenuInteractions : MonoBehaviour
         customizationSelector.gameObject.SetActive(false);
 
         uiHandler.SouthFaceEvent.RemoveAllListeners();
+        uiHandler.SouthReleaseEvent.RemoveAllListeners();
+        readyHold.Release();
         uiHandler.EastFaceEvent.RemoveAllListeners();
         uiHandler.NorthFaceEvent.RemoveAllListeners();
         uiHandler.WestFaceEvent.RemoveAllListeners();
         uiHandler.LeftShoulderEvent.RemoveAllListeners();
+        uiHandler.LeftShoulderReleaseEvent.RemoveAllListeners();
+        findHold.Release();
         uiHandler.RightShoulderEvent.RemoveAllListeners();
 
         uiHandler.DownPadEvent.RemoveAllListeners();
@@ -209,10 +306,12 @@ public class MenuInteractions : MonoBehaviour
         RefreshDispatchSliders();
 
         uiHandler.SouthFaceEvent.AddListener(PlayerReadyButton);
+        uiHandler.SouthReleaseEvent.AddListener(ReadyRelease);
         uiHandler.EastFaceEvent.AddListener(PlayerUnreadyDespawnButton);
         uiHandler.NorthFaceEvent.AddListener(PlayOnline);
         uiHandler.WestFaceEvent.AddListener(PlayerCustomize);
         uiHandler.LeftShoulderEvent.AddListener(FindMatchButton);
+        uiHandler.LeftShoulderReleaseEvent.AddListener(FindMatchRelease);
         uiHandler.StartPadEvent.AddListener(ToggleRules);
 
         uiHandler.DownPadEvent.AddListener(CustomizationScrollDownButton);
@@ -283,6 +382,7 @@ public class MenuInteractions : MonoBehaviour
             return;
         if (!GameAuthority.IsOnline)
             return;
+        DispatchBoard.Pressed(DispatchBoard.CUSTOMIZE_PROMPT);
 
         DispatchAction action = dispatchMenu.Press(DispatchButton.West, readiedUp, Searching(), InQueue(), Voted, StartPassed());
         if (action == DispatchAction.None)
@@ -322,12 +422,17 @@ public class MenuInteractions : MonoBehaviour
         switch (dispatchMenu.Press(DispatchButton.LeftShoulder, readiedUp, Searching(), InQueue(), Voted, StartPassed()))
         {
             case DispatchAction.Find:
-                if (play != null && play.Match != null && play.Match.Find())
-                    PlayDispatchSound(true);
+                // Held, not tapped: TickFindHold looks for players once it's been held long enough
+                if (play != null && play.Match != null)
+                {
+                    findHold.Press();
+                    DispatchBoard.Pressed(DispatchBoard.FIND_PROMPT);
+                }
                 break;
             case DispatchAction.StopLooking:
                 if (play == null || play.Match == null || play.Lobby == null || !play.Lobby.IsHost)
                     break;
+                DispatchBoard.Pressed(DispatchBoard.FIND_PROMPT);
                 play.Match.Cancel();
                 play.Lobby.SetFill(false);
                 PlayDispatchSound(false);
@@ -349,7 +454,8 @@ public class MenuInteractions : MonoBehaviour
     ///<summary>
     /// A in player select. Online in the queue it votes to start, or takes the vote back, with the sliders left as they
     /// are, until the queue's start has passed: then, as in a friends only lobby, it readies, closing the sliders it readies
-    /// from. During a lone host's search (no queue yet) and a lobby switch it does nothing
+    /// from. During a lone host's search (no queue yet) and a lobby switch it does nothing. Online, readying and voting
+    /// wait for A to be held (TickReadyHold); taking a vote back is a tap
     ///</summary>
     private void PlayerReadyButton(bool button)
     {
@@ -363,21 +469,20 @@ public class MenuInteractions : MonoBehaviour
             PlayerReady(button);
             return;
         }
-
-        switch (dispatchMenu.Press(DispatchButton.South, readiedUp, Searching(), InQueue(), Voted, StartPassed()))
+        // The prompt jumps only when A does something (not while readied, nor in a lone host's search)
+        DispatchAction action = dispatchMenu.Peek(DispatchButton.South, readiedUp, Searching(), InQueue(), Voted, StartPassed());
+        if (action != DispatchAction.None)
+            DispatchBoard.Pressed(DispatchBoard.CLOCK_IN_PROMPT);
+        if (HeldAction(action))
         {
-            case DispatchAction.Vote:
-            case DispatchAction.Unvote:
-                ToggleVote();
-                PlayDispatchSound(true);
-                break;
-            case DispatchAction.CloseAndReady:
-                RefreshDispatchSliders();
-                PlayerReady(button);
-                break;
-            case DispatchAction.Ready:
-                PlayerReady(button);
-                break;
+            readyHold.Press();
+            return;
+        }
+        if (action == DispatchAction.Unvote)
+        {
+            dispatchMenu.Press(DispatchButton.South, readiedUp, Searching(), InQueue(), Voted, StartPassed());
+            ToggleVote();
+            PlayDispatchSound(true);
         }
     }
 
@@ -445,10 +550,19 @@ public class MenuInteractions : MonoBehaviour
 
         if (!GameAuthority.IsOnline)
         {
+            // The menu player leaving player select before getting online: an invite's join or switch still under way
+            // stops, and a session still connecting is left (playtest, 2026-12-12: it went on, into the friend's session
+            // from the title screen)
+            if (!readiedUp && hostPlayer && play != null && play.Lobby != null)
+            {
+                play.Match?.Cancel();
+                play.Lobby.Abandon();
+            }
             PlayerUnreadyDespawn(button);
             return;
         }
 
+        DispatchBoard.Pressed(DispatchBoard.LEAVE_PROMPT);
         switch (dispatchMenu.Press(DispatchButton.East, readiedUp, Searching(), InQueue(), Voted, StartPassed()))
         {
             case DispatchAction.CancelFind:
@@ -549,7 +663,14 @@ public class MenuInteractions : MonoBehaviour
     private void PlayerReady(bool button)
     {
         if (!readiedUp)
+        {
             soundPool.PlayEnterUI();
+            // A firm double tap on this player's own pad (playtest, 2026-12-11). Straight to the pad: Rumbler only plays in a match
+            Gamepad[] pads = PlayerInstantiate.Instance != null ? PlayerInstantiate.Instance.PlayerGamepads : null;
+            int seat = ballDriving.playerIndex - 1;
+            if (pads != null && seat >= 0 && seat < pads.Length)
+                Haptics.Play(pads[seat], HapticKind.Ready);
+        }
 
         // Readying cheers (PlayerEmotes.Readied): a new look not shown off yet isn't, after it (Dispatch's A from the
         // pop-up, or Local Play's A before the look settled)
@@ -574,6 +695,8 @@ public class MenuInteractions : MonoBehaviour
         if (RulesPanel.Showing == null && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             return;
 
+        if (GameAuthority.IsOnline)
+            DispatchBoard.Pressed(RulesPrompt.NAME);
         if (RulesPanel.Showing != null)
             RulesPanel.Showing.Close();
         else
@@ -609,6 +732,8 @@ public class MenuInteractions : MonoBehaviour
     {
         if (RulesTake(null))
             return;
+        if (GameAuthority.IsOnline)
+            DispatchBoard.Pressed(DispatchBoard.INVITE_PROMPT);
         if (OnlinePlay.Instance != null)
             OnlinePlay.Instance.PressY(MainMenu.Instance != null && MainMenu.Instance.HasOnlineEntry);
     }
@@ -671,10 +796,11 @@ public class MenuInteractions : MonoBehaviour
     ///</summary>
     private void PlayerConfirmLoad(bool button)
     {
-        if (!SceneFlow.Current.WaitingForConfirm && !loadReady)
+        // A press while the confirm buttons are up (a flag that stayed set after the first load let later loads' presses
+        // through, with the sound, before the buttons showed)
+        if (!button || !SceneFlow.Current.WaitingForConfirm)
             return;
 
-        loadReady = true;
         soundPool.PlayEnterUI();
         PlayerInstantiate.Instance.LoadingConfirm(ballDriving.playerIndex - 1);
     }

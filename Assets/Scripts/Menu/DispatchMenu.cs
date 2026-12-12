@@ -90,6 +90,18 @@ public class DispatchMenu
     }
 
     /// <summary>
+    /// What Press would do, leaving the sliders as they are (a held button asks again each frame)
+    /// </summary>
+    public DispatchAction Peek(DispatchButton button, bool readied, bool searching = false, bool queue = false, bool voted = false,
+        bool started = false)
+    {
+        bool open = Open;
+        DispatchAction action = Press(button, readied, searching, queue, voted, started);
+        Open = open;
+        return action;
+    }
+
+    /// <summary>
     /// Closes the sliders
     /// </summary>
     public void Reset()

@@ -522,6 +522,7 @@ public class HighlightReel : MonoBehaviour
         GameObject body = Instantiate(model.gameObject, staging, false);
         body.name = "Stand-in P" + (seat + 1);
         Strip(body);
+        ShowGhost(body);
         body.transform.localScale = model.lossyScale;
         body.transform.SetParent(transform, true);
         body.SetActive(false);
@@ -547,6 +548,53 @@ public class HighlightReel : MonoBehaviour
         standIn.ParcelMaterial = parcel.material;
         standIn.Parcel.SetActive(false);
         return standIn;
+    }
+
+    static readonly string GHOST_IN_MODEL = ScooterLook.GHOST.Substring(ScooterLook.MODEL.Length + 1);
+    static readonly string EYELID_LEFT_IN_MODEL = ScooterLook.EYELID_LEFT.Substring(ScooterLook.MODEL.Length + 1);
+    static readonly string EYELID_RIGHT_IN_MODEL = ScooterLook.EYELID_RIGHT.Substring(ScooterLook.MODEL.Length + 1);
+
+    /// <summary>
+    /// Makes a stand-in's ghost show whatever the live ghost was doing when it was copied: its body, eyelids and (worn)
+    /// hat on and drawn plain (a ghost copied mid fade, respawn or emote has its renderers off, forced off or dithered
+    /// away), and every skinned renderer drawn even when its bounds are off screen (the Animator that kept them right is
+    /// stripped, and the bind-pose bounds of a skin with none can be culled: GhostPortrait does the same)
+    /// </summary>
+    internal static void ShowGhost(GameObject body)
+    {
+        foreach (SkinnedMeshRenderer skinned in body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            skinned.updateWhenOffscreen = true;
+
+        Transform ghost = body.transform.Find(GHOST_IN_MODEL);
+        if (ghost != null)
+            Plain(ghost, body.transform);
+        Transform left = body.transform.Find(EYELID_LEFT_IN_MODEL);
+        if (left != null)
+            Plain(left, body.transform);
+        Transform right = body.transform.Find(EYELID_RIGHT_IN_MODEL);
+        if (right != null)
+            Plain(right, body.transform);
+
+        // A hat the player isn't wearing stays off; a worn one is drawn
+        Transform hat = body.transform.Find(ScooterLook.HAT.Substring(ScooterLook.MODEL.Length + 1));
+        if (hat != null && hat.gameObject.activeSelf)
+            Plain(hat, body.transform);
+    }
+
+    // A part drawn: it and its parents (up to the body) on, its renderer enabled, not forced off, nothing dithered
+    static void Plain(Transform part, Transform body)
+    {
+        for (Transform at = part; at != null && at != body; at = at.parent)
+        {
+            if (!at.gameObject.activeSelf)
+                at.gameObject.SetActive(true);
+        }
+        Renderer renderer = part.GetComponent<Renderer>();
+        if (renderer == null)
+            return;
+        renderer.enabled = true;
+        renderer.forceRenderingOff = false;
+        renderer.SetPropertyBlock(null);
     }
 
     // The drop-off marker, when a clip has a delivery: from one of the scene's order beacons (they stay in the scene,

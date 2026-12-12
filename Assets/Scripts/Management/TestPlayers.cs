@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -5,7 +6,7 @@ using UnityEngine.InputSystem.LowLevel;
 
 /// <summary>
 /// Developer tool: virtual controllers that join as extra players, so 2-4 player split-screen, controller disconnects
-/// and 4-player performance can be tested with one real controller. Driven by HotKeys (editor and development builds only).
+/// and 4-player performance can be tested with one real controller. Driven by HotKeys (DevTools: the editor, or a build launched with -devtools).
 /// </summary>
 public static class TestPlayers
 {
@@ -39,14 +40,29 @@ public static class TestPlayers
     }
 
     ///<summary>
-    /// Presses A on every plugged-in test controller (ready up, confirm the loading screen)
+    /// How long HoldSouthOnAll keeps A down: past a hold (HoldRule's online CLOCK IN and VOTE START, a cutscene skip)
     ///</summary>
-    public static void PressSouthOnAll()
+    public const float HOLD_SECONDS = SkipHold.HOLD + 0.2f;
+
+    ///<summary>
+    /// Holds A on every plugged-in test controller for HOLD_SECONDS, then lets go: a tap's work, and a held prompt's too.
+    /// Run it as a coroutine (HotKeys' F2)
+    ///</summary>
+    public static IEnumerator HoldSouthOnAll()
     {
+        List<Gamepad> held = new List<Gamepad>();
         foreach (Gamepad pad in pads)
         {
+            if (!pad.added)
+                continue;
+            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.South));
+            held.Add(pad);
+        }
+        yield return new WaitForSecondsRealtime(HOLD_SECONDS);
+        foreach (Gamepad pad in held)
+        {
             if (pad.added)
-                PressSouth(pad);
+                InputSystem.QueueStateEvent(pad, new GamepadState());
         }
     }
 

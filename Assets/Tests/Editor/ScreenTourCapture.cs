@@ -1,0 +1,342 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.TestTools;
+using static DoA.Tests.TestHelpers;
+
+namespace DoA.Tests
+{
+    /// <summary>
+    /// Not a check: a polish tour. Plays a local 4-player game from the title screen to the results with test pads and films
+    /// each screen along the way (every camera plus every screen canvas, at 1920 x 1080), plus short bursts across each
+    /// change of screen, to Logs/screen-tour. A step that doesn't arrive is noted in tour.txt and the tour goes on. Run by name
+    /// </summary>
+    public class ScreenTourCapture
+    {
+        const string MENU_SCENE = "Assets/Scenes/Alex Player Testing.unity";
+        const float PRESS_EVERY = 0.5f;
+        static readonly Vector2Int SIZE = new Vector2Int(1920, 1080);
+
+        static string folder;
+        static readonly StringBuilder notes = new StringBuilder();
+        static int shot;
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            Time.timeScale = 1f;
+            if (Application.isPlaying)
+                yield return new ExitPlayMode();
+            EditorSceneManager.playModeStartScene = null;
+            TestPlayers.RemoveAll();
+        }
+
+        [UnityTest, Explicit]
+        public IEnumerator ScreenTourCapture_FilmsEveryScreen()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            LogCollector log = new LogCollector();
+            folder = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Logs", "screen-tour");
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, true);
+            Directory.CreateDirectory(folder);
+            notes.Clear();
+            shot = 0;
+
+            // Splash and title
+            yield return Burst("splash", 3, 0.4f);
+            yield return Until(() => State() == GameState.Menu, 60f, "the title screen", (Gamepad)null, GamepadButton.South);
+            yield return Wait(3f);
+            yield return Shoot("title");
+            TestPlayers.Add();
+            yield return Until(() => Players() >= 1, 10f, "player 1 to join", (Gamepad)null, GamepadButton.South);
+            Gamepad host = TestPlayers.Pads[0];
+            yield return Wait(1f);
+            yield return Shoot("title-joined");
+
+            // Options: every page
+            yield return Until(() => State() == GameState.Options, 15f, "Options", host,
+                () => MainMenu.Instance.Selected == TitleEntry.Options ? GamepadButton.South : GamepadButton.DpadDown);
+            yield return Burst("options-open", 4, 0.12f);
+            for (int page = 0; page < 4 && OptionsMenu.Instance != null; page++)
+            {
+                yield return Shoot("options-page" + page);
+                OptionsMenu.Instance.TurnPage(true);
+                yield return Wait(0.6f);
+            }
+            yield return Until(() => State() == GameState.Menu, 10f, "back to the title", host, GamepadButton.East);
+            yield return Wait(1f);
+
+            // Credits
+            yield return Until(() => State() == GameState.Credits, 10f, "Credits", host,
+                () => MainMenu.Instance.Selected == TitleEntry.Credits ? GamepadButton.South : GamepadButton.DpadDown);
+            yield return Burst("credits", 8, 3f);
+            yield return Until(() => State() == GameState.Menu, 10f, "back to the title from Credits", host, GamepadButton.East);
+            yield return Wait(1f);
+
+            // Local play: player select with one, then four
+            yield return Until(() => State() == GameState.PlayerSelect, 15f, "player select", host,
+                () => MainMenu.Instance.Selected == TitleEntry.Local ? GamepadButton.South : GamepadButton.DpadUp);
+            yield return Burst("playerselect-open", 4, 0.15f);
+            yield return Wait(1.5f);
+            yield return Shoot("playerselect-1");
+            for (int joined = 2; joined <= Constants.MAX_PLAYERS; joined++)
+            {
+                TestPlayers.Add();
+                yield return Until(() => Players() >= joined, 10f, "player " + joined + " to join", (Gamepad)null, GamepadButton.South);
+            }
+            yield return Wait(2f);
+            yield return Shoot("playerselect-4");
+            Gamepad[] pads = TestPlayers.Pads.ToArray();
+            PressOnAll(pads, GamepadButton.South);
+            yield return Wait(1f);
+            yield return Shoot("playerselect-ready");
+
+            // Loading (the controls screen) and the opening cutscene
+            yield return Until(() => State() == GameState.Loading, 30f, "the loading screen", pads, GamepadButton.South);
+            yield return Burst("loading", 4, 0.5f);
+            yield return Until(() => State() != GameState.Loading, 240f, "the game scene", pads, GamepadButton.South);
+            yield return Burst("cutscene", 6, 1.5f);
+            yield return Until(() => State() == GameState.Tutorial, 60f, "the tutorial", (Gamepad)null, GamepadButton.South);
+            yield return Wait(4f);
+            yield return Shoot("tutorial");
+
+            foreach (TutorialHandler handler in Object.FindObjectsOfType<TutorialHandler>())
+                handler.TeachHandler(TutorialType.Final);
+            if (OrderManager.Instance != null)
+                OrderManager.Instance.DeleteActiveOrders();
+            yield return Until(() => State() == GameState.Begin, 20f, "the first wave", (Gamepad)null, GamepadButton.South);
+            yield return Burst("round-start", 6, 0.5f);
+
+            // Driving: hold the throttle and film the HUD
+            for (float until = Time.realtimeSinceStartup + 8f; Time.realtimeSinceStartup < until;)
+            {
+                foreach (Gamepad pad in pads)
+                    InputSystem.QueueStateEvent(pad, new GamepadState { rightTrigger = 1f, leftStick = new Vector2(0.3f, 0f) });
+                yield return null;
+            }
+            foreach (Gamepad pad in pads)
+                InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return Shoot("driving");
+
+            // Pause
+            Press(host, GamepadButton.Start);
+            yield return Until(() => Time.timeScale == 0f, 5f, "the pause menu", (Gamepad)null, GamepadButton.South);
+            yield return Burst("pause", 3, 0.2f);
+            yield return Until(() => Time.timeScale == 1f, 10f, "the game to resume", host, GamepadButton.South);
+
+            // Run the clock down: the golden round, the reel, the results
+            SetClock(3f);
+            yield return Until(() => State() == GameState.GoldenCutscene || State() == GameState.FinalPackage, 30f, "the golden round", pads, GamepadButton.South);
+            yield return Burst("golden", 6, 1f);
+            yield return Until(() => State() == GameState.FinalPackage, 30f, "the golden round to play", pads, GamepadButton.South);
+            yield return Wait(3f);
+            yield return Shoot("golden-round");
+            OrderManager.Instance.StartCoroutine(OrderManager.Instance.PostGameClarity(true)); // as the golden parcel's delivery ends it
+            notes.AppendLine("golden round ended by hand");
+            yield return Burst("match-end", 10, 1.5f);
+            yield return Until(() => State() == GameState.Results, 120f, "the results", pads, GamepadButton.South);
+            yield return Burst("results", 12, 1.5f);
+
+            log.Dispose();
+            notes.AppendLine();
+            notes.AppendLine("Errors and warnings in the log: " + log.Problems.Count);
+            foreach (string problem in log.Problems.Take(40))
+                notes.AppendLine("- " + problem.Split('\n')[0]);
+            File.WriteAllText(Path.Combine(folder, "tour.txt"), notes.ToString());
+            Debug.Log("Screen tour: " + shot + " shots in " + folder);
+        }
+
+        // The match clock, set by hand (the waves run it down from here)
+        static void SetClock(float seconds)
+        {
+            if (OrderManager.Instance == null)
+                return;
+            const BindingFlags ANY = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(OrderManager).GetField("gameTimer", ANY).SetValue(OrderManager.Instance, seconds);
+            typeof(OrderManager).GetField("waveTimer", ANY).SetValue(OrderManager.Instance, seconds);
+            OrderManager.Instance.wave = Mathf.Max(OrderManager.Instance.wave, HouseRules.Playing.WavesPlayed - 1); // the last wave
+            notes.AppendLine("clock set to " + seconds + " s in " + State());
+        }
+
+        static IEnumerator Wait(float seconds)
+        {
+            for (float until = Time.realtimeSinceStartup + seconds; Time.realtimeSinceStartup < until;)
+                yield return null;
+        }
+
+        static IEnumerator Until(System.Func<bool> done, float seconds, string step, Gamepad pad, System.Func<GamepadButton> button)
+        {
+            float until = Time.realtimeSinceStartup + seconds, nextPress = Time.realtimeSinceStartup + PRESS_EVERY;
+            while (!done())
+            {
+                if (Time.realtimeSinceStartup > until)
+                {
+                    notes.AppendLine("NOT REACHED: " + step + " (state " + State() + ", scene " + ActiveScene() + ")");
+                    yield return Shoot("stuck-" + step.Replace(' ', '-'));
+                    yield break;
+                }
+                if (pad != null && Time.realtimeSinceStartup >= nextPress)
+                {
+                    Press(pad, button());
+                    nextPress = Time.realtimeSinceStartup + PRESS_EVERY;
+                }
+                yield return null;
+            }
+            notes.AppendLine("reached " + step + " at " + Time.realtimeSinceStartup.ToString("F1") + " s");
+        }
+
+        static IEnumerator Until(System.Func<bool> done, float seconds, string step, Gamepad pad, GamepadButton button)
+        {
+            return Until(done, seconds, step, pad, () => button);
+        }
+
+        static IEnumerator Until(System.Func<bool> done, float seconds, string step, Gamepad[] pads, GamepadButton button)
+        {
+            float until = Time.realtimeSinceStartup + seconds, nextPress = 0f;
+            while (!done())
+            {
+                if (Time.realtimeSinceStartup > until)
+                {
+                    notes.AppendLine("NOT REACHED: " + step + " (state " + State() + ", scene " + ActiveScene() + ")");
+                    yield return Shoot("stuck-" + step.Replace(' ', '-'));
+                    yield break;
+                }
+                if (Time.realtimeSinceStartup >= nextPress)
+                {
+                    PressOnAll(pads, button);
+                    nextPress = Time.realtimeSinceStartup + PRESS_EVERY;
+                }
+                yield return null;
+            }
+            notes.AppendLine("reached " + step + " at " + Time.realtimeSinceStartup.ToString("F1") + " s");
+        }
+
+        // Several shots a set time apart, to see a change of screen as it plays
+        static IEnumerator Burst(string name, int count, float apart)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                yield return Shoot(name + "-" + i);
+                yield return Wait(apart);
+            }
+        }
+
+        /// <summary>
+        /// The screen as a player would see it: every camera drawing to the screen, in depth order with its own viewport, then
+        /// every screen canvas over them (moved for the shot onto a camera of their own, by sorting order)
+        /// </summary>
+        static IEnumerator Shoot(string name)
+        {
+            RenderTexture picture = RenderTexture.GetTemporary(SIZE.x, SIZE.y, 24);
+            RenderTexture before = RenderTexture.active;
+            RenderTexture.active = picture;
+            GL.Clear(true, true, Color.black);
+            RenderTexture.active = before;
+
+            // URP draws cameras in its own loop (Camera.Render here gave black): for a frame, every Base camera drawing to
+            // the screen draws into the picture instead, in its own viewport, with its stack of Overlay cameras
+            List<Camera> retargeted = Camera.allCameras.Where(c => c.targetTexture == null && c.GetUniversalAdditionalCameraData().renderType == CameraRenderType.Base).ToList();
+            foreach (Camera camera in retargeted)
+                camera.targetTexture = picture;
+
+            // The screen canvases on a camera of their own, over clear (URP's base cameras always clear, so it can't draw over the world)
+            RenderTexture uiPicture = RenderTexture.GetTemporary(SIZE.x, SIZE.y, 24, RenderTextureFormat.ARGB32);
+            Camera ui = new GameObject("Tour UI Camera").AddComponent<Camera>();
+            ui.transform.position = new Vector3(0f, -20000f, 0f);
+            ui.clearFlags = CameraClearFlags.SolidColor;
+            ui.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            ui.depth = 1000f;
+            ui.cullingMask = 0;
+            ui.targetTexture = uiPicture;
+            StringBuilder shown = new StringBuilder();
+            foreach (Canvas canvas in Object.FindObjectsOfType<Canvas>())
+            {
+                if (canvas.isRootCanvas && canvas.isActiveAndEnabled)
+                    shown.AppendLine("    canvas " + canvas.name + " " + canvas.renderMode + " order " + canvas.sortingOrder
+                        + (canvas.worldCamera != null ? " on " + canvas.worldCamera.name : "") + " scale " + canvas.transform.lossyScale);
+            }
+            List<Canvas> overlays = new List<Canvas>();
+            foreach (Canvas canvas in Object.FindObjectsOfType<Canvas>())
+            {
+                if (!canvas.isRootCanvas || canvas.renderMode != RenderMode.ScreenSpaceOverlay || !canvas.isActiveAndEnabled)
+                    continue;
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = ui;
+                canvas.planeDistance = 50f + (1000 - Mathf.Clamp(canvas.sortingOrder, -1000, 1000)) * 0.01f;
+                ui.cullingMask |= 1 << canvas.gameObject.layer;
+                overlays.Add(canvas);
+            }
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+            yield return null;
+
+            Texture2D frame = Read(picture), over = Read(uiPicture);
+            Color32[] world = frame.GetPixels32(), drawn = over.GetPixels32();
+            for (int i = 0; i < world.Length; i++)
+            {
+                float cover = Mathf.Sqrt(drawn[i].a / 255f); // drawn over clear: colour premultiplied, alpha squared
+                world[i] = new Color32((byte)Mathf.Min(255f, drawn[i].r + world[i].r * (1f - cover)), (byte)Mathf.Min(255f, drawn[i].g + world[i].g * (1f - cover)),
+                    (byte)Mathf.Min(255f, drawn[i].b + world[i].b * (1f - cover)), 255);
+            }
+            frame.SetPixels32(world);
+            Object.Destroy(over);
+            string file = (++shot).ToString("D3") + "-" + name;
+            File.WriteAllBytes(Path.Combine(folder, file + ".jpg"), frame.EncodeToJPG(88));
+            Object.Destroy(frame);
+
+            foreach (Camera camera in retargeted)
+            {
+                if (camera != null && camera.targetTexture == picture)
+                    camera.targetTexture = null;
+            }
+            foreach (Canvas canvas in overlays)
+            {
+                if (canvas == null)
+                    continue;
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.worldCamera = null;
+            }
+            ui.targetTexture = null;
+            Object.Destroy(ui.gameObject);
+            RenderTexture.ReleaseTemporary(picture);
+            RenderTexture.ReleaseTemporary(uiPicture);
+            notes.AppendLine("shot " + file + " (state " + State() + ", scene " + ActiveScene() + ", time scale " + Time.timeScale + ")");
+            notes.Append(shown);
+        }
+
+        static Texture2D Read(RenderTexture texture)
+        {
+            RenderTexture before = RenderTexture.active;
+            RenderTexture.active = texture;
+            Texture2D frame = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false);
+            frame.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+            frame.Apply();
+            RenderTexture.active = before;
+            return frame;
+        }
+
+        static int Players()
+        {
+            return PlayerInstantiate.Instance == null ? 0 : PlayerInstantiate.Instance.PlayerCount;
+        }
+
+        static void PressOnAll(IEnumerable<Gamepad> pads, GamepadButton button)
+        {
+            foreach (Gamepad pad in pads)
+                Press(pad, button);
+        }
+    }
+}

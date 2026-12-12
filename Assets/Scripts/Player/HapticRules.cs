@@ -16,7 +16,11 @@ public enum HapticKind : byte
     // Orders
     Pickup, Deliver, Steal, Robbed, GoldenPickup, GoldenDeliver,
     // Timed modes and Gold Rush
-    CrownTaken, CrownLost, Infected, Caught, LastFree, PotatoYours, PotatoPassed, LodeGrab, LodeDeliver, Nugget
+    CrownTaken, CrownLost, Infected, Caught, LastFree, PotatoYours, PotatoPassed, LodeGrab, LodeDeliver, Nugget,
+    // Driving, added later: knocking a loose thing over (a bin, a can, a sign)
+    Kick,
+    // The lobby: readying up (Player Select, Dispatch). Played straight on the pad (Haptics.Play): it's no match moment
+    Ready
 }
 
 /// <summary>Options → Accessibility → Rumble: how hard pads shake (HapticRules.Factor)</summary>
@@ -104,6 +108,8 @@ public static class HapticRules
         { HapticKind.Bump, new HapticPattern(PRIORITY_DRIVING, 0.35f, S(0.4f, 0.5f, 0.1f), S(0.1f, 0.15f, 0.08f)) },
         { HapticKind.BumpVictim, new HapticPattern(PRIORITY_HIT, 0.35f, S(0.7f, 0.8f, 0.15f), S(0.25f, 0.3f, 0.15f)) },
         { HapticKind.Clash, new HapticPattern(PRIORITY_HIT, 0.3f, S(0.8f, 1f, 0.2f), S(0.3f, 0.4f, 0.15f)) },
+        // Knocking a loose thing over: very faint, never a buzz however many (playtest, 2026-12-11)
+        { HapticKind.Kick, new HapticPattern(PRIORITY_TICK, 0.25f, S(0.03f, 0.12f, 0.05f)) },
         // Landing: a tick for a short hop, a scaled thump after real airtime
         { HapticKind.HopTick, new HapticPattern(PRIORITY_DRIVING - 2, 0.3f, S(0.1f, 0.2f, 0.05f)) },
         { HapticKind.Land, new HapticPattern(PRIORITY_DRIVING, 0.3f, S(0.6f, 0.4f, 0.1f), S(0.2f, 0.1f, 0.12f)) },
@@ -120,6 +126,8 @@ public static class HapticRules
         { HapticKind.Respawn, new HapticPattern(PRIORITY_LIGHT, 0f, S(0.1f, 0.35f, 0.08f)) },
 
         // A package: a short crisp tick up, a satisfying two-beat delivered
+        // Readying up in the lobby: a firm double tap (playtest, 2026-12-11)
+        { HapticKind.Ready, new HapticPattern(PRIORITY_ACTION, 0.3f, S(0.3f, 0.65f, 0.08f), S(0f, 0f, 0.06f), S(0.45f, 0.85f, 0.12f)) },
         { HapticKind.Pickup, new HapticPattern(PRIORITY_LIGHT, 0.15f, S(0.1f, 0.5f, 0.07f)) },
         { HapticKind.Deliver, new HapticPattern(PRIORITY_ACTION, 0f, S(0.25f, 0.6f, 0.08f), S(0f, 0f, 0.07f), S(0.4f, 0.85f, 0.12f)) },
         // A steal (as it always was): the thief a short spike, the one robbed longer and harder

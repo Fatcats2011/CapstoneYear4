@@ -39,6 +39,10 @@ public class PlayerUIHandler : MonoBehaviour
     public bool EastFaceValue { get { return eastFaceValue; } }
 
     public UnityEvent<bool> SouthFaceEvent;
+
+    /// <summary>The south face (Space on a keyboard) coming up: Dispatch's ready is held (HoldRule). Not gated by the menus'
+    /// moment of ignoring buttons, so a hold always ends</summary>
+    public readonly UnityEvent SouthReleaseEvent = new UnityEvent();
     private bool southFaceValue; //a bool representing the pushed state of the west face button (true for pushed, false for loose)
     public bool SouthFaceValue { get { return southFaceValue; } }
 
@@ -47,6 +51,10 @@ public class PlayerUIHandler : MonoBehaviour
     public bool WestFaceValue { get { return westFaceValue; } }
 
     public UnityEvent<bool> LeftShoulderEvent;
+
+    /// <summary>The left shoulder (F on a keyboard) coming up: Dispatch's FIND PLAYERS is held (HoldRule). Not gated by the
+    /// menus' moment of ignoring buttons, so a hold always ends</summary>
+    public readonly UnityEvent LeftShoulderReleaseEvent = new UnityEvent();
 
     public UnityEvent<bool> RightShoulderEvent;
 
@@ -112,7 +120,10 @@ public class PlayerUIHandler : MonoBehaviour
         if (leftShoulder != null && WiredByPlayerInput(input, leftShoulder))
             leftShoulder = null;
         if (leftShoulder != null)
+        {
             leftShoulder.performed += LeftShoulderTrigger;
+            leftShoulder.canceled += LeftShoulderRelease;
+        }
 
         rightShoulder = input.actions.FindAction(RIGHT_SHOULDER_ACTION);
         if (rightShoulder != null && WiredByPlayerInput(input, rightShoulder))
@@ -128,7 +139,10 @@ public class PlayerUIHandler : MonoBehaviour
         if (westFace != null)
             westFace.performed -= WestFaceTrigger;
         if (leftShoulder != null)
+        {
             leftShoulder.performed -= LeftShoulderTrigger;
+            leftShoulder.canceled -= LeftShoulderRelease;
+        }
         if (rightShoulder != null)
             rightShoulder.performed -= RightShoulderTrigger;
     }
@@ -164,7 +178,7 @@ public class PlayerUIHandler : MonoBehaviour
     public IEnumerator DisableInteraction()
     {
         canInput = false;
-        yield return new WaitForSeconds(uiDelayTime);
+        yield return new WaitForSecondsRealtime(uiDelayTime); // real time: the offline pause stops game time
         canInput = true;
     }
 
@@ -208,6 +222,9 @@ public class PlayerUIHandler : MonoBehaviour
     /// <param name="context">boilerplate for Input Controller</param>
     public void SouthFaceTrigger(CallbackContext context)
     {
+        if (context.canceled)
+            SouthReleaseEvent.Invoke();
+
         // Disables input untill can input is true
         if (canInput == false)
             return;
@@ -248,6 +265,14 @@ public class PlayerUIHandler : MonoBehaviour
 
         if (context.performed)
             LeftShoulderEvent?.Invoke(context.ReadValueAsButton());
+    }
+
+    /// <summary>
+    /// The left shoulder came up (LeftShoulderReleaseEvent)
+    /// </summary>
+    public void LeftShoulderRelease(CallbackContext context)
+    {
+        LeftShoulderReleaseEvent.Invoke();
     }
 
     /// <summary>
@@ -371,7 +396,7 @@ public class PlayerUIHandler : MonoBehaviour
     // Enables the ability to scoll selection
     private IEnumerator ScrollPress(CallbackContext context, int buttonType)
     {
-        yield return new WaitForSeconds(scrollSpeed);
+        yield return new WaitForSecondsRealtime(scrollSpeed); // real time: held d-pad repeats in the offline pause too
 
         switch (buttonType)
         {

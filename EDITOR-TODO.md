@@ -78,6 +78,7 @@ Solo with 3 bots, Standard, main map:
 - **Lobby:** all ready → the banner reads ALL DRIVERS READY. The bottom prompts sit side by side, never on top of each other, with the same gap between each and the same room either side, with an Xbox pad, a PlayStation pad and the keyboard. On an Xbox pad FIND PLAYERS shows a green LB pill (not the old curved bumper), and the empty podiums' big F shows LB too.
 - **Boost prompt:** the ✕ / A / Space on a full ring lies on the ring's edge nearest your camera, behind the scooter. Swing the camera round (right stick): it slides round the ring and keeps facing you.
 - **Kings Crown:** the worn crown is about 1.5× bigger and sits on the head, not in it.
+- **Golden round, first jump:** fall short on purpose. You rise just before the ramp facing up it; driving straight takes the jump. Watch that bots get over too.
 - **Gold Rush:** the Mother Lode spills lumps of gold, not little packages.
 - **Packages in animations:** steal one (Cackle), carry the golden order (TreasureHold): the package stays its full size, held up or to the side, never through the face. Say if the overhead holds look too high.
 - **Driving animations:** a lean in hard turns or drifts, a look back at someone following, a glance at someone alongside, a peek at the package on long carries, no hands or a wiggle on long fast straights, a squash on landing, a flinch when someone shaves past. Check they feel occasional, not spammy, in 4-way split too.
@@ -95,6 +96,33 @@ Nothing here has been felt yet. Use an Xbox pad, a PlayStation pad and a Switch 
 - **Clock:** ticks on 3-2-1 that line up with the countdown, a firm GO, a soft heartbeat each second in the last 10 s.
 - **Modes:** crown gained or lost, infected, catching someone, last one free, the potato landing on you, its fuse in the last 5 s, Mother Lode grabbed or delivered, nuggets (a few ticks, not a buzz).
 - **Silence:** nothing keeps buzzing after pause, the results, the lobby or alt-tab. Keyboard players and CPU drivers never make a pad shake. Online, only your own moments shake your pad, and a bump from the other PC feels right (not doubled).
+
+## 16w. Playtest fixes, 2026-12-11 (40 minutes, two PCs for the online part)
+
+Nothing here has been played yet.
+
+- **Matchmaking, two cities (most important):** both PCs on the same Steam build (restart Steam on both first). One presses F, the other presses F a few seconds later. If no match is found, close the game and send both `Player.log` files (`%USERPROFILE%\AppData\LocalLow\The Boo Crew\Dead on Arrival`). Their `Matchmaking:` lines say how many lobbies each saw and why each was skipped. "0 found" on a PC means Steam isn't listing the other lobby; "CouldNotEnter" means entering it failed; "JoinFailed" with "session ended" means Steam's relay didn't connect. If one PC is on an older build, the other should say "Found matches on another version".
+- **Matchmaking with 3–4 PCs (if you can):** everyone presses F within a few seconds; all should end in one lobby. Two pairs of friends who each press F should merge ("Moving your party…", host last). In an open lobby, if the other player leaves during the 3 s ready countdown, the match must not start alone; a new arrival gets a fresh 60 s countdown.
+- **Hold to find:** in the online lobby, tap F / LB: a ring starts round the button and drains, no search. Hold it: the ring fills white to gold over half a second, the button swells and shakes, then pops and the search starts. Check it on the bottom prompt and on the big F over an empty podium, with a pad and a keyboard. Same for A / Space on CLOCK IN and VOTE START (a tap does nothing; UNVOTE is still a tap). Press B, X, Y and Start: each prompt jumps. The prompts read HOLD [LB] FIND PLAYERS and HOLD [A] CLOCK IN / VOTE START (no HOLD on STOP LOOKING or UNVOTE); the podium buttons read HOLD FIND PLAYERS. During a lone host's search A does nothing and CLOCK IN doesn't jump. In a cutscene and the highlight reel, holding A fills the same ring round the skip prompt's A. F2 now holds A on test pads, so it readies online too.
+- **Audit fixes (2026-12-12):** press boost while it charges, keep holding, let go once ready: no late boost. Bots boost less often (only when ready) and their falls give you no FELL IN WATER. Get robbed: same push as before. Finish the tutorial empty-handed: the ring recharges at normal speed. Kings Crown: nobody holds the crown before GO. Hot Potato alone with Bots off: it ends when you blow up. Online, a guest leaves while carrying an order: it respawns and can be picked up. Offline pause: hold d-pad down, it repeats. Results online as a guest: B reads LEAVE. Keyboard on the old player select or the resolution row: hints name Tab / Backspace / Space. Set French, open an online lobby: FIND PLAYERS, VOTE START and the status line are in French. Click menus with the mouse: they make the same sounds as the pad. Toggle Fullscreen then quit from Options: it's kept. The scoreboard no longer shows over the opening cutscene.
+- **Polish pass (2026-12-12):** the scoreboard is now purple with gold money in the comic font: check it reads over every map spot, in 1–4 players. With 4 players it appears just after GO!. Options, Credits and player select fade in; Options' LB ... RB tabs sit right of the logo. Results: the vote countdown and prompts sit on a dark card.
+- **Joining from your own lobby:** sit alone in your Dispatch lobby and accept a friend's invite (or Join Game from the Steam friends list). You should move into theirs. With someone already in your lobby, you should get "Players are in your lobby. Leave it before joining another."
+- **Starts online:** nobody spawns on top of anyone at the start of a match.
+- **Results:** host picks Rematch while the client presses B (lobby). The client goes back to the title screen and the host's rematch carries on. Back in the lobby, the menu music plays, not the results music.
+- **Lobby:** A to ready gives a short double tap on your pad. Your scooter stands level on its podium after a match. On the CUSTOMIZE card the ghost is in the middle.
+- **Local bots:** Match Rules → BOTS ON with 1–3 players fills the empty seats with CPU drivers (named, own colours). BOTS OFF has none. Rematch keeps them; back to player select removes them. Split-screen only shows the people.
+- **Hot Potato:** any bump passes the cursed package, boosting or not; no instant tag-backs. The holder has a pink pillar and a package icon on the compass.
+- **Infection:** the infected turn white with a blue-white rim; easy to tell from the cursed package holder.
+- **Gold Rush:** the Mother Lode appears and is delivered at different places each time, far apart.
+- **Steal:** the steal reach is bigger (about a third more). Say if it now feels too easy.
+- **Kicks:** a very faint tick when you knock over a bin or sign.
+- **Boost prompt:** it stays up in the air. Not boosting for 20 seconds makes the button gently pulse; boosting stops it.
+- **Package:** the held package, its arrow and the x2 badge bob together, smoothly.
+- **Steam icons:** above the colour badge, not covered by it. None over ghosts on the victory podium.
+- **Spectating:** the prompt shows your real button for NEXT PLAYER.
+- **Highlights:** every ghost shows in the reel.
+- **Match Rules:** the new D-pad and arrow-key icons read clearly; mode descriptions are short with no numbers.
+- **Animations:** emotes ease back to rest instead of snapping; the ghost's lean and speed look smooth in game and in the lobby.
 
 ## 16s. Matchmaking queue: rebuild the Dispatch board (2 minutes, main editor)
 

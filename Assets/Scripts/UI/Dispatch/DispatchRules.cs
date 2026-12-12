@@ -151,8 +151,30 @@ public static class DispatchRules
     /// </summary>
     public static Rect CustomizeCrop(int seat)
     {
-        const float left = 0.29f, width = 0.55f, bottom = 0.1f, height = 0.77f;
-        return new Rect(left, bottom, width, height);
+        return CustomizeCrop(CUSTOMIZE_GHOST_CENTRE);
+    }
+
+    /// <summary>Where the ghost's middle is across the preview when it can't be measured (the crop's old fixed centre)</summary>
+    public const float CUSTOMIZE_GHOST_CENTRE = 0.565f;
+    const float CROP_WIDTH = 0.55f, CROP_BOTTOM = 0.1f, CROP_HEIGHT = 0.77f;
+
+    /// <summary>
+    /// The same crop centred across on the ghost: ghostCentre is where the ghost's middle is across the preview (0 to
+    /// 1, from the preview camera's view of it). Pushed back inside the picture when the ghost is near an edge; NaN
+    /// (unmeasured) gives the default
+    /// </summary>
+    public static Rect CustomizeCrop(float ghostCentre)
+    {
+        if (float.IsNaN(ghostCentre) || float.IsInfinity(ghostCentre))
+            ghostCentre = CUSTOMIZE_GHOST_CENTRE;
+        float left = Mathf.Clamp(ghostCentre - CROP_WIDTH / 2f, 0f, 1f - CROP_WIDTH);
+        return new Rect(left, CROP_BOTTOM, CROP_WIDTH, CROP_HEIGHT);
+    }
+
+    /// <summary>The middle across of the ghost's extent in the preview: the mean of its left and right edges (viewport 0 to 1)</summary>
+    public static float GhostCentre(float leftEdge, float rightEdge)
+    {
+        return (leftEdge + rightEdge) / 2f;
     }
 
     /// <summary>

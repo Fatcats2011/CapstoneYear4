@@ -6,9 +6,10 @@ using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
 
 /// <summary>
-/// The game's text, in the language it speaks: Loc.Get("pause.restart"). The text comes from Unity Localization's
-/// "Game" table once its settings exist (Tools → Dead on Arrival → Localization → Set Up builds them from the CSV), and
-/// from the CSV itself until then, so the game and its tests work either way. A missing string falls back (Latin
+/// The game's text, in the language it speaks: Loc.Get("pause.restart"). The text comes from the CSV
+/// (Resources/Localization/strings.csv, written by tools/strings.py), which is always current; Unity Localization's
+/// "Game" table (Tools → Dead on Arrival → Localization → Set Up copies the CSV into it) is read only for a key the CSV
+/// lacks. Tables first let a stale copy win: 9 strings showed their old words in play (audit, 2026-12-12). A missing string falls back (Latin
 /// American Spanish to Spain's, Brazil's to Portugal's, all to English) and never shows a key to a player.
 /// See docs/superpowers/specs/2026-10-24-localization-design.md
 /// </summary>
@@ -89,7 +90,7 @@ public static class Loc
     {
         for (string code = language; code != null; code = LocaleCodes.FallbackOf(code))
         {
-            string text = FromTables(key, code) ?? Csv.Get(key, code);
+            string text = Csv.Get(key, code) ?? FromTables(key, code);
             if (text != null)
                 return text;
         }

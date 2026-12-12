@@ -382,7 +382,6 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
     private void ShowLeaderboard()
     {
         leaderboardGO.SetActive(true);
-        int topScore = ScoreManager.Instance.GetHandlerOfIndex(0).Score;
         for(int i=0;i<PlayerInstantiate.Instance.PlayerCount;i++)
         {
             OrderHandler oh = ScoreManager.Instance.GetHandlerOfIndex(i);

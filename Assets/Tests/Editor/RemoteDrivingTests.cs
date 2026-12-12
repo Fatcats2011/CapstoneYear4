@@ -77,8 +77,15 @@ namespace DoA.Tests
             Assert.AreEqual(1, boosts.Boosts, "one boost, one trail");
 
             // A tier-2 drift to the right, on the ground: skid marks, and that tier's sparks
-            driving.ShowRemote(new DriveFlags(false, true, true, 2, true, false), 15f);
+            DriveFlags drifting = new DriveFlags(false, true, true, 2, true, false);
+            driving.ShowRemote(drifting, 15f);
             yield return null; // the skid marks follow in their Update
+            // The rider's speed eases in (BallDriving.SPEED_DAMP): the same news for a second settles it
+            for (float waited = 0f; waited < 1.5f; waited += Time.deltaTime)
+            {
+                driving.ShowRemote(drifting, 15f);
+                yield return null;
+            }
             Assert.IsFalse(driving.Boosting, "the boost ended");
             Assert.IsTrue(driving.Drifting, "drifting");
             Assert.IsTrue(skid.emitting, "skid marks");

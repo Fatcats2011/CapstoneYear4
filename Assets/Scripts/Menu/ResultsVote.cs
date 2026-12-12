@@ -8,7 +8,8 @@ using UnityEngine;
 /// - Locally, and on the host online, it decides: a rematch drops the seats taken out (locally) or disconnects their
 ///   machines (online, RematchSync.TakeOut), then rematches through the scene flow; otherwise everyone goes back.
 /// - An online client sends its player's vote to the host and shows the host's board; its B with no vote leaves the
-///   session. The host's scene flow takes it on from there.
+///   session and goes back to the title screen on its own (it used to only leave, and sat on the podium for good once
+///   the host rematched without it: playtest, 2026-12-11).
 /// The view (ResultsVoteView) shows the ticks and the countdown
 /// </summary>
 public class ResultsVote : MonoBehaviour
@@ -25,7 +26,16 @@ public class ResultsVote : MonoBehaviour
     internal Func<double> Clock = RealTime;
     internal Action<int> DropSeat = DropLocalSeat;
     internal Func<int, bool> SeatStillThere = InRoster;
-    internal Action LeaveSession = OnlineGame.LeaveOnline;
+    internal Action LeaveSession = LeaveToTitle;
+
+    // A client's B with no vote: out of the session and back to the title, as the pause menu's leave does
+    static void LeaveToTitle()
+    {
+        if (SceneFlow.Current != null)
+            SceneFlow.Current.LeaveToMenu();
+        else
+            OnlineGame.LeaveOnline();
+    }
 
     internal ResultsVoteView View;
 

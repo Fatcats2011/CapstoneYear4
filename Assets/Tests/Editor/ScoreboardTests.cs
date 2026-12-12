@@ -221,12 +221,12 @@ namespace DoA.Tests
         }
 
         [Test]
-        public void BannerAt_WhiteInside_EdgedInBlack_TaperingToTheRight()
+        public void BannerAt_PurpleInside_EdgedInBlack_TaperingToTheRight()
         {
             float middle = Scoreboard.ROW_HEIGHT / 2f;
             Color inside = Scoreboard.BannerAt(Scoreboard.ROW_WIDTH / 3f, middle);
-            Assert.AreEqual(0.2f, inside.a, 0.01f, "mostly see through");
-            Assert.Greater(inside.r, 0.95f, "white");
+            Assert.That(inside.a, Is.InRange(0.6f, 0.9f), "a little see through");
+            Assert.Greater(inside.b, inside.g, "purple");
             Assert.Less(Scoreboard.BannerAt(1f, middle).r, 0.1f, "a black edge");
 
             float nearTop = 2f;

@@ -160,9 +160,6 @@ namespace DoA.Tests
             int holder = match.PotatoSeat;
             int other = (holder + 1) % 4;
 
-            match.Strike(other, holder, 5f);
-            Assert.AreEqual(holder, match.PotatoSeat, "hitting the holder doesn't take it");
-
             match.Strike(holder, other, 5f);
             Assert.AreEqual(other, match.PotatoSeat);
             Assert.AreEqual(ModeMomentKind.PotatoPassed, moments[0].Kind);
@@ -172,6 +169,71 @@ namespace DoA.Tests
             Assert.AreEqual(other, match.PotatoSeat, "no tag-backs straight away");
             match.Strike(other, holder, 7f);
             Assert.AreEqual(holder, match.PotatoSeat);
+        }
+
+        // Playtest, 2026-12-11: any bump passes it, whoever drove into whom, boosting or not
+        [Test]
+        public void HotPotato_HittingTheHolder_TakesThePotatoToo()
+        {
+            ModeMatch match = ModeMatch.Begin(GameMode.HotPotato, FOUR, Vector3.zero, 0f, new System.Random(4));
+            Run(match, TimedModeRules.POTATO_DELAY, 0.1f);
+            int holder = match.PotatoSeat;
+            int other = (holder + 1) % 4;
+
+            match.Strike(other, holder, 5f);
+            Assert.AreEqual(other, match.PotatoSeat, "boosting into the holder takes it");
+            Assert.AreEqual(holder, moments[0].Seat, "the holder passed it");
+            Assert.AreEqual(other, moments[0].Other);
+        }
+
+        [Test]
+        public void HotPotato_ATouchPassesIt_EitherWayRound_AndTheSecondReportDoesNothing()
+        {
+            ModeMatch match = ModeMatch.Begin(GameMode.HotPotato, FOUR, Vector3.zero, 0f, new System.Random(4));
+            Run(match, TimedModeRules.POTATO_DELAY, 0.1f);
+            int holder = match.PotatoSeat;
+            int other = (holder + 1) % 4;
+            int third = (holder + 2) % 4;
+
+            Assert.IsFalse(match.Touch(other, third, 5f), "two players without it pass nothing");
+            Assert.AreEqual(holder, match.PotatoSeat);
+
+            Assert.IsTrue(match.Touch(other, holder, 5f));
+            Assert.AreEqual(other, match.PotatoSeat, "a plain bump passes it");
+            Assert.IsFalse(match.Touch(holder, other, 5f), "the other ball's trigger, same bump: no pass back");
+            Assert.AreEqual(1, moments.Count, "one pass for one bump");
+
+            Assert.IsFalse(match.Touch(other, third, 5f + TimedModeRules.NO_TAG_BACKS - 0.1f), "the new holder waits out the window");
+            Assert.IsTrue(match.Touch(third, other, 5f + TimedModeRules.NO_TAG_BACKS + 0.1f));
+            Assert.AreEqual(third, match.PotatoSeat);
+        }
+
+        [Test]
+        public void HotPotato_TouchIgnoresOtherModes_AndPlayersOut()
+        {
+            ModeMatch crown = ModeMatch.Begin(GameMode.KingsCrown, FOUR, Vector3.zero, 0f, new System.Random(4));
+            Assert.IsFalse(crown.Touch(0, 1, 1f));
+
+            ModeMatch match = ModeMatch.Begin(GameMode.HotPotato, 0b0111, Vector3.zero, 0f, new System.Random(5));
+            Run(match, TimedModeRules.POTATO_DELAY, 0.1f);
+            int gone = match.PotatoSeat;
+            Run(match, match.FuseEnd, 0.2f);
+            Run(match, match.FuseEnd + TimedModeRules.POTATO_DELAY + 1f, 0.1f);
+            int holder = match.PotatoSeat;
+            Assert.IsFalse(match.Touch(gone, holder, match.FuseLit + 5f), "someone out can't take it");
+            Assert.AreEqual(holder, match.PotatoSeat);
+        }
+
+        [TestCase(0, 0, 1, false, 1)]
+        [TestCase(0, 1, 0, false, 1)]
+        [TestCase(1, 0, 1, false, 0)]
+        [TestCase(0, 0, 1, true, ModeMatch.NONE)]
+        [TestCase(2, 0, 1, false, ModeMatch.NONE)]
+        [TestCase(ModeMatch.NONE, 0, 1, false, ModeMatch.NONE)]
+        [TestCase(0, 0, 0, false, ModeMatch.NONE)]
+        public void PotatoTaker_TheOtherOfThePair_UnlessSafe(int holder, int a, int b, bool safe, int taker)
+        {
+            Assert.AreEqual(taker, TimedModeRules.PotatoTaker(holder, a, b, safe));
         }
 
         [Test]
@@ -261,9 +323,10 @@ namespace DoA.Tests
         }
 
         [Test]
-        public void HotPotato_NeverEndsEarlyAlone()
+        public void HotPotato_Alone_EndsOnlyOnceThatPlayerIsOut()
         {
             Assert.IsFalse(TimedModeRules.EndsEarly(GameMode.HotPotato, 0b0001, 0, 0));
+            Assert.IsTrue(TimedModeRules.EndsEarly(GameMode.HotPotato, 0b0001, 0, 0b0001), "out, nobody's left to play: it ends");
             Assert.IsFalse(TimedModeRules.EndsEarly(GameMode.Infection, 0b0001, 0b0001, 0));
         }
 

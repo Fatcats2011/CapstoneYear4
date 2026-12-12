@@ -666,6 +666,40 @@ namespace DoA.Tests
         }
 
         [UnityTest]
+        public IEnumerator Play_StandInGhost_DrawnEvenWhenTheLiveGhostWasOffAtTheCopy()
+        {
+            yield return InTheMenu();
+            yield return OnePlayer();
+            Transform avatar = HighlightReel.Avatar(PlayerInstantiate.Instance.Roster[0]);
+            SkinnedMeshRenderer liveGhost = avatar.Find(ScooterLook.GHOST).GetComponent<SkinnedMeshRenderer>();
+            bool was = liveGhost.enabled, wasForced = liveGhost.forceRenderingOff;
+            liveGhost.enabled = false;            // a ghost out, respawning or faded away as the reel starts
+            liveGhost.forceRenderingOff = true;
+
+            HighlightReel reel = Play();
+            yield return null;
+            yield return null;
+            liveGhost.enabled = was;
+            liveGhost.forceRenderingOff = wasForced;
+
+            Transform standIn = reel.StandIn(0);
+            Assert.IsNotNull(standIn);
+            Transform ghost = standIn.Find(ScooterLook.GHOST.Substring(ScooterLook.MODEL.Length + 1));
+            Assert.IsNotNull(ghost, "the stand-in has the ghost");
+            SkinnedMeshRenderer skin = ghost.GetComponent<SkinnedMeshRenderer>();
+            Assert.IsNotNull(skin, "the ghost is a skinned mesh");
+            Assert.IsTrue(ghost.gameObject.activeInHierarchy, "on");
+            Assert.IsTrue(skin.enabled, "its renderer is on");
+            Assert.IsFalse(skin.forceRenderingOff, "and not forced off");
+            Assert.IsTrue(skin.updateWhenOffscreen, "and not culled for want of an Animator keeping its bounds");
+            Assert.IsNotNull(skin.sharedMesh);
+            Assert.Greater(skin.sharedMesh.bounds.size.magnitude, 0.1f, "a ghost of some size");
+            Assert.Greater(skin.transform.lossyScale.x, 0.01f, "at its size, not shrunk away");
+            Assert.Greater(Vector3.Dot(standIn.lossyScale, Vector3.one), 0.01f);
+            reel.End();
+        }
+
+        [UnityTest]
         public IEnumerator Play_StandInsFollowTheRecording()
         {
             yield return InTheMenu();

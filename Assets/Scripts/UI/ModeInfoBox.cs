@@ -85,8 +85,9 @@ public class ModeInfoBox : MonoBehaviour
             GameMode mode = HouseRules.Playing.Mode;
             if (HasInstructions(mode))
             {
-                title.text = Loc.Get(GameModes.Key(mode));
-                words.text = Loc.Get(GameModes.InstructionKey(mode));
+                // Localized: a language change while it's up shows it again in the new one
+                LocalizedText.On(title, GameModes.Key(mode));
+                LocalizedText.On(words, GameModes.InstructionKey(mode));
                 shownAt = Time.unscaledTime;
             }
         }

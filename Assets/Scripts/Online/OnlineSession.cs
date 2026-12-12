@@ -311,6 +311,8 @@ public class OnlineSession : MonoBehaviour
     {
         if (IsRunning)
         {
+            // Logged: a leave (B, a lobby switch) was the one silent step between "hosting" lines (playtest, 2026-12-11)
+            Debug.Log("Online: left the session");
             leaving = true;
             Network.Shutdown(); // Netcode finishes stopping at the end of the frame, then End tidies up
             SetRole(NetworkRole.Offline);

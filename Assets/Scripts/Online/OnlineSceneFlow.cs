@@ -164,8 +164,12 @@ public class OnlineSceneFlow : ISceneFlow
 
         link.RequestRematch();
         MatchReset.ForRematch();
+        RematchStarted?.Invoke();
         Begin(MatchScene.Game);
     }
+
+    /// <summary>Host: a rematch starts (its load follows): the seats the match plays with are settled here (OnlineGame tops up CPU drivers)</summary>
+    public event Action RematchStarted;
 
     public void ReturnToMenu()
     {

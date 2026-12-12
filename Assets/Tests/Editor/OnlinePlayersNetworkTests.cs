@@ -610,6 +610,7 @@ namespace DoA.Tests
 
             // A: clocks in again, and the match starts
             Reflect.Invoke(HostMenu(), "PlayerReadyButton", true);
+            HostMenu().TickReadyHold(HoldRule.READY_HOLD); // A is held to ready
             Assert.IsTrue(PlayerInstantiate.Instance.IsReady(0), "A readied the host's player again");
             Assert.IsTrue(HostMenu().Voted, "and left the vote alone");
             deadline = Time.realtimeSinceStartup + COUNTDOWN + SLACK;
@@ -683,6 +684,7 @@ namespace DoA.Tests
                 yield return null;
             Assert.IsTrue(PlayerInstantiate.Instance.IsReady(1), "the other machine's player clocked in");
             Reflect.Invoke(HostMenu(), "PlayerReadyButton", true);
+            HostMenu().TickReadyHold(HoldRule.READY_HOLD); // A is held to ready
             Assert.IsTrue(PlayerInstantiate.Instance.IsReady(0), "A clocks in, friends only");
 
             deadline = Time.realtimeSinceStartup + COUNTDOWN + SLACK;

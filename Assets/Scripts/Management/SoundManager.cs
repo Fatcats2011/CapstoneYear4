@@ -96,6 +96,9 @@ public class SoundManager : SingletonMonobehaviour<SoundManager>
     {
         // events for music
         GameManager.Instance.OnSwapMenu += PlayMenuTheme;
+        // Online, the results go straight back to Dispatch (player select), never through the title: the results music
+        // played on in the lobby (playtest, 2026-12-11). From the title it's already the menu theme, which carries on
+        GameManager.Instance.OnSwapPlayerSelect += PlayMenuTheme;
         GameManager.Instance.OnSwapStartingCutscene += PlayMainTheme;
         GameManager.Instance.OnSwapGoldenCutscene += PlayFinalTheme;
         GameManager.Instance.OnSwapResults += PlayResultsTheme;
@@ -106,6 +109,7 @@ public class SoundManager : SingletonMonobehaviour<SoundManager>
     {
         // events for music
         GameManager.Instance.OnSwapMenu -= PlayMenuTheme;
+        GameManager.Instance.OnSwapPlayerSelect -= PlayMenuTheme;
         GameManager.Instance.OnSwapStartingCutscene -= PlayMainTheme;
         GameManager.Instance.OnSwapGoldenCutscene -= PlayFinalTheme;
         GameManager.Instance.OnSwapResults -= PlayResultsTheme;

@@ -5,6 +5,23 @@ namespace DoA.Tests
     /// <summary>The boost-charge ring under a scooter (BoostRingRules): fill, slowed recharge, full pulse, the online prompt, the idle hint and the burst</summary>
     public class BoostRingRulesTests
     {
+        // After a while without a boost, the button gives a gentle pulse (playtest, 2026-12-11)
+        [Test]
+        public void PromptPulse_Still_ThenAGentlePulse_AfterTwentySeconds()
+        {
+            Assert.AreEqual(1f, BoostRingRules.PromptPulse(0f));
+            Assert.AreEqual(1f, BoostRingRules.PromptPulse(BoostRingRules.IDLE_PULSE_SECONDS - 0.01f), "still before");
+            float most = 1f;
+            for (float t = BoostRingRules.IDLE_PULSE_SECONDS; t < BoostRingRules.IDLE_PULSE_SECONDS + 5f; t += 0.05f)
+            {
+                float s = BoostRingRules.PromptPulse(t);
+                Assert.GreaterOrEqual(s, 1f, "never smaller");
+                Assert.LessOrEqual(s, 1f + BoostRingRules.IDLE_PULSE_GROW + 1e-5f, "lowkey");
+                most = System.Math.Max(most, s);
+            }
+            Assert.Greater(most, 1f + BoostRingRules.IDLE_PULSE_GROW * 0.9f, "it does pulse");
+        }
+
         // The prompt sits on the ring's edge nearest the camera, whichever way the camera has swung (playtest, 2026-12-03)
         [Test]
         public void PromptSide_TowardsTheCamera_FlatOnTheRing()

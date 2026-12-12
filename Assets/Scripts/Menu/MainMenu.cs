@@ -198,6 +198,7 @@ public class MainMenu : SingletonMonobehaviour<MainMenu>, IMouseMenu
     public void SwapToOptions()
     {
         OptionsCanvas.enabled = true;
+        ScreenFade.In(OptionsCanvas);
 
         GameManager.Instance.SetGameState(GameState.Options);
 
@@ -212,6 +213,7 @@ public class MainMenu : SingletonMonobehaviour<MainMenu>, IMouseMenu
     public void SwapToCredits()
     {
         CreditsCanvas.enabled = true;
+        ScreenFade.In(CreditsCanvas);
 
         GameManager.Instance.SetGameState(GameState.Credits);
 
@@ -230,14 +232,19 @@ public class MainMenu : SingletonMonobehaviour<MainMenu>, IMouseMenu
 
     void ShowPlayerSelect()
     {
+        if (!PlayerSelectCanvas.enabled)
+            ScreenFade.In(PlayerSelectCanvas);
         PlayerSelectCanvas.enabled = true;
     }
 
     void ShowTitleScreen()
     {
+        bool fromAnother = PlayerSelectCanvas.enabled || OptionsCanvas.enabled || CreditsCanvas.enabled;
         PlayerSelectCanvas.enabled = false;
         OptionsCanvas.enabled = false;
         CreditsCanvas.enabled = false;
+        if (fromAnother)
+            ScreenFade.In(GetComponentInParent<Canvas>());
     }
 
     public void Player1ControllerConnected(PlayerInput playerInput)

@@ -486,6 +486,9 @@ namespace DoA.Tests
         {
             Hosting();
             lobbies.AddLobby(77, "doa", "1.2", 177);
+            // Open, with a free seat: a Find's switch reads both once it has entered (playtest, 2026-12-12)
+            lobbies.SetData(77, MatchRules.MM_KEY, MatchRules.MM_ON);
+            lobbies.SetData(77, MatchRules.OPEN_KEY, "3");
             lobbies.AddLobby(7, "doa", "1.2", 99);
             Assert.IsTrue(lobby.Switch(77));
             lobbies.RaiseEntered(77, true);
@@ -501,6 +504,114 @@ namespace DoA.Tests
             lobbies.RaiseEntered(7, true);
             Assert.AreEqual(7UL, lobby.Current);
             CollectionAssert.AreEqual(new[] { 177UL, 99UL }, session.JoinedHosts);
+        }
+
+        // Playtest, 2026-12-11: a host alone in its own lobby answers a friend's invite by moving into their lobby
+        [Test]
+        public void Answer_HostingAlone_MovesIntoTheFriendsLobby()
+        {
+            Hosting();
+            lobbies.AddLobby(7, "doa", "1.2", 99);
+            bool answering = false;
+            lobby.Answering += () => answering = true;
+
+            lobby.Answer(7, null);
+
+            Assert.IsTrue(answering, "a Find under way stops");
+            Assert.AreEqual(42UL, lobby.Current, "its own lobby is kept until the friend's is entered");
+            Assert.IsTrue(lobby.AnsweringBySwitch, "Dispatch stays up meanwhile");
+            lobbies.RaiseEntered(7, true);
+            CollectionAssert.Contains(lobbies.Left, 42UL, "its own lobby is left");
+            Assert.AreEqual(1, session.Leaves, "and its own session");
+            CollectionAssert.AreEqual(new[] { 99UL }, session.JoinedHosts, "the friend's session is joined");
+            Assert.AreEqual(7UL, lobby.Current);
+            Assert.IsFalse(lobby.IsHost);
+
+            session.LetIn();
+            Assert.IsFalse(lobby.AnsweringBySwitch);
+            Assert.IsEmpty(notices);
+        }
+
+        [Test]
+        public void Answer_HostingWithFriends_SaysLeaveFirst_AndStays()
+        {
+            int others = 1;
+            lobby = new OnlineLobby(lobbies, session, "1.2", null, () => others);
+            lobby.Notice += Noticed;
+            lobby.ShowState(GameState.PlayerSelect);
+            Hosting();
+            lobbies.AddLobby(7, "doa", "1.2", 99);
+
+            lobby.Answer(7, null);
+
+            CollectionAssert.AreEqual(new[] { LobbyRules.LEAVE_LOBBY_FIRST }, notices);
+            Assert.IsEmpty(lobbies.Joins, "nobody is dropped by an invite");
+            Assert.AreEqual(42UL, lobby.Current);
+            Assert.AreEqual(0, session.Leaves);
+        }
+
+        [Test]
+        public void Answer_HostingAlone_AnotherBuild_KeepsItsOwnLobby_AndSaysWhy()
+        {
+            Hosting();
+            lobbies.AddLobby(7, "doa", "1.1", 99);
+            bool failedAfterLeaving = false;
+            lobby.AnswerSwitchFailed += () => failedAfterLeaving = true;
+
+            lobby.Answer(7, null);
+            lobbies.RaiseEntered(7, true);
+
+            CollectionAssert.AreEqual(new[] { LobbyRules.Refusal("doa", "1.1", "1.2") }, notices);
+            Assert.AreEqual(42UL, lobby.Current, "still hosting its own lobby");
+            Assert.IsTrue(lobby.IsHost);
+            Assert.AreEqual(0, session.Leaves);
+            Assert.IsFalse(failedAfterLeaving, "it never left");
+            Assert.IsFalse(lobby.AnsweringBySwitch);
+        }
+
+        [Test]
+        public void Answer_HostingAlone_FriendsSessionWontJoin_ToldAndOffline()
+        {
+            Hosting();
+            lobbies.AddLobby(7, "doa", "1.2", 99);
+            bool failedAfterLeaving = false;
+            lobby.AnswerSwitchFailed += () => failedAfterLeaving = true;
+            session.JoinWorks = false;
+
+            lobby.Answer(7, null);
+            lobbies.RaiseEntered(7, true);
+
+            CollectionAssert.AreEqual(new[] { OnlineLobby.JOIN_FAILED }, notices);
+            Assert.IsTrue(failedAfterLeaving, "its own lobby was left: OnlinePlay takes it back to the title screen");
+            Assert.AreEqual(0UL, lobby.Current);
+            CollectionAssert.Contains(lobbies.Left, 7UL, "the friend's lobby is left too");
+        }
+
+        [Test]
+        public void Answer_HostingAlone_FriendsHostFull_SaysItsFull()
+        {
+            Hosting();
+            lobbies.AddLobby(7, "doa", "1.2", 99);
+
+            lobby.Answer(7, null);
+            lobbies.RaiseEntered(7, true);
+            session.TurnAway(JoinRules.FULL);
+
+            CollectionAssert.AreEqual(new[] { JoinRules.FULL }, notices);
+            Assert.AreEqual(0UL, lobby.Current);
+        }
+
+        [Test]
+        public void Answer_HostingAlone_FriendsLobbyWontOpen_StillHosting()
+        {
+            Hosting();
+
+            lobby.Answer(7, null);
+            lobbies.RaiseEntered(7, false);
+
+            CollectionAssert.AreEqual(new[] { OnlineLobby.JOIN_FAILED }, notices);
+            Assert.AreEqual(42UL, lobby.Current);
+            Assert.IsTrue(lobby.IsHost);
         }
 
         [Test]
@@ -559,6 +670,266 @@ namespace DoA.Tests
             Assert.IsTrue(lobby.Filling);
             CollectionAssert.Contains(lobbies.PublicCalls, (42UL, true));
             Assert.IsEmpty(lobbies.Invites);
+        }
+
+        // ---- Playtest, 2026-12-12 ----
+
+        // An open lobby of this game and build, as a search finds it, with its free seats
+        void OpenLobby(ulong id, ulong owner, string seats)
+        {
+            lobbies.AddLobby(id, "doa", "1.2", owner);
+            lobbies.SetData(id, MatchRules.MM_KEY, MatchRules.MM_ON);
+            lobbies.SetData(id, MatchRules.OPEN_KEY, seats);
+        }
+
+        [Test]
+        public void EnterFailure_SaysWhy()
+        {
+            Assert.AreEqual(JoinRules.STARTED, OnlineLobby.EnterFailure(LobbyRefusal.Closed));
+            Assert.AreEqual(JoinRules.FULL, OnlineLobby.EnterFailure(LobbyRefusal.Full));
+            Assert.AreEqual(OnlineLobby.JOIN_FAILED, OnlineLobby.EnterFailure(LobbyRefusal.Gone));
+            Assert.AreEqual(OnlineLobby.JOIN_FAILED, OnlineLobby.EnterFailure(LobbyRefusal.Unknown));
+        }
+
+        [Test]
+        public void Answer_LobbyClosedForItsMatch_SaysTheMatchStarted()
+        {
+            lobbies.Refusals[7] = LobbyRefusal.Closed;
+            lobby.Answer(7, null);
+            lobbies.RaiseEntered(7, false);
+            CollectionAssert.AreEqual(new[] { JoinRules.STARTED }, notices);
+        }
+
+        [Test]
+        public void Answer_TwiceAnswered_SecondAnswerKeepsTheLobby()
+        {
+            Joined(7, 99);
+            Assert.AreEqual(7UL, lobby.Current);
+
+            lobbies.RaiseEntered(7, true);
+
+            Assert.AreEqual(7UL, lobby.Current);
+            CollectionAssert.DoesNotContain(lobbies.Left, 7UL, "the lobby it's in isn't left");
+        }
+
+        [Test]
+        public void Switch_AMemberStillConnecting_IsCompany_Refused()
+        {
+            Hosting();
+            lobbies.Members[42] = new List<ulong> { 1, 2 };   // a friend entered, not connected yet
+            OpenLobby(77, 177, "3");
+            Assert.IsTrue(lobby.HasCompany);
+            Assert.IsFalse(lobby.Switch(77), "nobody is dropped, a friend still connecting neither");
+        }
+
+        [Test]
+        public void Answer_AMemberStillConnecting_LeaveYourLobbyFirst()
+        {
+            Hosting();
+            lobbies.Members[42] = new List<ulong> { 1, 2 };
+            lobbies.AddLobby(7, "doa", "1.2", 99);
+            lobby.Answer(7, null);
+            CollectionAssert.AreEqual(new[] { LobbyRules.LEAVE_LOBBY_FIRST }, notices);
+            Assert.IsEmpty(lobbies.Joins);
+        }
+
+        [Test]
+        public void Switch_FoundLobbyStoppedLooking_RefusedOnceEntered_KeepsItsOwn()
+        {
+            Hosting();
+            OpenLobby(77, 177, "3");
+            List<OnlineLobby.SwitchFailure> failed = new List<OnlineLobby.SwitchFailure>();
+            lobby.SwitchFailed += (l, why) => failed.Add(why);
+            Assert.IsTrue(lobby.Switch(77));
+            lobbies.SetData(77, MatchRules.MM_KEY, "");   // its host stopped looking after the search listed it
+
+            lobbies.RaiseEntered(77, true);
+
+            CollectionAssert.AreEqual(new[] { OnlineLobby.SwitchFailure.Refused }, failed);
+            Assert.AreEqual(42UL, lobby.Current, "still hosting its own lobby");
+            Assert.IsTrue(lobby.IsHost);
+            CollectionAssert.Contains(lobbies.Left, 77UL);
+            Assert.AreEqual(0, session.Leaves);
+        }
+
+        [Test]
+        public void Switch_FoundLobbyFilledUp_NoSeat_KeepsItsOwn()
+        {
+            Hosting();
+            OpenLobby(77, 177, "2");
+            List<OnlineLobby.SwitchFailure> failed = new List<OnlineLobby.SwitchFailure>();
+            lobby.SwitchFailed += (l, why) => failed.Add(why);
+            Assert.IsTrue(lobby.Switch(77, 2));
+            // The host, a player seated (its tag shows two free), two strangers still connecting, and this machine
+            lobbies.Members[77] = new List<ulong> { 177, 5, 6, 8, 500 };
+
+            lobbies.RaiseEntered(77, true);
+
+            CollectionAssert.AreEqual(new[] { OnlineLobby.SwitchFailure.NoSeat }, failed);
+            Assert.AreEqual(42UL, lobby.Current);
+        }
+
+        [Test]
+        public void OpenSeats_FullLobbyLeavesSearches_BackWhenASeatFrees()
+        {
+            Hosting();
+            lobby.SetFill(true);
+            Assert.AreEqual(MatchRules.MM_ON, lobbies.GetData(42, MatchRules.MM_KEY));
+
+            lobby.ShowOpenSeats(0);
+            Assert.AreEqual("", lobbies.GetData(42, MatchRules.MM_KEY), "full: out of the search results");
+            Assert.IsTrue(lobby.Filling, "still open to anyone");
+
+            lobby.ShowOpenSeats(1);
+            Assert.AreEqual(MatchRules.MM_ON, lobbies.GetData(42, MatchRules.MM_KEY), "a seat freed: found again");
+        }
+
+        [Test]
+        public void LetsIn_AStranger_OnlyWhileOpen_OrLetInBefore()
+        {
+            lobbies.Friends = new HashSet<ulong> { 8 };
+            lobbies.Members[42] = new List<ulong> { 1, 8, 9 };
+            Hosting();
+
+            Assert.IsTrue(lobby.LetsIn(8), "a friend, friends only");
+            Assert.IsFalse(lobby.LetsIn(9), "a stranger, friends only");
+
+            lobby.SetFill(true);
+            Assert.IsTrue(lobby.LetsIn(9), "a stranger, open to anyone");
+
+            lobby.SetFill(false);
+            Assert.IsTrue(lobby.LetsIn(9), "let in before: may come back");
+        }
+
+        [Test]
+        public void Host_WhileTheLastSessionStops_HostsOnceItHas()
+        {
+            session.IsRunning = true;
+            session.Stopping = true;
+
+            Assert.IsTrue(lobby.Host(invite: false), "waits for the stop");
+            Assert.IsTrue(lobby.Making);
+            Assert.IsEmpty(lobbies.Creates);
+            lobby.Tick();
+            Assert.IsEmpty(lobbies.Creates, "still stopping");
+
+            session.IsRunning = false;
+            session.Stopping = false;
+            lobby.Tick();
+            Assert.AreEqual(1, lobbies.Creates.Count);
+            lobbies.RaiseCreated(42);
+            Assert.IsTrue(lobby.IsHost);
+        }
+
+        [Test]
+        public void Host_WhileASessionRuns_NotStopping_Refused()
+        {
+            session.IsRunning = true;
+            Assert.IsFalse(lobby.Host());
+            Assert.IsFalse(lobby.Making);
+        }
+
+        [Test]
+        public void Host_WaitingForTheStop_DroppedOnLeavingPlayerSelect()
+        {
+            session.IsRunning = true;
+            session.Stopping = true;
+            lobby.Host(invite: false);
+            lobby.ShowState(GameState.Menu);
+            session.IsRunning = false;
+            lobby.Tick();
+            Assert.IsEmpty(lobbies.Creates);
+        }
+
+        [Test]
+        public void Abandon_AJoinStillConnecting_LeavesItsLobbyAndSession()
+        {
+            Joined(7, 99);
+            Assert.IsTrue(session.IsRunning);
+
+            lobby.Abandon();
+
+            Assert.AreEqual(0UL, lobby.Current);
+            CollectionAssert.Contains(lobbies.Left, 7UL);
+            Assert.AreEqual(1, session.Leaves);
+        }
+
+        // A party's move: the host enters the lobby, checks it fits, tags its own lobby for its friends, and goes last
+        [Test]
+        public void Lead_TagsTheMove_ThenFinishes()
+        {
+            Hosting();
+            lobby.SetFill(true);
+            OpenLobby(77, 177, "2");
+            ulong scouted = 0;
+            lobby.Scouted += l => scouted = l;
+
+            Assert.IsTrue(lobby.Lead(77, 2));
+            lobbies.RaiseEntered(77, true);
+
+            Assert.AreEqual(77UL, scouted);
+            Assert.IsTrue(lobby.Leading);
+            Assert.AreEqual("77", lobbies.GetData(42, MatchRules.MOVE_KEY), "the friends are told where");
+            Assert.AreEqual("", lobbies.GetData(42, MatchRules.MM_KEY), "out of searches while it moves");
+            Assert.AreEqual(42UL, lobby.Current, "the host stays until its friends have gone");
+            Assert.AreEqual(0, session.Leaves);
+
+            Assert.IsTrue(lobby.FinishLead());
+            Assert.AreEqual(77UL, lobby.Current);
+            Assert.IsFalse(lobby.IsHost);
+            CollectionAssert.AreEqual(new[] { 177UL }, session.JoinedHosts);
+        }
+
+        [Test]
+        public void Lead_Aborted_LeavesTheLobby_AndOpensAgain()
+        {
+            Hosting();
+            lobby.SetFill(true);
+            OpenLobby(77, 177, "2");
+            lobby.Lead(77, 2);
+            lobbies.RaiseEntered(77, true);
+
+            lobby.AbortLead();
+
+            Assert.IsFalse(lobby.Leading);
+            CollectionAssert.Contains(lobbies.Left, 77UL);
+            Assert.AreEqual("", lobbies.GetData(42, MatchRules.MOVE_KEY));
+            Assert.AreEqual(MatchRules.MM_ON, lobbies.GetData(42, MatchRules.MM_KEY), "found again");
+            Assert.IsTrue(lobby.IsHost);
+        }
+
+        [Test]
+        public void Lead_TargetMovingItself_NoSeat()
+        {
+            Hosting();
+            lobby.SetFill(true);
+            OpenLobby(77, 177, "2");
+            lobbies.SetData(77, MatchRules.MOVE_KEY, "55");
+            List<OnlineLobby.SwitchFailure> failed = new List<OnlineLobby.SwitchFailure>();
+            lobby.SwitchFailed += (l, why) => failed.Add(why);
+
+            lobby.Lead(77, 2);
+            lobbies.RaiseEntered(77, true);
+
+            CollectionAssert.AreEqual(new[] { OnlineLobby.SwitchFailure.NoSeat }, failed, "its party is moving away");
+            Assert.IsFalse(lobby.Leading);
+            Assert.AreEqual("", lobbies.GetData(42, MatchRules.MOVE_KEY));
+        }
+
+        [Test]
+        public void Follow_AClient_MovesIntoItsHostsTarget()
+        {
+            Joined(7, 99);
+            lobbies.SetData(7, MatchRules.MOVE_KEY, "77");
+            Assert.AreEqual(77UL, lobby.MoveTarget);
+            lobbies.AddLobby(77, "doa", "1.2", 177);
+
+            Assert.IsTrue(lobby.Follow(77));
+            lobbies.RaiseEntered(77, true);
+
+            Assert.AreEqual(77UL, lobby.Current);
+            CollectionAssert.Contains(lobbies.Left, 7UL, "its old lobby is left");
+            CollectionAssert.AreEqual(new[] { 99UL, 177UL }, session.JoinedHosts);
         }
     }
 }

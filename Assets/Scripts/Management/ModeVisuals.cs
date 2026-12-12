@@ -8,7 +8,7 @@ using UnityEngine.UI;
 /// <summary>
 /// Draws a timed mode (ModeMatch) on every machine. Kings Crown: a gold crown over its holder (or lying on the road) under a
 /// tall beacon, on every compass, and its holder's boost recharges slower. Hot Potato: the cursed package over its holder,
-/// large, purple, in pink flame, with the seconds to elimination on it; players who are out hidden, with this machine's own
+/// large, purple, in pink flame, with the seconds to elimination on it, under a pink beacon and on every compass; players who are out hidden, with this machine's own
 /// out players watching someone still in through that player's own camera (boost: the next one, named on screen).
 /// Infection: infected ghosts in a colour nobody can pick, and a red ghost on every compass. Everything goes back when the
 /// match ends. Made at launch; does nothing outside a timed mode
@@ -30,20 +30,23 @@ public class ModeVisuals : MonoBehaviour
     static readonly Color CURSED = new Color(0.26f, 0.02f, 0.55f, 1f);
     static readonly Color CURSED_GLOW = new Color(0.9f, 0.1f, 0.7f, 1f);
     static readonly Color CROWN_GOLD = new Color(1f, 0.74f, 0.1f, 1f);
-    // The infected colour: ashen white, bleeding red. No ghost colour on offer is near it (purple, red, green, yellow,
-    // blue, orange), and it stands out at night and without colour vision
-    static readonly Color INFECTED_BODY = new Color(0.9f, 0.93f, 0.86f, 1f);
-    static readonly Color INFECTED_RED = new Color(1f, 0.05f, 0.08f, 1f);
+    // The infected colour: white, all over. No ghost colour on offer is near it (purple, red, green, yellow, blue,
+    // orange), and it stands out at night and without colour vision. It used to bleed red at the rim and in the
+    // shading, and read as pink: hard to tell who was infected (playtest, 2026-12-11)
+    static readonly Color INFECTED_BODY = new Color(1f, 1f, 1f, 1f);
+    static readonly Color INFECTED_RIM = new Color(0.85f, 0.92f, 1f, 1f);
+    static readonly Color INFECTED_SHADE = new Color(0.72f, 0.75f, 0.82f, 1f);
+    static readonly Color JEWEL_RED = new Color(1f, 0.05f, 0.08f, 1f);
 
     static ModeVisuals instance;
 
-    GameObject crown, potato, beacon;
+    GameObject crown, potato, beacon, cursedBeacon;
     Transform potatoPulse;
     Light potatoLight;
     SpriteRenderer potatoFlame;
     TMP_Text fuseNumber;
-    CompassMarker crownMarker;
-    bool crownOnCompass;
+    CompassMarker crownMarker, potatoMarker;
+    bool crownOnCompass, potatoOnCompass;
     AudioSource sounds;
     float nextTick;
     int shownCrown = ModeMatch.NONE, shownPotato = ModeMatch.NONE, shownInfected, shownOut;
@@ -177,8 +180,7 @@ public class ModeVisuals : MonoBehaviour
             ShowPotato(match);
         else
         {
-            if (potato != null)
-                potato.SetActive(false);
+            HidePotato();
             BuffPotatoHolder(ModeMatch.NONE);
         }
 
@@ -269,7 +271,7 @@ public class ModeVisuals : MonoBehaviour
         hatHiddenSeat = ModeMatch.NONE;
     }
 
-    // Whoever carries the beacon's object (the crown, the Mother Lode) doesn't see its pillar: it would fill their view
+    // Whoever carries the beacon's object (the crown, the Mother Lode, the cursed package) doesn't see its pillar: it would fill their view
     static bool CarriesBeacon(int seat, Camera camera)
     {
         if (seat == ModeMatch.NONE || PlayerInstantiate.Instance == null || seat >= Constants.MAX_PLAYERS)
@@ -326,6 +328,18 @@ public class ModeVisuals : MonoBehaviour
         potato.SetActive(holder != null);
         if (holder != null)
             potato.transform.position = holder.position + Vector3.up * POTATO_ABOVE;
+
+        // Who has it, seen from anywhere: a pink pillar out of the package, and the package on every compass
+        // (playtest, 2026-12-11)
+        Show(ref cursedBeacon, MakeCursedBeacon);
+        cursedBeacon.SetActive(holder != null);
+        if (holder != null)
+            cursedBeacon.transform.position = potato.transform.position;
+        if (!potatoOnCompass && potatoMarker != null)
+        {
+            potatoOnCompass = true;
+            AddToCompasses(potatoMarker);
+        }
         float beat = Mathf.PingPong(Time.time / TimedModeRules.TickInterval(progress), 1f);
         potatoPulse.localScale = Vector3.one * (POTATO_SCALE + 0.35f * beat * progress);
         potatoPulse.Rotate(0f, SPIN * (1f + 3f * progress) * Time.deltaTime, 0f, Space.World);
@@ -345,6 +359,18 @@ public class ModeVisuals : MonoBehaviour
         }
     }
 
+    // No potato held (between fuses, after an explosion, the match over): the package, its pillar and its compass mark go
+    void HidePotato()
+    {
+        if (potato != null)
+            potato.SetActive(false);
+        if (cursedBeacon != null)
+            cursedBeacon.SetActive(false);
+        if (potatoOnCompass)
+            RemoveFromCompasses(potatoMarker);
+        potatoOnCompass = false;
+    }
+
     // What always faces each camera as that camera draws (split screen): the flame (behind the package from there), the
     // countdown, and the beacon, which only turns about its height
     void FaceCamera(ScriptableRenderContext context, Camera camera)
@@ -355,17 +381,24 @@ public class ModeVisuals : MonoBehaviour
             potatoFlame.transform.position = potato.transform.position + camera.transform.forward * FLAME_BEHIND;
             fuseNumber.transform.rotation = camera.transform.rotation;
         }
-        if (beacon != null && beacon.activeInHierarchy)
-        {
-            Vector3 toCamera = camera.transform.position - beacon.transform.position;
-            toCamera.y = 0f;
-            if (toCamera.sqrMagnitude > 0.01f)
-                beacon.transform.rotation = Quaternion.LookRotation(-toCamera);
-            SpriteRenderer pillar = beacon.GetComponent<SpriteRenderer>();
-            bool seen = !CarriesBeacon(BeaconCarrier(), camera);
-            if (pillar.enabled != seen)
-                pillar.enabled = seen;
-        }
+        FaceBeacon(beacon, BeaconCarrier(), camera);
+        ModeMatch match = ModeMatch.Current;
+        FaceBeacon(cursedBeacon, match != null ? match.PotatoSeat : ModeMatch.NONE, camera);
+    }
+
+    // A pillar turns about its height to face the camera; its carrier's own camera doesn't see it
+    static void FaceBeacon(GameObject pillarObject, int carrier, Camera camera)
+    {
+        if (pillarObject == null || !pillarObject.activeInHierarchy)
+            return;
+        Vector3 toCamera = camera.transform.position - pillarObject.transform.position;
+        toCamera.y = 0f;
+        if (toCamera.sqrMagnitude > 0.01f)
+            pillarObject.transform.rotation = Quaternion.LookRotation(-toCamera);
+        SpriteRenderer pillar = pillarObject.GetComponent<SpriteRenderer>();
+        bool seen = !CarriesBeacon(carrier, camera);
+        if (pillar.enabled != seen)
+            pillar.enabled = seen;
     }
 
     static GameObject Show(ref GameObject shown, System.Func<GameObject> make)
@@ -391,7 +424,7 @@ public class ModeVisuals : MonoBehaviour
             root.GetComponent<MeshRenderer>().sharedMaterial = gold;
 
         // A gold ball on each point, a red jewel under it
-        Material jewel = Glowing(order != null ? order.MaterialOf(3) : null, INFECTED_RED, INFECTED_RED * 0.5f, "Crown Jewel");
+        Material jewel = Glowing(order != null ? order.MaterialOf(3) : null, JEWEL_RED, JEWEL_RED * 0.5f, "Crown Jewel");
         for (int i = 0; i < CROWN_POINTS; i++)
         {
             float angle = i * 360f / CROWN_POINTS;
@@ -476,8 +509,13 @@ public class ModeVisuals : MonoBehaviour
     /// <summary>The pillar's width at its foot (a share of BEACON_WIDTH), and the share of its height it takes to open out</summary>
     internal const float BEACON_FOOT = 0.12f, BEACON_FUNNEL = 0.25f;
 
+    GameObject MakeBeacon() => MakePillar("Crown Beacon", BEACON);
+
+    // Hot Potato's pillar: the cursed package's pink glow, as see-through as the crown's
+    GameObject MakeCursedBeacon() => MakePillar("Cursed Beacon", new Color(CURSED_GLOW.r, CURSED_GLOW.g, CURSED_GLOW.b, BEACON.a));
+
     // A tall pillar of light, funnelling out of what it marks, soft at its sides and fading upwards, seen from all over the town
-    GameObject MakeBeacon()
+    static GameObject MakePillar(string name, Color colour)
     {
         const int W = 64, H = 256;
         Color[] pixels = new Color[W * H];
@@ -491,14 +529,14 @@ public class ModeVisuals : MonoBehaviour
                 pixels[y * W + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(1f - across * across) * (1f - up * up));
             }
         }
-        Texture2D texture = new Texture2D(W, H, TextureFormat.RGBA32, false) { name = "Crown Beacon", wrapMode = TextureWrapMode.Clamp };
+        Texture2D texture = new Texture2D(W, H, TextureFormat.RGBA32, false) { name = name, wrapMode = TextureWrapMode.Clamp };
         texture.SetPixels(pixels);
         texture.Apply();
-        GameObject root = new GameObject("Crown Beacon");
+        GameObject root = new GameObject(name);
         DontDestroyOnLoad(root);
         SpriteRenderer sprite = root.AddComponent<SpriteRenderer>();
         sprite.sprite = Sprite.Create(texture, new Rect(0, 0, W, H), new Vector2(0.5f, 0f), W);
-        sprite.color = BEACON;
+        sprite.color = colour;
         root.transform.localScale = new Vector3(BEACON_WIDTH, BEACON_HEIGHT / (H / (float)W), 1f);
         return root;
     }
@@ -552,6 +590,9 @@ public class ModeVisuals : MonoBehaviour
         number.outlineWidth = 0.25f;
         number.sortingOrder = 5;
         fuseNumber = number;
+
+        potatoMarker = root.AddComponent<CompassMarker>();
+        potatoMarker.icon = ModeIcons.Cursed();
 
         potatoLight = root.AddComponent<Light>();
         potatoLight.type = LightType.Point;
@@ -672,9 +713,9 @@ public class ModeVisuals : MonoBehaviour
             copy = new Material(original) { name = "Infected" };
             Colourblind.Tint(copy, "_BaseColor", INFECTED_BODY);
             Colourblind.Tint(copy, "_MainColor", INFECTED_BODY);
-            Colourblind.Tint(copy, "_HalfToneColor", INFECTED_RED);
-            Colourblind.Tint(copy, "_RimColor", INFECTED_RED);
-            Colourblind.Tint(copy, "_ShadowColor", new Color(0.55f, 0.08f, 0.1f));
+            Colourblind.Tint(copy, "_HalfToneColor", INFECTED_SHADE);
+            Colourblind.Tint(copy, "_RimColor", INFECTED_RIM);
+            Colourblind.Tint(copy, "_ShadowColor", INFECTED_SHADE);
             infectedCopies[original] = copy;
         }
         return copy;
@@ -824,7 +865,13 @@ public class ModeVisuals : MonoBehaviour
         watch.Label = box;
         watch.Name = GameCard.Words(content, "Name", 40f, GameCard.GOLD);
         watch.Name.richText = false; // names are other players' text
-        GameCard.Words(content, "Switch", 26f, Color.white).text = Loc.Get("spectate.switch");
+        // The player's own boost button and NEXT PLAYER, not the word BOOST (playtest, 2026-12-11)
+        GameObject next = ButtonPrompt.Build(content, "Switch", ButtonArtSet.Results().glyphs[0], watch.Name.font, 40f, 26f);
+        next.GetComponentInChildren<TMPro.TextMeshProUGUI>().text = Loc.Get("spectate.next");
+        PlayerSlot slot = PlayerInstantiate.Instance != null ? PlayerInstantiate.Instance.Roster[seat] : null;
+        ButtonGlyph glyph = next.GetComponentInChildren<ButtonGlyph>();
+        if (glyph != null && slot != null && slot.Input != null)
+            glyph.Follow(slot.Input);
     }
 
     // The part of the screen a seat's view has
@@ -943,8 +990,7 @@ public class ModeVisuals : MonoBehaviour
             crown.SetActive(false);
         if (beacon != null)
             beacon.SetActive(false);
-        if (potato != null)
-            potato.SetActive(false);
+        HidePotato();
         shownCrown = shownPotato = ModeMatch.NONE;
         shownInfected = shownOut = 0;
     }

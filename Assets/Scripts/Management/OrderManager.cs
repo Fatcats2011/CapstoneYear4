@@ -311,6 +311,7 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
         ModeReferee.Begin(HouseRules.Playing.Mode);
 
         GetOrders();
+        lastLodePickup = lastLodeDrop = null;
         finalOrderActive = false;
         spawnNormalPackages = true;
         waveTimer = WaveLength;
@@ -381,7 +382,8 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
 
     /// <summary>
     /// Gold Rush: sends the next free order out as the Mother Lode (MotherLode), from the farthest-travelling tier that has
-    /// one free. False with none free: it tries again. It goes back to its own tier's pool like any order
+    /// one free, at a pickup and to a drop-off picked from the whole town (LodeRouteRules). False with none free: it tries
+    /// again. It goes back to its own tier's pool, and its own spots, like any order
     /// </summary>
     internal bool SpawnLode()
     {
@@ -392,10 +394,73 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
             Order order = pool[0];
             pool.RemoveAt(0);
             IncrementCounters(order.Value, 1);
-            order.InitOrder(true, true);
+            ChooseLodeRoute(out Transform from, out Transform to);
+            order.InitOrder(true, true, from, to);
             return true;
         }
         return false;
+    }
+
+    // Gold Rush: the last Mother Lode's spots, so the next goes somewhere else; a new match forgets them (InitGame)
+    Vector3? lastLodePickup, lastLodeDrop;
+    // Every order's own pickup and drop-off in the scene, each place once: where a Mother Lode may go
+    List<Transform> lodePickups, lodeDrops;
+
+    // The authority picks the next Mother Lode's pickup and drop-off (none found: the order's own)
+    void ChooseLodeRoute(out Transform from, out Transform to)
+    {
+        FindLodeSpots();
+        LodeRouteRules.Choose(Places(lodePickups), Places(lodeDrops), lastLodePickup, lastLodeDrop,
+            n => UnityEngine.Random.Range(0, n), out int pickup, out int drop);
+        from = pickup >= 0 ? lodePickups[pickup] : null;
+        to = drop >= 0 ? lodeDrops[drop] : null;
+        if (from != null)
+            lastLodePickup = from.position;
+        if (to != null)
+            lastLodeDrop = to.position;
+    }
+
+    /// <summary>
+    /// Every machine: the scene's pickup (or drop-off) at a place the host sent with a Mother Lode's spawn
+    /// (OrderChange.SpawnLode), or null when this scene has none there
+    /// </summary>
+    internal Transform LodeSpot(Vector3 at, bool pickup)
+    {
+        FindLodeSpots();
+        List<Transform> spots = pickup ? lodePickups : lodeDrops;
+        int found = LodeRouteRules.Find(Places(spots), at);
+        return found >= 0 ? spots[found] : null;
+    }
+
+    void FindLodeSpots()
+    {
+        if (lodePickups != null)
+            return;
+        lodePickups = new List<Transform>();
+        lodeDrops = new List<Transform>();
+        if (normalOrders == null)
+            return;
+        foreach (Order order in normalOrders)
+        {
+            if (order == null)
+                continue;
+            AddSpot(lodePickups, order.HomePickup);
+            AddSpot(lodeDrops, order.HomeDropoff);
+        }
+    }
+
+    static void AddSpot(List<Transform> spots, Transform spot)
+    {
+        if (spot != null && LodeRouteRules.Find(Places(spots), spot.position) < 0)
+            spots.Add(spot);
+    }
+
+    static List<Vector3> Places(List<Transform> spots)
+    {
+        List<Vector3> places = new List<Vector3>(spots.Count);
+        foreach (Transform spot in spots)
+            places.Add(spot.position);
+        return places;
     }
 
     /// <summary>

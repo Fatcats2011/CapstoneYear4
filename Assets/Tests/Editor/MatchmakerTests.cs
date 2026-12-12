@@ -151,6 +151,23 @@ namespace DoA.Tests
             Assert.IsTrue(lobby.IsHost);
         }
 
+        // Two players in different cities never found each other, and nothing said why (playtest, 2026-12-11): a match
+        // open on another build isn't joined, but the player is told to update rather than "no open matches"
+        [Test]
+        public void Find_OnlyOtherBuilds_NotJoined_TellsToUpdate()
+        {
+            lobbies.AddLobby(70, LobbyRules.GAME, "1.0/0000000000000001", 170);
+            lobbies.SetData(70, MatchRules.MM_KEY, MatchRules.MM_ON);
+            lobbies.SetData(70, MatchRules.OPEN_KEY, "3");
+
+            Assert.IsTrue(match.Find());
+            lobbies.AnswerSearch(70);
+
+            CollectionAssert.IsEmpty(lobbies.Joins, "another build is never joined");
+            CollectionAssert.AreEqual(new[] { MatchRules.OTHER_BUILD }, notices);
+            Assert.IsTrue(lobby.Filling, "its own lobby still opens to anyone");
+        }
+
         [Test]
         public void Find_ThreeFailures_StopsAndFills()
         {
@@ -201,9 +218,10 @@ namespace DoA.Tests
 
             CollectionAssert.AreEqual(new[] { 70UL, 71UL, 72UL, 73UL }, lobbies.Joins, "three more tries after the full one");
             Assert.IsFalse(match.Searching);
-            CollectionAssert.AreEqual(new[] { MatchRules.NONE_FOUND }, notices);
+            Assert.IsEmpty(notices, "told once the lobby is open (playtest, 2026-12-12)");
             Assert.AreEqual(2, lobbies.Creates.Count, "its own lobby was left, so it hosts a new one");
             lobbies.RaiseCreated(43);
+            CollectionAssert.AreEqual(new[] { MatchRules.NONE_FOUND }, notices);
             Assert.AreEqual(43UL, lobby.Current);
             Assert.IsTrue(lobby.IsHost);
             Assert.IsTrue(lobby.Filling, "open to anyone");
@@ -252,18 +270,42 @@ namespace DoA.Tests
             Assert.IsEmpty(notices);
         }
 
+        // Playtest, 2026-12-12: a Find within SEARCH_GAP of the last search waits for the gap, shown as searching, instead of
+        // doing nothing at all
         [Test]
-        public void Find_TooSoon_Ignored()
+        public void Find_TooSoon_WaitsForTheGap()
         {
             Assert.IsTrue(match.Find());
             lobbies.AnswerSearch();
+            lobby.SetFill(false);
             now += 2;
 
-            Assert.IsFalse(match.Find(), "a second Find 2 s later");
+            Assert.IsTrue(match.Find(), "a second Find 2 s later waits");
+            Assert.IsTrue(match.Searching, "shown as searching meanwhile");
+            Assert.IsFalse(match.Find(), "a third does nothing more");
             Assert.AreEqual(1, lobbies.Searches.Count);
+            match.Tick();
+            Assert.AreEqual(1, lobbies.Searches.Count, "not before the gap ends");
 
             now += MatchRules.SEARCH_GAP;
-            Assert.IsTrue(match.Find(), "once the gap has passed");
+            match.Tick();
+            Assert.AreEqual(2, lobbies.Searches.Count, "once the gap has passed");
+        }
+
+        [Test]
+        public void Find_TooSoon_Cancelled_NeverSearches()
+        {
+            Assert.IsTrue(match.Find());
+            lobbies.AnswerSearch();
+            lobby.SetFill(false);
+            now += 2;
+            Assert.IsTrue(match.Find());
+
+            match.Cancel();
+            Assert.IsFalse(match.Searching);
+            now += MatchRules.SEARCH_GAP;
+            match.Tick();
+            Assert.AreEqual(1, lobbies.Searches.Count, "B dropped the waiting search");
         }
 
         [Test]
@@ -295,14 +337,17 @@ namespace DoA.Tests
             others = 1;
             now += MatchRules.RESEARCH;
             match.Tick();
-            Assert.AreEqual(2, lobbies.Searches.Count, "not once someone joined");
+            // Playtest, 2026-12-12: open lobbies merge, so a host with company searches too, for room for its whole party
+            Assert.AreEqual(3, lobbies.Searches.Count, "with company, a party's search");
+            Assert.AreEqual(2, lobbies.Searches[2].seats, "for a lobby with room for both");
         }
 
+        // Two lone open hosts: only the higher Steam ID moves
         [Test]
         public void Tick_YieldsOnlyToLowerId()
         {
-            Open(70, 600, 1); // the fullest, but its owner's ID is higher: they'd join this lobby instead
-            Open(71, 400, 2);
+            Open(70, 600, 3); // first by id, but its owner's ID is higher: they'd join this lobby instead
+            Open(71, 400, 3);
             lobby.SetFill(true);
 
             now += MatchRules.RESEARCH;
@@ -322,7 +367,7 @@ namespace DoA.Tests
                 lobbies.SetData(id, LobbyRules.GAME_KEY, LobbyRules.GAME);
                 lobbies.SetData(id, LobbyRules.BUILD_KEY, BUILD);
                 lobbies.SetData(id, MatchRules.MM_KEY, MatchRules.MM_ON);
-                lobbies.SetData(id, MatchRules.OPEN_KEY, "1");
+                lobbies.SetData(id, MatchRules.OPEN_KEY, "3"); // lone hosts: the tie-break decides
                 lobbies.SetData(id, MatchRules.OWNER_KEY, owner.ToString());
             }
             lobby.SetFill(true);
@@ -340,7 +385,7 @@ namespace DoA.Tests
             lobbies.SetData(70, LobbyRules.GAME_KEY, LobbyRules.GAME);
             lobbies.SetData(70, LobbyRules.BUILD_KEY, BUILD);
             lobbies.SetData(70, MatchRules.MM_KEY, MatchRules.MM_ON);
-            lobbies.SetData(70, MatchRules.OPEN_KEY, "1");
+            lobbies.SetData(70, MatchRules.OPEN_KEY, "3"); // a lone host: the tie-break decides
             lobbies.Owners[70] = 1; // not readable before joining, so never used
             lobby.SetFill(true);
 
@@ -393,9 +438,10 @@ namespace DoA.Tests
 
             match.Tick();
             Assert.IsFalse(match.Searching);
-            CollectionAssert.AreEqual(new[] { MatchRules.NONE_FOUND }, notices);
+            Assert.IsEmpty(notices, "told once the lobby is open (playtest, 2026-12-12)");
             Assert.AreEqual(2, lobbies.Creates.Count, "a new lobby");
             lobbies.RaiseCreated(43);
+            CollectionAssert.AreEqual(new[] { MatchRules.NONE_FOUND }, notices);
             Assert.AreEqual(43UL, lobby.Current);
             Assert.IsTrue(lobby.IsHost);
             Assert.IsTrue(lobby.Filling, "open to anyone");
@@ -588,6 +634,33 @@ namespace DoA.Tests
             Assert.IsFalse(match.ResearchingQuietly);
         }
 
+        // Playtest, 2026-12-11: eight "hosting" lines in a row with nothing between them couldn't be told apart from a
+        // player going in and out of Online Play. Every step that leaves or hosts again now says so, in counts only
+        [Test]
+        public void Switch_JoinFailsAfterLeaving_LogsEachStep()
+        {
+            Open(70, 170, 1);
+            session.JoinWorks = false;
+
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Log, "Matchmaking: find: searching");
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Log, "Matchmaking: moving into a found match (1 of 1)");
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Log, "Matchmaking: couldn't move into a found match: JoinFailed");
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Log, "Matchmaking: hosting again, open to anyone");
+            match.Find();
+            lobbies.AnswerSearch(70);
+            lobbies.RaiseEntered(70, true);
+            match.Tick();
+        }
+
+        [Test]
+        public void SearchTimesOut_Logged()
+        {
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Log, "Matchmaking: search timed out");
+            match.Find();
+            now += MatchRules.SEARCH_TIMEOUT;
+            match.Tick();
+        }
+
         // Finding 4: no retry or fallback once the player left the menus
         [Test]
         public void RetryAfterLeaving_NotInMenus_StopsQuietly()
@@ -680,7 +753,17 @@ namespace DoA.Tests
 
             Assert.IsFalse(match.Searching);
             Assert.AreEqual(1, lobbies.Creates.Count, "no lobby can be hosted while the old session still runs");
-            CollectionAssert.AreEqual(new[] { MatchRules.NONE_FOUND_CLOSED }, notices, "so it isn't said to be open");
+            Assert.IsEmpty(notices, "so it isn't said to be open");
+            // Playtest, 2026-12-12: the lobby is hosted again with Dispatch up, and given up after SEARCH_TIMEOUT: the
+            // player hears it failed and goes back to the title screen (RehostFailed)
+            Assert.IsTrue(match.Switching, "Dispatch stays up while it's hosted again");
+            int failed = 0;
+            match.RehostFailed += () => failed++;
+            now += MatchRules.SEARCH_TIMEOUT;
+            match.Tick();
+            Assert.AreEqual(1, failed);
+            CollectionAssert.AreEqual(new[] { OnlineLobby.LOBBY_FAILED }, notices);
+            Assert.IsFalse(match.Switching);
         }
 
         // I-1: Fill turned off stops a quiet search: its answer neither opens the lobby again nor moves the host
@@ -828,7 +911,8 @@ namespace DoA.Tests
             Assert.AreEqual(MatchRules.MAX_ATTEMPTS, lobbies.Joins.Count, "the rest aren't tried");
             Assert.IsFalse(match.Searching);
             Assert.AreEqual(2, lobbies.Creates.Count, "it ends as none found: its own lobby was left, so it hosts again");
-            CollectionAssert.AreEqual(new[] { MatchRules.NONE_FOUND }, notices);
+            lobbies.RaiseCreated(43);
+            CollectionAssert.AreEqual(new[] { MatchRules.NONE_FOUND }, notices, "told once the lobby is open");
         }
 
         // Deferred T5: a found lobby Steam never answers is a failed try after SEARCH_TIMEOUT
@@ -1140,6 +1224,221 @@ namespace DoA.Tests
             Assert.AreEqual(0UL, lobby.Current);
             Assert.AreEqual(1, lobbies.Creates.Count, "no lobby hosted again");
             Assert.IsEmpty(notices);
+        }
+
+        // ---- Playtest, 2026-12-12 ----
+
+        // A lone open host moves into a lobby with company whatever the Steam IDs: the Steam ID tie-break is only
+        // between two lone hosts
+        [Test]
+        public void Tick_LoneHost_MovesIntoALobbyWithCompany_WhateverTheIds()
+        {
+            Open(70, 900, 2);   // two seats taken, its owner's ID higher
+            lobby.SetFill(true);
+
+            now += MatchRules.RESEARCH;
+            match.Tick();
+            lobbies.AnswerSearch(70);
+
+            CollectionAssert.AreEqual(new[] { 70UL }, lobbies.Joins);
+        }
+
+        [Test]
+        public void Tick_LoneHost_LobbyWithAMemberStillConnecting_CountsAsCompany()
+        {
+            Open(70, 900, 3);   // its tag says lone...
+            lobbies.Members[70] = new List<ulong> { 900, 901 };   // ...but a second member is in (Steam's list)
+            lobby.SetFill(true);
+
+            now += MatchRules.RESEARCH;
+            match.Tick();
+            lobbies.AnswerSearch(70);
+
+            CollectionAssert.AreEqual(new[] { 70UL }, lobbies.Joins);
+        }
+
+        [Test]
+        public void Find_AFriendStillConnecting_OpensInsteadOfSearching()
+        {
+            lobbies.Members[OWN] = new List<ulong> { 500, 600 };
+
+            Assert.IsTrue(match.Find());
+
+            Assert.IsTrue(lobby.Filling);
+            Assert.IsEmpty(lobbies.Searches, "no search moves the host away from its friend");
+        }
+
+        [Test]
+        public void Find_WhileAnInviteIsAnsweredBySwitching_Refused()
+        {
+            lobbies.AddLobby(7, LobbyRules.GAME, BUILD, 99);
+            lobby.Answer(7, null);
+            Assert.IsTrue(lobby.AnsweringBySwitch);
+
+            Assert.IsFalse(match.Find());
+            Assert.IsEmpty(lobbies.Searches);
+        }
+
+        [Test]
+        public void Cancel_StopsAnInviteAnsweredBySwitching()
+        {
+            lobbies.AddLobby(7, LobbyRules.GAME, BUILD, 99);
+            lobby.Answer(7, null);
+
+            match.Cancel();
+
+            Assert.IsFalse(lobby.AnsweringBySwitch);
+            lobbies.RaiseEntered(7, true);
+            Assert.AreEqual(OWN, lobby.Current, "the friend's lobby answering later is left");
+            CollectionAssert.Contains(lobbies.Left, 7UL);
+        }
+
+        [Test]
+        public void FailedLobby_SkippedByTheNextSearch_ForAWhile()
+        {
+            Open(70, 170, 1);
+            match.Find();
+            lobbies.AnswerSearch(70);
+            lobbies.RaiseEntered(70, false);
+            match.Tick();
+            Assert.AreEqual(1, lobbies.Joins.Count);
+            lobby.SetFill(false);
+
+            now += MatchRules.SEARCH_GAP;
+            match.Find();
+            lobbies.AnswerSearch(70);
+            Assert.AreEqual(1, lobbies.Joins.Count, "not tried again lately");
+            lobby.SetFill(false);
+
+            now += MatchRules.FORGET_FAILED_ONCE;
+            match.Find();
+            lobbies.AnswerSearch(70);
+            Assert.AreEqual(2, lobbies.Joins.Count, "tried again later");
+        }
+
+        [Test]
+        public void BannedLobby_SkippedForTheSession()
+        {
+            Open(70, 170, 1);
+            lobbies.Refusals[70] = LobbyRefusal.Banned;
+            match.Find();
+            lobbies.AnswerSearch(70);
+            lobbies.RaiseEntered(70, false);
+            match.Tick();
+            lobby.SetFill(false);
+
+            now += MatchRules.FORGET_FAILED * 3;
+            match.Find();
+            lobbies.AnswerSearch(70);
+            Assert.AreEqual(1, lobbies.Joins.Count, "never again");
+        }
+
+        // Another build is blamed only when nothing on this build was found
+        [Test]
+        public void OtherBuild_NotBlamed_WhenThisBuildsLobbiesFailedForOtherReasons()
+        {
+            Open(70, 170, 1);
+            lobbies.AddLobby(80, LobbyRules.GAME, "9.9", 180);
+            lobbies.SetData(80, MatchRules.MM_KEY, MatchRules.MM_ON);
+            lobbies.SetData(80, MatchRules.OPEN_KEY, "2");
+
+            match.Find();
+            lobbies.AnswerSearch(70, 80);
+            lobbies.RaiseEntered(70, false);
+            match.Tick();
+
+            CollectionAssert.AreEqual(new[] { MatchRules.NONE_FOUND }, notices);
+        }
+
+        [Test]
+        public void OtherBuild_Blamed_WhenOnlyAnotherBuildsLobbiesWereFound()
+        {
+            lobbies.AddLobby(80, LobbyRules.GAME, "9.9", 180);
+            lobbies.SetData(80, MatchRules.MM_KEY, MatchRules.MM_ON);
+            lobbies.SetData(80, MatchRules.OPEN_KEY, "2");
+
+            match.Find();
+            lobbies.AnswerSearch(80);
+
+            CollectionAssert.AreEqual(new[] { MatchRules.OTHER_BUILD }, notices);
+        }
+
+        // The join a switch started is never answered: given up after SEARCH_TIMEOUT, and the lobby is hosted again
+        [Test]
+        public void JoinNeverLetIn_GivenUp_HostsAgain()
+        {
+            Open(70, 170, 1);
+            match.Find();
+            lobbies.AnswerSearch(70);
+            lobbies.RaiseEntered(70, true);
+            Assert.AreEqual(70UL, lobby.JoiningSwitch);
+            match.Tick();
+
+            now += MatchRules.SEARCH_TIMEOUT;
+            match.Tick();
+
+            CollectionAssert.AreEqual(new[] { (70UL, OnlineLobby.SwitchFailure.JoinFailed) }, failures);
+            Assert.AreEqual(0UL, lobby.JoiningSwitch);
+            match.Tick();
+            Assert.AreEqual(2, lobbies.Creates.Count, "its own lobby is hosted again");
+            Assert.IsTrue(match.Switching, "with Dispatch up meanwhile");
+        }
+
+        // Hosting again after a failed move fails: the player goes back to the title screen (RehostFailed)
+        [Test]
+        public void RehostAfterAFailedMove_Fails_RehostFailed()
+        {
+            Open(70, 170, 1);
+            session.JoinWorks = false;
+            int failed = 0;
+            match.RehostFailed += () => failed++;
+
+            match.Find();
+            lobbies.AnswerSearch(70);
+            lobbies.RaiseEntered(70, true);
+            match.Tick();
+            Assert.AreEqual(2, lobbies.Creates.Count);
+            lobbies.RaiseCreated(0);
+
+            Assert.AreEqual(1, failed);
+            Assert.IsFalse(match.Switching);
+        }
+
+        // The found match's host drops right after letting the player in: the player's lobby is hosted again, open
+        [Test]
+        public void HostDropsRightAfterTheMove_HostsAgainOpen()
+        {
+            Open(70, 170, 1);
+            match.Find();
+            lobbies.AnswerSearch(70);
+            lobbies.RaiseEntered(70, true);
+            session.LetIn();
+            Assert.IsFalse(match.Searching);
+
+            now += 2;
+            session.Stop("host left");
+            match.Tick();
+
+            Assert.AreEqual(2, lobbies.Creates.Count);
+            lobbies.RaiseCreated(43);
+            Assert.IsTrue(lobby.IsHost && lobby.Filling);
+        }
+
+        [Test]
+        public void HostDropsLongAfterTheMove_NotFindsToMend()
+        {
+            Open(70, 170, 1);
+            match.Find();
+            lobbies.AnswerSearch(70);
+            lobbies.RaiseEntered(70, true);
+            session.LetIn();
+
+            now += MatchRules.SEARCH_TIMEOUT;
+            match.Tick();
+            session.Stop("host left");
+            match.Tick();
+
+            Assert.AreEqual(1, lobbies.Creates.Count);
         }
     }
 }

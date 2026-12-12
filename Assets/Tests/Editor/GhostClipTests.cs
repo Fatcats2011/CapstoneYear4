@@ -341,10 +341,10 @@ namespace DoA.Tests
             Assert.AreEqual(1f, emotes.ClipWeight, 1e-4f);
 
             emotes.Play(plain, 1f);
-            emotes.Step(0.05f);
-            Assert.AreEqual(0.5f, emotes.ClipWeight, 1e-3f, "halfway out after 0.05 s");
-            emotes.Step(0.06f);
-            Assert.AreEqual(0f, emotes.ClipWeight, "out after 0.1 s");
+            emotes.Step(GhostEmotes.CLIP_CUT / 2f);
+            Assert.AreEqual(0.5f, emotes.ClipWeight, 1e-3f, "halfway out after half of CLIP_CUT");
+            emotes.Step(GhostEmotes.CLIP_CUT / 2f + 0.01f);
+            Assert.AreEqual(0f, emotes.ClipWeight, "out after CLIP_CUT");
             Assert.AreEqual(0f, animator.GetLayerWeight(layer));
             Assert.AreEqual(Animator.StringToHash(GhostEmotes.EMPTY), StateNow(layer), "Empty");
 

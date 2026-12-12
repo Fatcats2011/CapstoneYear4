@@ -348,7 +348,7 @@ namespace DoA.Tests
                 Assert.AreEqual("Key_F", glyph.keyboard.name);
                 Assert.AreEqual(new Vector2(DispatchBoard.SEAT_FIND_SIZE, DispatchBoard.SEAT_FIND_SIZE),
                     ((RectTransform)glyph.transform).sizeDelta, "bigger than the prompts' 56");
-                Assert.AreEqual("FIND PLAYERS", find.GetComponentInChildren<TMP_Text>(true).text);
+                Assert.AreEqual("HOLD FIND PLAYERS", find.GetComponentInChildren<TMP_Text>(true).text);
                 Assert.AreEqual(DispatchBoard.SEAT_FIND_KEY, glyph.keyboardScale, "the F key a bit smaller than LB");
             }
 

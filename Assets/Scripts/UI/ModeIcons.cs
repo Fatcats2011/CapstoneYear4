@@ -2,8 +2,8 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// The timed modes' little pictures, drawn once in code: the crown, the infected ghost and the red X. On the compass and
-/// the scoreboard. Each is gold, red or white shapes in a dark edge, so it reads on anything
+/// The timed modes' little pictures, drawn once in code: the crown, the infected ghost, the red X and the cursed package.
+/// On the compass and the scoreboard. Each is gold, red, white or purple shapes in a dark edge, so it reads on anything
 /// </summary>
 public static class ModeIcons
 {
@@ -13,13 +13,31 @@ public static class ModeIcons
     static readonly Color GOLD = new Color(1f, 0.8f, 0.15f, 1f);
     internal static readonly Color RED = new Color(0.9f, 0.08f, 0.1f, 1f);
 
-    static Sprite crown, infected, cross;
+    static readonly Color CURSED = new Color(0.55f, 0.1f, 0.85f, 1f);
+    static readonly Color CURSED_TAPE = new Color(1f, 0.35f, 0.85f, 1f);
+
+    static Sprite crown, infected, cross, cursed;
 
     public static Sprite Crown() => crown != null ? crown : crown = Draw("Crown Icon", CrownDistance, (u, v) => GOLD);
 
     public static Sprite Infected() => infected != null ? infected : infected = Draw("Infected Icon", GhostDistance, GhostColour);
 
     public static Sprite Cross() => cross != null ? cross : cross = Draw("Out Cross", CrossDistance, (u, v) => RED);
+
+    /// <summary>Hot Potato's holder on the compass: the cursed package, purple with pink tape (playtest, 2026-12-11)</summary>
+    public static Sprite Cursed() => cursed != null ? cursed : cursed = Draw("Cursed Icon", BoxDistance, BoxColour);
+
+    /// <summary>...inside the package: a box a little wider than tall</summary>
+    internal static float BoxDistance(float u, float v)
+    {
+        return Mathf.Max(Mathf.Abs(u) - 0.8f, Mathf.Abs(v) - 0.65f);
+    }
+
+    // Purple, with a pink band of tape down the middle and across
+    static Color BoxColour(float u, float v)
+    {
+        return Mathf.Abs(u) < 0.14f || Mathf.Abs(v) < 0.12f ? CURSED_TAPE : CURSED;
+    }
 
     /// <summary>How far a point (-1 to 1 each way, up is +v) is inside the crown: negative inside</summary>
     internal static float CrownDistance(float u, float v)

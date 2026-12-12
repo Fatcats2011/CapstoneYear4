@@ -25,7 +25,7 @@ public readonly struct HouseRules : IEquatable<HouseRules>
     public readonly MatchLength Length;
     public readonly bool Steals;
     public readonly bool GoldenOrder;
-    /// <summary>Whether an online match with empty seats fills them with CPU bots (BotFill)</summary>
+    /// <summary>Whether a match with empty seats fills them with CPU bots: online (BotFill) and local (LocalBots)</summary>
     public readonly bool Bots;
     public readonly GameMode Mode;
     /// <summary>How many waves a match with deliveries has</summary>
@@ -92,7 +92,8 @@ public readonly struct HouseRules : IEquatable<HouseRules>
     public static void MatchBegan() { matchPlayed = true; }
 
     /// <summary>
-    /// A match is over (the results, or back at the menus): modifiers last one game, so the next starts from normal.
+    /// A match is over and the players are back at the menus or player select (GameManager; the results and a rematch keep
+    /// them): modifiers last one game, so the next starts from normal.
     /// True when anything was reset, so the caller can keep it. The mode stays picked, and bots stay as they were
     /// </summary>
     public static bool ResetAfterMatch()

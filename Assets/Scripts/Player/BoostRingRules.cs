@@ -19,6 +19,14 @@ public static class BoostRingRules
     /// <summary>How long the burst ring takes to grow and fade</summary>
     public const float BURST_SECONDS = 0.4f;
 
+    /// <summary>
+    /// How long a player goes without boosting (in a match, recharge included) before the button prompt starts a gentle
+    /// pulse (playtest, 2026-12-11: "a lowkey pulse on the boost button")
+    /// </summary>
+    public const float IDLE_PULSE_SECONDS = 20f;
+    /// <summary>How much bigger the prompt grows at the top of a pulse, how long one pulse takes, and how long it eases in</summary>
+    public const float IDLE_PULSE_GROW = 0.12f, IDLE_PULSE_PERIOD = 1.2f, IDLE_PULSE_RAMP = 1f;
+
     const float PULSE_SPEED = 4f;
     const float BURST_END_SCALE = 1.6f;
 
@@ -64,6 +72,20 @@ public static class BoostRingRules
         if (timeFull <= 0f)
             return 0f;
         return 0.5f - 0.5f * (float)Math.Cos(timeFull * PULSE_SPEED);
+    }
+
+    /// <summary>
+    /// The button prompt's scale at a time since the player last boosted: 1 until IDLE_PULSE_SECONDS, then a smooth pulse
+    /// up to 1 + IDLE_PULSE_GROW every IDLE_PULSE_PERIOD, easing in over IDLE_PULSE_RAMP
+    /// </summary>
+    public static float PromptPulse(float sinceBoost)
+    {
+        float t = sinceBoost - IDLE_PULSE_SECONDS;
+        if (t <= 0f)
+            return 1f;
+        float ramp = Math.Min(1f, t / IDLE_PULSE_RAMP);
+        float wave = 0.5f - 0.5f * (float)Math.Cos(2.0 * Math.PI * t / IDLE_PULSE_PERIOD);
+        return 1f + IDLE_PULSE_GROW * ramp * wave;
     }
 
     /// <summary>Whether the boost button prompt shows: never for a bot or before the boost is full; offline always;

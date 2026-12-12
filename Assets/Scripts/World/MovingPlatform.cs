@@ -52,7 +52,8 @@ public class MovingPlatform : MonoBehaviour
 
                 if (waitAtEnd)
                 {
-                    yield return new WaitForSecondsRealtime(secondsToWaitFor);
+                    // Game time, as it moves: slow motion and a pause stretch the wait as they do the ride
+                    yield return new WaitForSeconds(secondsToWaitFor);
                 }
             }
 

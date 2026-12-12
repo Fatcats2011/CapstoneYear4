@@ -117,6 +117,9 @@ public class OnlineMatch : NetworkBehaviour, IMatchLink
     /// <summary>Client: the host passed on a bump (each machine pushes only its own player)</summary>
     public event Action<PlayerBump> BumpReceived;
 
+    /// <summary>Host, Hot Potato: a client says its player (the first seat) touched another (the second seat), boosting or not</summary>
+    public event Action<ulong, int, int> PotatoTouchAsked;
+
     /// <summary>Host: a machine asks for another seat (another of its players joined player select)</summary>
     public event Action<ulong> SeatAsked;
 
@@ -413,6 +416,16 @@ public class OnlineMatch : NetworkBehaviour, IMatchLink
     {
         if (!IsServer)
             BumpServerRpc(bumper, victim, speed);
+    }
+
+    /// <summary>
+    /// Client, Hot Potato: tells the host its player (the first seat) touched another player (the second seat). The
+    /// host's snapshot shows any pass (OnlineModes). Does nothing on the host, which judges its own players' at once
+    /// </summary>
+    public void AskPotatoTouch(int seat, int other)
+    {
+        if (!IsServer)
+            PotatoTouchServerRpc(seat, other);
     }
 
     /// <summary>Client: asks the host for a seat for another player on this machine. Does nothing on the host</summary>
@@ -744,6 +757,16 @@ public class OnlineMatch : NetworkBehaviour, IMatchLink
             return;
 
         SeatFreed?.Invoke(rpc.Receive.SenderClientId, seat);
+    }
+
+    // Touches share the bumps' allowance: an honest game sends a few a second at most
+    [ServerRpc(RequireOwnership = false)]
+    void PotatoTouchServerRpc(int seat, int other, ServerRpcParams rpc = default)
+    {
+        if (!Allowed(rpc.Receive.SenderClientId, RpcKind.Bump))
+            return;
+
+        PotatoTouchAsked?.Invoke(rpc.Receive.SenderClientId, seat, other);
     }
 
     [ServerRpc(RequireOwnership = false)]

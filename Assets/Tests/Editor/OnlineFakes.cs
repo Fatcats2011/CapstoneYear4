@@ -99,6 +99,30 @@ namespace DoA.Tests
             return Members.TryGetValue(lobby, out members) && members.Contains(steamId);
         }
 
+        /// <summary>A lobby's members as Members lists them (0 when it lists none)</summary>
+        public int MemberCount(ulong lobby)
+        {
+            List<ulong> members;
+            return Members.TryGetValue(lobby, out members) ? members.Count : 0;
+        }
+
+        /// <summary>Why each lobby's enter failed, as a test sets it (none: Unknown)</summary>
+        public readonly Dictionary<ulong, LobbyRefusal> Refusals = new Dictionary<ulong, LobbyRefusal>();
+
+        public LobbyRefusal WhyNotEntered(ulong lobby)
+        {
+            LobbyRefusal why;
+            return Refusals.TryGetValue(lobby, out why) ? why : LobbyRefusal.Unknown;
+        }
+
+        /// <summary>The player's Steam friends (null: everyone is a friend)</summary>
+        public HashSet<ulong> Friends;
+
+        public bool IsFriend(ulong steamId)
+        {
+            return Friends == null || Friends.Contains(steamId);
+        }
+
         public ulong Me { get; set; }
 
         public void SetPublic(ulong lobby, bool open)
@@ -177,6 +201,8 @@ namespace DoA.Tests
 
         /// <summary>Settable: a test holds a session that is still stopping</summary>
         public bool IsRunning { get; set; }
+        /// <summary>Settable: the session left is still stopping (OnlineSession.Stopping)</summary>
+        public bool Stopping { get; set; }
         public event Action<NetworkRole> RoleChanged;
         public event Action<string> Ended;
 

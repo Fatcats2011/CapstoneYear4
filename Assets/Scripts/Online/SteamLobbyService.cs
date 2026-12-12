@@ -21,6 +21,9 @@ public class SteamLobbyService : ILobbyService
     public event Action<int, ulong[]> Found;
 
     int lastSearch;   // the last search's id
+    // Why each lobby's last enter failed, from Steam's answer (playtest, 2026-12-12: an invite into a started match
+    // only said the join failed)
+    readonly Dictionary<ulong, LobbyRefusal> refusals = new Dictionary<ulong, LobbyRefusal>();
 
 #if !DISABLESTEAMWORKS
     // Each call waits for its own answer, kept here until it comes: a CallResult set again drops the answer it was
@@ -74,6 +77,8 @@ public class SteamLobbyService : ILobbyService
 
     public void Join(ulong lobby)
     {
+        // A new try: an earlier refusal from this lobby no longer says why this one fails (a timeout read as a ban)
+        refusals.Remove(lobby);
 #if !DISABLESTEAMWORKS
         if (Available)
         {
@@ -126,6 +131,35 @@ public class SteamLobbyService : ILobbyService
             return SteamMatchmaking.GetLobbyOwner(new CSteamID(lobby)).m_SteamID;
 #endif
         return 0;
+    }
+
+    /// <summary>
+    /// Steam users in a lobby now (0 without Steam): exact for a lobby this machine is in, Steam's last word for one a
+    /// search found
+    /// </summary>
+    public int MemberCount(ulong lobby)
+    {
+#if !DISABLESTEAMWORKS
+        if (Available && lobby != 0)
+            return Math.Max(0, SteamMatchmaking.GetNumLobbyMembers(new CSteamID(lobby)));
+#endif
+        return 0;
+    }
+
+    public LobbyRefusal WhyNotEntered(ulong lobby)
+    {
+        LobbyRefusal why;
+        return refusals.TryGetValue(lobby, out why) ? why : LobbyRefusal.Unknown;
+    }
+
+    /// <summary>Whether a Steam user is this player's friend (false without Steam)</summary>
+    public bool IsFriend(ulong steamId)
+    {
+#if !DISABLESTEAMWORKS
+        if (Available && steamId != 0)
+            return SteamFriends.HasFriend(new CSteamID(steamId), EFriendFlags.k_EFriendFlagImmediate);
+#endif
+        return false;
     }
 
     /// <summary>Whether a Steam user is in a lobby now (false without Steam)</summary>
@@ -187,15 +221,16 @@ public class SteamLobbyService : ILobbyService
         {
             SteamMatchmaking.AddRequestLobbyListStringFilter(LobbyRules.GAME_KEY, LobbyRules.GAME,
                 ELobbyComparison.k_ELobbyComparisonEqual);
-            SteamMatchmaking.AddRequestLobbyListStringFilter(LobbyRules.BUILD_KEY, build,
-                ELobbyComparison.k_ELobbyComparisonEqual);
+            // The build isn't filtered here: MatchRules.Candidates keeps only this build's, and a search that finds open
+            // matches on another build tells the player (MatchRules.OTHER_BUILD) instead of finding nothing in silence
             SteamMatchmaking.AddRequestLobbyListStringFilter(MatchRules.MM_KEY, MatchRules.MM_ON,
                 ELobbyComparison.k_ELobbyComparisonEqual);
-            SteamMatchmaking.AddRequestLobbyListNumericalFilter(MatchRules.OPEN_KEY, seatsNeeded,
-                ELobbyComparison.k_ELobbyComparisonEqualToOrGreaterThan);
-            SteamMatchmaking.AddRequestLobbyListFilterSlotsAvailable(seatsNeeded);
+            // The free seats aren't filtered here either: MatchRules.Candidates reads the open tag itself, so a numerical
+            // filter whose direction Steam's docs leave unclear can't hide every open lobby (playtest, 2026-12-11)
             SteamMatchmaking.AddRequestLobbyListResultCountFilter(MatchRules.MAX_RESULTS);
-            SteamMatchmaking.AddRequestLobbyListDistanceFilter(ELobbyDistanceFilter.k_ELobbyDistanceFilterDefault);
+            // Far, not Default (same or next region only): MatchRules.ByDistance already keeps the near ones by ping, and
+            // takes a far one only when nothing near is open
+            SteamMatchmaking.AddRequestLobbyListDistanceFilter(ELobbyDistanceFilter.k_ELobbyDistanceFilterFar);
             SteamAPICall_t asked = SteamMatchmaking.RequestLobbyList();
             if (!Started(asked))
             {
@@ -264,7 +299,29 @@ public class SteamLobbyService : ILobbyService
     {
         bool entered = !ioFailure
             && result.m_EChatRoomEnterResponse == (uint)EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess;
+        refusals[lobby] = entered || ioFailure ? LobbyRefusal.Unknown : Refusal(result.m_EChatRoomEnterResponse);
         Entered?.Invoke(lobby, entered);
+    }
+
+    /// <summary>What Steam's answer to an enter says about why it failed</summary>
+    internal static LobbyRefusal Refusal(uint response)
+    {
+        switch ((EChatRoomEnterResponse)response)
+        {
+            case EChatRoomEnterResponse.k_EChatRoomEnterResponseDoesntExist:
+                return LobbyRefusal.Gone;
+            // A lobby its host made unjoinable (SetLobbyJoinable false: its match has started). To confirm on real Steam
+            // that this is the answer for it
+            case EChatRoomEnterResponse.k_EChatRoomEnterResponseNotAllowed:
+                return LobbyRefusal.Closed;
+            case EChatRoomEnterResponse.k_EChatRoomEnterResponseFull:
+                return LobbyRefusal.Full;
+            case EChatRoomEnterResponse.k_EChatRoomEnterResponseBanned:
+            case EChatRoomEnterResponse.k_EChatRoomEnterResponseCommunityBan:
+                return LobbyRefusal.Banned;
+            default:
+                return LobbyRefusal.Unknown;
+        }
     }
 
     void OnFound(int search, LobbyMatchList_t result, bool ioFailure)

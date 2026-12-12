@@ -52,6 +52,69 @@ namespace DoA.Tests
             yield return FilmSaved();
         }
 
+        // The CUSTOMIZE card on a player's real preview (the menu scene's player 1 view), and the whole preview beside it, to
+        // Logs/lobby-looks: customize-card.png and customize-preview.png, the numbers in customize.txt
+        [UnityTest, Explicit]
+        public IEnumerator LobbyLooksCapture_TheCustomizeCardCentresTheGhost()
+        {
+            EditorSceneManager.playModeStartScene = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEditor.SceneAsset>("Assets/Scenes/Alex Player Testing.unity");
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            folder = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Logs", "lobby-looks");
+            Directory.CreateDirectory(folder);
+            for (float until = Time.realtimeSinceStartup + 60f; (GameManager.Instance == null || GameManager.Instance.MainState != GameState.Menu) && Time.realtimeSinceStartup < until;)
+                yield return null;
+            TestPlayers.Add();
+            for (float until = Time.realtimeSinceStartup + 10f; PlayerInstantiate.Instance.Roster[0] == null && Time.realtimeSinceStartup < until;)
+                yield return null;
+            Assert.IsNotNull(PlayerInstantiate.Instance.Roster[0], "a player joined");
+            for (int i = 0; i < 30; i++)
+                yield return null;
+
+            PlayerCameraResizer view = PlayerInstantiate.Instance.Roster[0].Player.GetComponentInChildren<PlayerCameraResizer>(true);
+            Camera preview = view.PlayerRenderCamera;
+            Assert.IsNotNull(preview.targetTexture, "the preview picture");
+            preview.enabled = true;
+            preview.Render();
+            Texture picture = preview.targetTexture;
+            float centre = CustomizeCard.GhostCentreOf(picture);
+            Rect crop = DispatchRules.CustomizeCrop(centre);
+            Save(picture, "customize-preview");
+
+            RectTransform canvasRect = new GameObject("Customize Canvas", typeof(Canvas), typeof(CanvasScaler)).GetComponent<RectTransform>();
+            Canvas canvas = canvasRect.GetComponent<Canvas>();
+            foreach (Canvas other in Object.FindObjectsOfType<Canvas>())
+            {
+                if (other.isRootCanvas)
+                    other.enabled = false; // the title screen and the rest: only the card in the picture
+            }
+            canvas.enabled = true;
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            CanvasScaler scaler = canvasRect.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            CustomizeCard card = CustomizeCard.Build(canvasRect);
+            card.Show(picture, Object.FindObjectOfType<CustomizationSelector>(true), null);
+            File.WriteAllText(Path.Combine(folder, "customize.txt"), "preview " + picture.width + "x" + picture.height + " ghost centre " + centre.ToString("F3")
+                + " (old fixed 0.565) crop " + card.Picture.uvRect + " view " + view.name + "\n");
+            yield return Shoot("customize-card", new Vector2Int(1920, 1080), null);
+        }
+
+        static void Save(Texture texture, string name)
+        {
+            RenderTexture before = RenderTexture.active;
+            RenderTexture copy = RenderTexture.GetTemporary(texture.width, texture.height, 0);
+            Graphics.Blit(texture, copy);
+            RenderTexture.active = copy;
+            Texture2D frame = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false);
+            frame.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+            frame.Apply();
+            RenderTexture.active = before;
+            RenderTexture.ReleaseTemporary(copy);
+            File.WriteAllBytes(Path.Combine(folder, name + ".png"), frame.EncodeToPNG());
+            Object.Destroy(frame);
+        }
+
         static IEnumerator FilmSaved()
         {
             LogAssert.ignoreFailingMessages = true;
@@ -79,6 +142,16 @@ namespace DoA.Tests
                 LastDevice.Use(devices[d]);
                 yield return Shoot("saved-prompts-" + deviceNames[d], new Vector2Int(1920, 1080), board);
             }
+            // FIND PLAYERS held part way (HoldRing), on a pad and a keyboard
+            for (int d = 0; d < devices.Length; d += 2)
+            {
+                LastDevice.Use(devices[d]);
+                Call(board, "ShowFindHold", 0.6f);
+                Call(board, "ShowReadyHold", 0.35f);
+                yield return Shoot("saved-hold-" + deviceNames[d], new Vector2Int(1920, 1080), board);
+            }
+            Call(board, "ShowFindHold", 0f);
+            Call(board, "ShowReadyHold", 0f);
             File.WriteAllText(Path.Combine(folder, "saved-layout.txt"), notes.ToString());
             InputSystem.RemoveDevice(pad);
             InputSystem.RemoveDevice(dualShock);
@@ -189,11 +262,13 @@ namespace DoA.Tests
             }
             for (int i = 0; i < 4; i++)
             {
-                Call(board, "RelayoutPrompts");
+                if (board != null)
+                    Call(board, "RelayoutPrompts");
                 yield return null;
             }
             Canvas.ForceUpdateCanvases();
-            Describe(name, board);
+            if (board != null)
+                Describe(name, board);
             camera.Render();
 
             RenderTexture before = RenderTexture.active;

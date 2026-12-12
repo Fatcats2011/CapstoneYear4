@@ -331,7 +331,8 @@ public class Respawn : MonoBehaviour
         if (other.tag == "Water")
         {
             StartRespawnCoroutine();
-            FeatSync.Fall();
+            if (ballDriving == null || !ballDriving.DrivenByBot) // a bot's fall isn't this PC's player's
+                FeatSync.Fall();
         }
     }
 
