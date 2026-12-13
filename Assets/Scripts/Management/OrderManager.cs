@@ -18,11 +18,23 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
     [Header("Game Information")]
     [Tooltip("Maxium number of orders present in the scene at a time. Array represents different waves")]
     [SerializeField]
-    private int[] maxEasy, maxMedium, maxHard; // didn't think this variable name through
+    internal int[] maxEasy, maxMedium, maxHard; // didn't think this variable name through
 
     [Tooltip("Time it takes in seconds for a wave to be completed")]
     [SerializeField] private float waveLengthInSeconds = 20f;
-    private int wave = 0;
+
+    // A wave's length in this match: the match rules' Length stretches or shortens it (HouseRules)
+    // A mode without deliveries plays one wave as long as its Round Timer (ModeReferee)
+    internal float WaveLength => HouseRules.Playing.Mode == GameMode.HotPotato ? TimedModeRules.POTATO_ROUND_LIMIT
+        : TimedModeRules.IsTimed(HouseRules.Playing.Mode) ? HouseRules.Playing.RoundMinutes * 60f
+        : waveLengthInSeconds * HouseRules.Playing.WaveFactor;
+    internal float TotalGameTime => totalGameTime;
+
+    // This wave's order quotas: the authored rows (maxEasy...) spread over the waves played (WaveTable)
+    int EasyQuota => GoldRushRules.Quota(maxEasy[WaveTable.IndexFor(wave, HouseRules.Playing.WavesPlayed, maxEasy.Length)]);
+    int MediumQuota => GoldRushRules.Quota(maxMedium[WaveTable.IndexFor(wave, HouseRules.Playing.WavesPlayed, maxMedium.Length)]);
+    int HardQuota => GoldRushRules.Quota(maxHard[WaveTable.IndexFor(wave, HouseRules.Playing.WavesPlayed, maxHard.Length)]);
+    internal int wave = 0;
     private float waveTimer = 0f;
     private float gameTimer = 0f;
     private float totalGameTime = 0f;
@@ -50,30 +62,31 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
 
     [Tooltip("Timer for when value is added to the golden package. 1 will have it add money every second")]
     [SerializeField] private float goldValueTimer = 1f;
-    float goldTimer = 0f;
+    internal float goldTimer = 0f;
 
     [Tooltip("The master list of all non-golden orders in the game.")]
-    [SerializeField] private List<Order> normalOrders;
+    [SerializeField] internal List<Order> normalOrders;
     [Tooltip("The final order in the game.")]
-    [SerializeField] private Order finalOrder;
+    [SerializeField] internal Order finalOrder;
     [Tooltip("The orders used for tutorialization.")]
-    [SerializeField] private Order[] tutorialOrders = new Order[4];
+    [SerializeField] internal Order[] tutorialOrders = new Order[4];
 
     [Tooltip("The audio source of the clocktower for the bell chimes on new wave.")]
-    [SerializeField] private AudioSource clockSource;
+    [SerializeField] internal AudioSource clockSource;
 
     // lists for each of the types of orders in each game (minus golden ofc)
     private List<Order> easy = new List<Order>();
     private List<Order> medium = new List<Order>();
     private List<Order> hard = new List<Order>();
 
-    private bool finalOrderActive = false;
+    internal bool finalOrderActive = false;
     public bool FinalOrderActive { get { return finalOrderActive; } }
     private float finalOrderValue = (float)Constants.OrderValue.Golden;
     public int FinalOrderValue { get { return (int)finalOrderValue; } set { finalOrderValue = (float)value; } }
 
     private List<Order> activeOrders = new List<Order>(); // list of all the orders in the game at any time
-    //private List<Order> ordersThisWave = new List<Order>();
+    /// <summary>Every order in the game now (a CPU driver looks for one to take: BotDriver)</summary>
+    internal IReadOnlyList<Order> ActiveOrders => activeOrders;
 
     private IEnumerator easySpawnCoroutine, mediumSpawnCoroutine, hardSpawnCoroutine; // coroutines for managing cooldowns of the order spawns
 
@@ -117,18 +130,25 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
         this.transform.parent = GameManager.Instance.transform;
     }
 
-    private void Update()
+    internal void Update()
     {
+        WatchRushHour(); // every machine, from its own clock
+        WatchGoldenRound();
+
+        // Online, the host runs the waves, the order spawns and the golden order's value; clients show what it sends
+        if (!GameAuthority.IsAuthority)
+            return;
+
         // HOTKEY
-        if(Input.GetKeyDown(KeyCode.Y))
+        if(DevTools.GetKeyDown(KeyCode.Y))
         {
             OnDeleteActiveOrders?.Invoke();
         }
 
         // HOTKEY
-        if (Input.GetKeyDown(KeyCode.Alpha5))
+        if (DevTools.GetKeyDown(KeyCode.Alpha5))
         {
-            wave = 3;
+            wave = HouseRules.Playing.WavesPlayed;
             InitWave();
         }
 
@@ -149,11 +169,19 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
                 }
             }
         }
+        if (RoundRunning && ModeReferee.Tick() && !finalOrderActive)
+        {
+            // Kings Crown is never decided early; Infection and Hot Potato are once nobody's left to catch or explode
+            wave = HouseRules.Playing.WavesPlayed;
+            InitWave();
+        }
+
         if (!spawnNormalPackages) { return; }
 
         if (waveTimer > 0 && !finalOrderActive)
         {
-            if (canSpawnOrders)
+            // A mode without deliveries spawns none: its round only runs the clock
+            if (canSpawnOrders && ModeRules.HasDeliveries(HouseRules.Playing.Mode))
             {
                 if (activeOrders.Count >= 0)
                 {
@@ -162,15 +190,15 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
                         StopEasySpawn();
                         StopMediumSpawn();
                         StopHardSpawn();
-                        if (easy.Count > 0 && (currEasy < maxEasy[wave] || currEasy == 0)) // if the number of easy orders is below the quota
+                        if (easy.Count > 0 && (currEasy < EasyQuota || currEasy == 0)) // if the number of easy orders is below the quota
                         {
                             StartEasySpawn();
                         }
-                        else if (medium.Count > 0 && (currMedium < maxMedium[wave] || currMedium == 0)) // same for the medium orders
+                        else if (medium.Count > 0 && (currMedium < MediumQuota || currMedium == 0)) // same for the medium orders
                         {
                             StartMediumSpawn();
                         }
-                        else if (hard.Count > 0 && (currHard < maxHard[wave] || currHard == 0)) // and the hard orders
+                        else if (hard.Count > 0 && (currHard < HardQuota || currHard == 0)) // and the hard orders
                         {
                             StartHardSpawn();
                         }
@@ -184,10 +212,16 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
                 StopHardSpawn();
                 cooledDown = true;
             }
-            canSpawnOrders = currEasy < maxEasy[wave] || currMedium < maxMedium[wave] || currHard < maxHard[wave];
+            canSpawnOrders = currEasy < EasyQuota || currMedium < MediumQuota || currHard < HardQuota;
         }
         else if(!finalOrderActive && waveTimer <= 0)
         {
+            // Kings Crown plays on while its holder isn't leading (overtime): the clock waits at 0:00
+            if (ModeReferee.HoldsForOvertime(Time.time))
+            {
+                waveTimer = gameTimer = 0f;
+                return;
+            }
             ResetWave();
             InitWave();
         }
@@ -199,7 +233,7 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
         }
 
         // HOTKEY
-        if(Input.GetKeyDown(KeyCode.P))
+        if(DevTools.GetKeyDown(KeyCode.P))
         {
             countdown = !countdown;
         }
@@ -243,17 +277,18 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
         }
     }
 
-    private void InitTutorial()
+    internal void InitTutorial()
     {
-        TutorialManager.Instance.ShouldTutorialize = true;
-        for (int i=0;i<Constants.MAX_PLAYERS;i++)
-        {
-            if (PlayerInstantiate.Instance.PlayerInputs[i] == null)
-                continue;
+        // A rematch, or online, has no tutorial orders: it goes straight on to the first wave
+        if (!GameAuthority.IsAuthority || TutorialManager.Skipping)
+            return;
 
-            tutorialOrders[i].InitOrder(false);
-            OnDeleteActiveOrders += tutorialOrders[i].EraseOrder;
-            IncrementCounters(tutorialOrders[i].Value, 1);
+        TutorialManager.Instance.ShouldTutorialize = true;
+        foreach (PlayerSlot player in PlayerInstantiate.Instance.Roster.Players)
+        {
+            tutorialOrders[player.Index].InitOrder(false);
+            OnDeleteActiveOrders += tutorialOrders[player.Index].EraseOrder;
+            IncrementCounters(tutorialOrders[player.Index].Value, 1);
         }
     }
 
@@ -265,20 +300,170 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
     /// <summary>
     /// Calls when the Begin/MainLoop sequence begins
     /// </summary>
-    private void InitGame()
+    internal void InitGame()
     {
-        //finalOrder.EraseGoldWithoutDelivering();
+        // Online, the host picks and spawns the orders
+        if (!GameAuthority.IsAuthority)
+            return;
+
         OnDeleteActiveOrders?.Invoke();
 
+        // This match's rules: the host's, or normal in a public lobby (HouseRules)
+        HouseRules.Playing = HouseRules.Current.ForMatch(PublicLobby());
+        MatchPhysics.Apply(HouseRules.Playing);
+        ModeReferee.Begin(HouseRules.Playing.Mode);
+
         GetOrders();
+        lastLodePickup = lastLodeDrop = null;
         finalOrderActive = false;
         spawnNormalPackages = true;
-        waveTimer = waveLengthInSeconds;
-        totalGameTime = waveLengthInSeconds * Mathf.Max(maxEasy.Length, maxMedium.Length, maxHard.Length);
+        waveTimer = WaveLength;
+        totalGameTime = WaveLength * HouseRules.Playing.WavesPlayed;
         wave = 0;
         canSpawnOrders = true;
         gameStarted = true;
         EnableSpawning();
+    }
+
+    /// <summary>The golden round ends this long after the players can drive, in seconds: a package nobody can deliver mustn't hold a match up forever</summary>
+    internal const float GOLDEN_LIMIT = 180f;
+    /// <summary>Everyone's told this long before that, in seconds</summary>
+    internal const float GOLDEN_WARNING = 20f;
+    internal float goldenEnds = -1f;
+    bool goldenWarned;
+
+    /// <summary>
+    /// The golden round's time limit. Time up counts as a delivery by whoever holds it: they keep what it's grown to, without
+    /// its base value, and it's the results. With nobody holding it, it's only the results. Every machine warns from its own
+    /// clock; the host ends it
+    /// </summary>
+    void WatchGoldenRound()
+    {
+        if (GameManager.Instance == null || GameManager.Instance.MainState != GameState.FinalPackage || finalOrder == null || !finalOrder.IsActive)
+        {
+            goldenEnds = -1f;
+            goldenWarned = false;
+            return;
+        }
+        if (Time.time < PlayerInstantiate.DrivingFrom)
+            return;
+        if (goldenEnds < 0f)
+            goldenEnds = Time.time + GOLDEN_LIMIT;
+        if (!goldenWarned && Time.time >= goldenEnds - GOLDEN_WARNING)
+        {
+            goldenWarned = true;
+            if (ControllerPrompts.Instance != null)
+                ControllerPrompts.Instance.ShowHint(Loc.Get("golden.ending"), 5f);
+        }
+        if (GameAuthority.IsAuthority && Time.time >= goldenEnds)
+            finalOrder.EraseOrder();
+    }
+
+    bool rushHourShown;
+
+    /// <summary>Whether the waves' clock is running in the match (not the tutorial, not past the last wave)</summary>
+    internal bool RoundRunning
+    {
+        get
+        {
+            if (!gameStarted || finalOrderActive || !countdown || GameManager.Instance == null)
+                return false;
+            GameState state = GameManager.Instance.MainState;
+            return state == GameState.Begin || state == GameState.MainLoop;
+        }
+    }
+
+    /// <summary>Gold Rush: says so on every machine as rush hour starts (each steal counts twice: GoldRushRules)</summary>
+    void WatchRushHour()
+    {
+        bool rush = GoldRushRules.IsRushHour(HouseRules.Playing.Mode, gameTimer, finalOrderActive) && GameManager.Instance != null
+            && (GameManager.Instance.MainState == GameState.Begin || GameManager.Instance.MainState == GameState.MainLoop);
+        if (rush && !rushHourShown && ControllerPrompts.Instance != null)
+            ControllerPrompts.Instance.ShowHint(Loc.Get("goldrush.rushhour"), 4f);
+        rushHourShown = rush;
+    }
+
+    /// <summary>
+    /// Gold Rush: sends the next free order out as the Mother Lode (MotherLode), from the farthest-travelling tier that has
+    /// one free, at a pickup and to a drop-off picked from the whole town (LodeRouteRules). False with none free: it tries
+    /// again. It goes back to its own tier's pool, and its own spots, like any order
+    /// </summary>
+    internal bool SpawnLode()
+    {
+        foreach (List<Order> pool in new[] { hard, medium, easy })
+        {
+            if (pool.Count == 0)
+                continue;
+            Order order = pool[0];
+            pool.RemoveAt(0);
+            IncrementCounters(order.Value, 1);
+            ChooseLodeRoute(out Transform from, out Transform to);
+            order.InitOrder(true, true, from, to);
+            return true;
+        }
+        return false;
+    }
+
+    // Gold Rush: the last Mother Lode's spots, so the next goes somewhere else; a new match forgets them (InitGame)
+    Vector3? lastLodePickup, lastLodeDrop;
+    // Every order's own pickup and drop-off in the scene, each place once: where a Mother Lode may go
+    List<Transform> lodePickups, lodeDrops;
+
+    // The authority picks the next Mother Lode's pickup and drop-off (none found: the order's own)
+    void ChooseLodeRoute(out Transform from, out Transform to)
+    {
+        FindLodeSpots();
+        LodeRouteRules.Choose(Places(lodePickups), Places(lodeDrops), lastLodePickup, lastLodeDrop,
+            n => UnityEngine.Random.Range(0, n), out int pickup, out int drop);
+        from = pickup >= 0 ? lodePickups[pickup] : null;
+        to = drop >= 0 ? lodeDrops[drop] : null;
+        if (from != null)
+            lastLodePickup = from.position;
+        if (to != null)
+            lastLodeDrop = to.position;
+    }
+
+    /// <summary>
+    /// Every machine: the scene's pickup (or drop-off) at a place the host sent with a Mother Lode's spawn
+    /// (OrderChange.SpawnLode), or null when this scene has none there
+    /// </summary>
+    internal Transform LodeSpot(Vector3 at, bool pickup)
+    {
+        FindLodeSpots();
+        List<Transform> spots = pickup ? lodePickups : lodeDrops;
+        int found = LodeRouteRules.Find(Places(spots), at);
+        return found >= 0 ? spots[found] : null;
+    }
+
+    void FindLodeSpots()
+    {
+        if (lodePickups != null)
+            return;
+        lodePickups = new List<Transform>();
+        lodeDrops = new List<Transform>();
+        if (normalOrders == null)
+            return;
+        foreach (Order order in normalOrders)
+        {
+            if (order == null)
+                continue;
+            AddSpot(lodePickups, order.HomePickup);
+            AddSpot(lodeDrops, order.HomeDropoff);
+        }
+    }
+
+    static void AddSpot(List<Transform> spots, Transform spot)
+    {
+        if (spot != null && LodeRouteRules.Find(Places(spots), spot.position) < 0)
+            spots.Add(spot);
+    }
+
+    static List<Vector3> Places(List<Transform> spots)
+    {
+        List<Vector3> places = new List<Vector3>(spots.Count);
+        foreach (Transform spot in spots)
+            places.Add(spot.position);
+        return places;
     }
 
     /// <summary>
@@ -286,13 +471,13 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
     /// </summary>
     public void InitWave()
     {
-        waveTimer = waveLengthInSeconds;
-        try
-        {
-            // if this throws an error we know the final order should spawn
-            int maxOrders = maxEasy[wave] + maxMedium[wave] + maxHard[wave];
-        }
-        catch
+        // Online, the host runs the waves
+        if (!GameAuthority.IsAuthority)
+            return;
+
+        waveTimer = WaveLength;
+        // Past the last wave: the final order should spawn
+        if (wave >= HouseRules.Playing.WavesPlayed)
         {
             if (!finalOrderActive) // this is where post game clarity happens
             {
@@ -302,10 +487,6 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
 
                 DisableSpawning();
 
-                /*StopEasySpawn();
-                StopMediumSpawn();
-                StopHardSpawn();*/
-
                 MasterSkywalker();
                 StartCoroutine(PostGameClarity(false));
                 gameStarted = true;
@@ -313,15 +494,17 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
                 // sounds
                 SoundManager.Instance.PlaySFX("timeout", clockSource);
                 SoundManager.Instance.ChangeSnapshot("paused");
+                CueSync.Ring(ClockCue.TimeUp); // online, time is up on every client too
             }
         }
 
         if (!finalOrderActive)
         {
-            gameTimer = totalGameTime - (waveLengthInSeconds * wave);
+            gameTimer = totalGameTime - (WaveLength * wave);
             if (wave > 0)
             {
                 SoundManager.Instance.PlaySFX("bells", clockSource);
+                CueSync.Ring(ClockCue.WaveBells); // online, every client's bells ring too
             }
         }
     }
@@ -356,7 +539,8 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
     }
 
     /// <summary>
-    /// This method adds and order to the list of existing orders if that order isn't already on the list.
+    /// This method adds and order to the list of existing orders if that order isn't already on the list. The golden
+    /// order out means the golden round is on (RemoveOrder turns it off): it's out again after a player who held it left
     /// </summary>
     /// <param name="order">Order to be added to the list</param>
     public void AddOrder(Order order)
@@ -364,6 +548,7 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
         if(order.Value == Constants.OrderValue.Golden)
         {
             finalOrder = order;
+            finalOrderActive = true;
         }
 
         if(!activeOrders.Contains(order))
@@ -401,7 +586,8 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
         {
             finalOrderActive = false;
         }
-        order.transform.parent = this.transform;
+        // Back into its own scene, not under this manager: it outlives scenes, and the order would outlive its dropoff
+        order.ReturnHome();
         OnDeleteActiveOrders -= order.EraseOrder;
     }
 
@@ -452,7 +638,6 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
     /// <param name="amount">Amount you want to increment by (typically +1 or -1)</param>
     public void IncrementCounters(Constants.OrderValue value, int amount)
     {
-        //if(amount == -1 && scarcityMode) { return; } // won't let you count down orders on scarcity mode
         switch(value)
         {
             case Constants.OrderValue.Easy:
@@ -521,6 +706,36 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
         gameStarted = false;
         StartCoroutine(PostGameClarity(true));
         SoundManager.Instance.ChangeSnapshot("paused");
+    }
+
+    /// <summary>
+    /// Online client: shows the host's match clock (this machine's waves don't run: the host's do)
+    /// </summary>
+    public void FollowHostClock(float timeLeft, bool started, bool finalOrder)
+    {
+        gameTimer = timeLeft;
+        gameStarted = started;
+        finalOrderActive = finalOrder;
+    }
+
+    /// <summary>
+    /// Online client: the host's match clock rang (this machine's waves don't run: the host's do). A new wave's bells ring
+    /// here. At time up this machine's players stop (their orders wait for the host's erases), the whistle blows and the
+    /// sound dips, as on the host
+    /// </summary>
+    public void FollowHostClockCue(ClockCue cue)
+    {
+        switch (cue)
+        {
+            case ClockCue.WaveBells:
+                SoundManager.Instance.PlaySFX("bells", clockSource);
+                break;
+            case ClockCue.TimeUp:
+                OnMainGameFinishes?.Invoke();
+                SoundManager.Instance.PlaySFX("timeout", clockSource);
+                SoundManager.Instance.ChangeSnapshot("paused");
+                break;
+        }
     }
 
     /// <summary>
@@ -606,7 +821,7 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
     private IEnumerator EasySpawn()
     {
         cooledDown = false;
-        yield return new WaitForSeconds(cooldownTime);
+        yield return new WaitForSeconds(GoldRushRules.Cooldown(cooldownTime));
         SpawnOrder(Constants.OrderValue.Easy);
         cooledDown = true;
     }
@@ -618,7 +833,7 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
     private IEnumerator MediumSpawn()
     {
         cooledDown = false;
-        yield return new WaitForSeconds(cooldownTime);
+        yield return new WaitForSeconds(GoldRushRules.Cooldown(cooldownTime));
         SpawnOrder(Constants.OrderValue.Medium);
         cooledDown = true;
     }
@@ -630,28 +845,40 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
     private IEnumerator HardSpawn()
     {
         cooledDown = false;
-        yield return new WaitForSeconds(cooldownTime);
+        yield return new WaitForSeconds(GoldRushRules.Cooldown(cooldownTime));
         SpawnOrder(Constants.OrderValue.Hard);
         cooledDown = true;
+    }
+
+    /// <summary>Online, whether this is a public lobby (matchmaking, or the host's open lobby): those play the normal rules</summary>
+    internal static bool PublicLobby()
+    {
+        OnlinePlay play = OnlinePlay.Instance;
+        return GameAuthority.IsOnline && play != null
+            && ((play.Lobby != null && play.Lobby.Filling) || (play.Match != null && play.Match.Searching));
     }
 
     /// <summary>
     /// Called when the main game ends. Lingers for a set amout of time before switching to the final order sequence.
     /// </summary>
     /// <returns></returns>
-    private IEnumerator PostGameClarity(bool isFinal)
+    internal IEnumerator PostGameClarity(bool isFinal)
     {
-        Time.timeScale = 0.5f;
+        GameAuthority.SetTimeScale(0.5f);
         yield return new WaitForSeconds(postGameLinger/2);
-        Time.timeScale = 1.0f;
+        GameAuthority.SetTimeScale(1.0f);
         if (!isFinal)
         {
-            SceneManager.Instance.LoadFinalOrderScene();
+            // The main round's highlight reel, if it had moments worth showing; the golden round loads after it (not if
+            // the reel was cut short by another scene load)
+            if (HighlightDirector.Instance != null)
+                yield return HighlightDirector.Instance.ReelThen(() => SceneFlow.Current.LoadFinalOrderScene());
+            else
+                SceneFlow.Current.LoadFinalOrderScene();
         }
         else
         {
             GameManager.Instance.SetGameState(GameState.Results);
         }
-        //GameManager.Instance.SetGameState(GameState.GoldenCutscene);
     }
 }

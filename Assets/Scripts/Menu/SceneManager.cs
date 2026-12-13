@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Threading;
 using TMPro;
 using Udar.SceneManager;
@@ -7,7 +8,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-public class SceneManager : SingletonMonobehaviour<SceneManager>
+public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IMatchLoader
 {
     [SerializeField] PlayerInstantiate playerInstantiate;
     public event Action OnReturnToMenu;
@@ -15,7 +16,7 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>
 
     [Header("Loading Screen")]
     [SerializeField] bool loadingScreenEnabled;
-    [SerializeField] bool enableConfirm;
+    [SerializeField] internal bool enableConfirm;
     public bool LoadingScreenEnabled { get { return loadingScreenEnabled; } }
     public bool EnableConfirm { get { return enableConfirm; }}
 
@@ -38,33 +39,42 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>
     [SerializeField] private Sprite finalTut;
     [SerializeField] private Image tutorialImage;
 
-    AsyncOperation sceneLoad;
+    internal AsyncOperation sceneLoad;
     Coroutine sceneLoadCoroutune;
     bool spawnMenuBool;
+    int loadingIndex = -1; // the scene the load in progress goes to (-1: none)
+    bool holding;          // a held load, from its start until its scene is up
+    bool menuAfterLoad;    // the game left for the menu during a held load: the menu follows as soon as its scene is up
 
     private void Start()
     {
         playerInstantiate = PlayerInstantiate.Instance;
-        playerInstantiate.OnReadiedUp += LoadGameScene;
+        playerInstantiate.OnReadiedUp += StartMatch;
 
         OnReturnToMenu += LoadMenuScene;
         OnConfirmToLoad += SwapToSceneAfterConfirm;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += RaiseSceneUp;
 
         GameManager.Instance.OnSwapMenu += HideLoadingScreen;
+        GameManager.Instance.OnSwapPlayerSelect += HideLoadingScreen; // online the menu scene opens on player select
         GameManager.Instance.OnSwapStartingCutscene += HideLoadingScreen;
         GameManager.Instance.OnSwapGoldenCutscene += HideLoadingScreen;
+        GameManager.Instance.OnSwapResults += HideLoadingScreen; // no golden round: the golden scene opens on the results
     }
 
     private void OnDisable()
     {
-        playerInstantiate.OnReadiedUp -= LoadGameScene;
+        playerInstantiate.OnReadiedUp -= StartMatch;
         
         OnReturnToMenu -= LoadMenuScene;
         OnConfirmToLoad -= SwapToSceneAfterConfirm;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= RaiseSceneUp;
 
         GameManager.Instance.OnSwapMenu -= HideLoadingScreen;
+        GameManager.Instance.OnSwapPlayerSelect -= HideLoadingScreen;
         GameManager.Instance.OnSwapStartingCutscene -= HideLoadingScreen;
         GameManager.Instance.OnSwapGoldenCutscene -= HideLoadingScreen;
+        GameManager.Instance.OnSwapResults -= HideLoadingScreen;
     }
 
     public void InvokeMenuSceneEvent() 
@@ -72,11 +82,93 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>
         OnReturnToMenu?.Invoke(); 
     }
 
+    // The local scene flow (ISceneFlow): LoadGameScene, LoadFinalOrderScene, ConfirmLoad and OnReturnToMenu are this
+    // class's own public members
+    void ISceneFlow.ReturnToMenu() { InvokeMenuSceneEvent(); }
+    void ISceneFlow.LeaveToMenu() { InvokeMenuSceneEvent(); }
+
+    // A rematch: the same players, a fresh match, no tutorial, and the loading screen shows the match without waiting for A.
+    // The pause menu's Restart is one too, from the game scene itself: the scene loads again
+    void ISceneFlow.Rematch()
+    {
+        MatchReset.ForRematch();
+        StartGameLoad(false, waitForConfirm: false, reload: true);
+    }
+    bool ISceneFlow.WaitingForConfirm { get { return enableConfirm; } }
+
+    /// <summary>
+    /// Whether the game is on its way back to the menu: a match scene shown only to get there starts nothing
+    /// </summary>
+    public bool LeavingForMenu { get { return menuAfterLoad || loadingIndex == PlayerSelectScene.BuildIndex; } }
+
+    // Online (IMatchLoader): a match scene loads behind the loading screen and waits for the host to show it
+    public event Action HeldSceneReady;
+    public event Action SceneUp;
+
+    void IMatchLoader.LoadHeld(MatchScene scene)
+    {
+        if (scene == MatchScene.Game)
+            StartGameLoad(true);
+        else
+            StartFinalOrderLoad(true);
+    }
+
+    void IMatchLoader.ShowHeld()
+    {
+        ConfirmLoad();
+    }
+
+    internal void RaiseSceneUp(Scene scene, LoadSceneMode mode)
+    {
+        // A scene loaded alongside (the Dispatch room) isn't a scene change: the match flow waits only for its own loads
+        if (mode == LoadSceneMode.Additive)
+            return;
+
+        if (scene.buildIndex == loadingIndex)
+        {
+            loadingIndex = -1;
+            holding = false;
+        }
+
+        // The game left for the menu while this scene loaded: the menu follows at once, before this scene's Start
+        if (menuAfterLoad)
+        {
+            menuAfterLoad = false;
+            if (scene.buildIndex != PlayerSelectScene.BuildIndex)
+                LoadMenuScene();
+        }
+
+        SceneUp?.Invoke();
+    }
+
+    ///<summary>
+    /// Everyone is ready in player select: the match starts through the scene flow (this loader offline; online, the
+    /// online flow)
+    ///</summary>
+    internal void StartMatch()
+    {
+        SceneFlow.Current.LoadGameScene();
+    }
+
     ///<summary>
     /// Main method that loads the menu
     ///</summary>
     private void LoadMenuScene()
     {
+        // On its way already (the host took everyone back, then left): a second load would wait behind the first for good
+        if (loadingIndex == PlayerSelectScene.BuildIndex)
+            return;
+
+        // A held load can't be called off: Unity keeps every later load waiting behind it. So its scene shows as soon as
+        // it's loaded, starts nothing (LeavingForMenu), and the menu follows (RaiseSceneUp)
+        if (holding)
+        {
+            menuAfterLoad = true;
+            if (sceneLoad != null && !sceneLoad.allowSceneActivation)
+                ConfirmLoad();
+            return;
+        }
+
         if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex != PlayerSelectScene.BuildIndex)
         {
             // Stops Corutine
@@ -86,7 +178,7 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>
                 sceneLoadCoroutune = null;
             }
             HideLeaderboard();
-            tutorialImage.sprite = mainTut; // change this if we have a different loading screen for after results
+            tutorialImage.sprite = ControlsScreen(); // change this if we have a different loading screen for after results
             ShowLoadingScreen();
             sceneLoadCoroutune = StartCoroutine(LoadSceneAsync(PlayerSelectScene.BuildIndex, loadingScreenDelay, false, true));
         }
@@ -97,7 +189,14 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>
     ///</summary>
     public void LoadGameScene()
     {
-        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex != GameScene.BuildIndex && PlayerInstantiate.Instance.PlayerCount >= 1)
+        StartGameLoad(false);
+    }
+
+    // Loads the game behind the loading screen: every player presses A to show it, or online the host shows it
+    private void StartGameLoad(bool holdForHost, bool waitForConfirm = true, bool reload = false)
+    {
+        bool inGameScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex == GameScene.BuildIndex;
+        if ((reload || !inGameScene) && PlayerInstantiate.Instance.PlayerCount >= 1)
         {
             // Stops Corutine
             if (sceneLoadCoroutune != null)
@@ -107,9 +206,9 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>
             }
 
             HideLeaderboard();
-            tutorialImage.sprite = mainTut;
+            tutorialImage.sprite = ControlsScreen();
             ShowLoadingScreen();
-            sceneLoadCoroutune = StartCoroutine(LoadSceneAsync(GameScene.BuildIndex, loadingScreenDelay, true, false));
+            sceneLoadCoroutune = StartCoroutine(LoadSceneAsync(GameScene.BuildIndex, loadingScreenDelay, waitForConfirm, false, holdForHost));
             
             if(OrderManager.Instance != null)
                 OrderManager.Instance.ResetForNextGame();
@@ -117,6 +216,12 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>
     }
 
     public void LoadFinalOrderScene()
+    {
+        StartFinalOrderLoad(false);
+    }
+
+    // Loads the golden round's scene the same way as the game
+    private void StartFinalOrderLoad(bool holdForHost)
     {
         if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex != FinalOrderScene.BuildIndex)
         {
@@ -127,18 +232,25 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>
                 sceneLoadCoroutune = null;
             }
 
-            tutorialImage.sprite = finalTut;
+            // No golden round (the match rules): no golden-round lesson to read, so nobody waits for A
+            bool golden = HouseRules.Playing.GoldenOn;
+            if (golden)
+                tutorialImage.sprite = finalTut;
             ShowLoadingScreen();
             ShowLeaderboard();
-            sceneLoadCoroutune = StartCoroutine(LoadSceneAsync(FinalOrderScene.BuildIndex, loadingScreenDelay, true, false));
+            sceneLoadCoroutune = StartCoroutine(LoadSceneAsync(FinalOrderScene.BuildIndex, loadingScreenDelay, golden, false, holdForHost));
         }
     }
 
     ///<summary>
     /// Loads the scene async
     ///</summary>
-    private IEnumerator LoadSceneAsync(int sceneToLoad, float delayTime, bool waitForConfirm, bool spawnMenu)
+    private IEnumerator LoadSceneAsync(int sceneToLoad, float delayTime, bool waitForConfirm, bool spawnMenu, bool holdForHost = false)
     {
+        loadingIndex = sceneToLoad;
+        holding = holdForHost;
+        sceneLoad = null;
+
         // Sets gamestate to loading
         GameManager.Instance.SetGameState(GameState.Loading);
 
@@ -157,12 +269,23 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>
                 sceneLoad = asyncLoad;
                 spawnMenuBool = spawnMenu;
 
+                // Online: the host shows the scene once every machine has it loaded. Unless the game is leaving for the
+                // menu: then it shows at once, and the menu follows
+                if (holdForHost)
+                {
+                    if (menuAfterLoad)
+                        ConfirmLoad();
+                    else
+                        HeldSceneReady?.Invoke();
+                    break;
+                }
+
                 // Wait for player confirm
                 if (waitForConfirm)
                 {
                     yield return new WaitForSeconds(5f);
                     // Sets up the loading scene with the amount of players
-                    LoadingScreenManager.Instance.InitalizeButtonGameobjects(PlayerInstantiate.Instance.PlayerInputs);
+                    LoadingScreenManager.Instance.InitalizeButtonGameobjects(PlayerInstantiate.Instance.Roster);
                     enableConfirm = true;
                     break;
                 }
@@ -193,6 +316,15 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>
         if (sceneLoad == null)
             return;
 
+        // The loading screen covers the lobby first: a fast load used to switch scenes under the screen's wipe, so the
+        // lobby showed before the loading screen did (playtest, 2026-12-12)
+        if (!screenCovered)
+        {
+            if (!waitingToActivate)
+                StartCoroutine(ActivateWhenCovered());
+            return;
+        }
+
         sceneLoad.allowSceneActivation = true;
 
         if (spawnMenuBool)
@@ -203,6 +335,52 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>
 
         // Resets button objects after scene swaps
         StartCoroutine(LoadingScreenManager.Instance.DisableButtonGameobjects());
+    }
+
+    bool screenCovered = true; // the loading screen has finished covering what's behind it (true while none is showing)
+    bool waitingToActivate;
+
+    IEnumerator ActivateWhenCovered()
+    {
+        waitingToActivate = true;
+        while (!screenCovered)
+            yield return null;
+        waitingToActivate = false;
+        SwapToSceneAfterConfirm();
+    }
+
+    const string KEYBOARD_SCREEN = "Loading/DOA_LoadingScreen_Keyboard"; // tools/loading-keyboard-art.py
+    Sprite keyboardTut;
+
+    // The controls the loading screen shows: the keyboard's when every player here is on one, else the controller's
+    // (playtest, 2026-10-24: it showed a controller to keyboard players)
+    Sprite ControlsScreen()
+    {
+        List<string> schemes = new List<string>();
+        if (PlayerInstantiate.Instance != null)
+        {
+            foreach (PlayerSlot slot in PlayerInstantiate.Instance.Roster.LocalPlayers)
+                schemes.Add(slot.Input != null ? slot.Input.currentControlScheme : null);
+        }
+        if (!AllOnKeyboard(schemes))
+            return mainTut;
+
+        if (keyboardTut == null)
+            keyboardTut = Resources.Load<Sprite>(KEYBOARD_SCREEN);
+        return keyboardTut != null ? keyboardTut : mainTut;
+    }
+
+    /// <summary>Whether every player here plays on a keyboard (their control schemes), and there's at least one</summary>
+    public static bool AllOnKeyboard(IEnumerable<string> schemes)
+    {
+        bool any = false;
+        foreach (string scheme in schemes)
+        {
+            if (scheme != KeyboardControls.SCHEME)
+                return false;
+            any = true;
+        }
+        return any;
     }
 
     private void ShowLoadingScreen()
@@ -225,7 +403,6 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>
     private void ShowLeaderboard()
     {
         leaderboardGO.SetActive(true);
-        int topScore = ScoreManager.Instance.GetHandlerOfIndex(0).Score;
         for(int i=0;i<PlayerInstantiate.Instance.PlayerCount;i++)
         {
             OrderHandler oh = ScoreManager.Instance.GetHandlerOfIndex(i);
@@ -257,8 +434,10 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>
         loadingScreenAnimation.SetTrigger("LoadOut");
     }
 
-    void LoadIn() { StartCoroutine(AnimateMaterial(false)); }
-    void LoadOut() { StartCoroutine(AnimateMaterial(true)); }
+    void LoadIn() { screenCovered = false; StartCoroutine(AnimateMaterial(false)); } // nothing switches scenes until it's covered (SwapToSceneAfterConfirm)
+    void LoadOut() { screenCovered = true; StartCoroutine(AnimateMaterial(true)); }
+    const float WIPE_SPEED = 2.5f; // the loading screen's wipe covers in 0.4 s
+
     private IEnumerator AnimateMaterial(bool type)
     {
         yield return null;
@@ -283,9 +462,10 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>
             while (value > 0)
             {
                 yield return null;
-                value -= Time.deltaTime;
-                UIRenderMaterial.SetFloat("_Value", value);
+                value -= Time.unscaledDeltaTime * WIPE_SPEED;
+                UIRenderMaterial.SetFloat("_Value", Mathf.Max(value, 0f));
             }
+            screenCovered = true;
         }
     }
 }

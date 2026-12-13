@@ -1,30 +1,24 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEditor;
-using Unity.VisualScripting;
 using UnityEngine.UI;
 using UnityEngine.Rendering.Universal;
-using System.Numerics;
 
 public class PhaseIndicator : MonoBehaviour
 {
-    bool initalized = false;
-
-    [SerializeField] SliderBar hornSliderLeft;
-    [SerializeField] SliderBar hornSliderRight;
     [SerializeField] float intensity = 3;
     [SerializeField] float readyIntensityBonus = 1.5f;
 
     [Range(0f, 1f)]
     [SerializeField] float hornGlowValue = 0;
     private float hornValueMax = 1f;
-    float hornGlowStep;
 
     [SerializeField] Color readyColor;
     [SerializeField] Gradient hornGlowGraident;
 
     [SerializeField] BallDriving control;
+    [Tooltip("The boost ring on the ground, drawn from the same gauge as the horns")]
+    [SerializeField] internal BoostRing ring;
   
     [Header("Material Info")]
     [SerializeField] Renderer ghostRenderer;
@@ -34,26 +28,24 @@ public class PhaseIndicator : MonoBehaviour
     [Header("Flashyflash")]
     [SerializeField] Transform leftHorn;
     [SerializeField] Transform rightHorn;
-    [SerializeField] GameObject flashParticles;
+    [SerializeField] internal GameObject flashParticles;
 
     private SoundPool soundPool; // for playing SFX
     private bool dirtyBoostReady = true;
 
     public bool ShowPhase = false;
 
-    Coroutine hornStatus;
+    private const float RATIO_EPSILON = 0.0001f;
+    private float lastRatio = float.NaN; // the gauge ratio last drawn on the horns
 
     private float currentBoostMaxTime;
     private float currentBoostRechargeAmount;
 
-    // Define a delegate for the completion of the glow depletion
-    public delegate void GlowDepleteComplete();
-
     private void Start()
     {
         soundPool = GetComponent<SoundPool>();
-
-        hornGlowStep = hornValueMax / 100;
+        if (ring != null)
+            ring.SetColours(hornGlowGraident, readyColor); // the ring matches the horns
     }
 
     private void Update()
@@ -78,12 +70,27 @@ public class PhaseIndicator : MonoBehaviour
         hornGlow.SetColor(HashReference._baseColorProperty, readyColor);
         hornGlow.SetColor(HashReference._emissionColorProperty, color);
 
-        Material[] ghostMaterials = ghostRenderer.materials;
+        // Shared, not .materials: that copies every slot, and a copy taken mid fade (GhostRig.Cover) is not the cover
+        Material[] ghostMaterials = ghostRenderer.sharedMaterials;
         ghostMaterials[1] = hornGlow;
 
-        ghostRenderer.materials = ghostMaterials;
+        ghostRenderer.sharedMaterials = ghostMaterials;
 
-        initalized = true;
+        lastRatio = float.NaN; // the new horn material needs drawing again
+    }
+
+    /// <summary>
+    /// Whether the horn needs drawing for a new gauge ratio: not for a change too small to see, but always when it reaches
+    /// or leaves full (the boost-ready cue and colour) or empty, and the first time
+    /// </summary>
+    public static bool NeedsRedraw(float ratio, float lastRatio)
+    {
+        if (float.IsNaN(lastRatio))
+            return true;
+        if ((ratio >= 1f) != (lastRatio >= 1f) || (ratio <= 0f) != (lastRatio <= 0f))
+            return true;
+
+        return Mathf.Abs(ratio - lastRatio) >= RATIO_EPSILON;
     }
 
     /// <summary>
@@ -92,8 +99,16 @@ public class PhaseIndicator : MonoBehaviour
     public void SetHornColor(float passInCurrent, float passInMax)
     {
         float ratio = passInCurrent / passInMax;
-        hornSliderLeft.value = ratio;
-        hornSliderRight.value = ratio;
+
+        // The ring every frame, not only when the gauge moves: it counts how long the boost has sat full
+        if (ring != null)
+            ring.Show(BoostRingRules.Fill(passInCurrent, passInMax), control.RechargeSlowed);
+
+        // Nothing to redraw while the gauge hasn't moved
+        if (!NeedsRedraw(ratio, lastRatio))
+            return;
+        lastRatio = ratio;
+
         hornGlowValue = ratio * hornValueMax;
 
         float intensityFactor = Mathf.Pow(2, (hornGlowValue * intensity));
@@ -104,8 +119,7 @@ public class PhaseIndicator : MonoBehaviour
             if (!dirtyBoostReady)
             {
                 soundPool.PlayBoostReady();
-                CreateFlash(leftHorn.transform.position);
-                CreateFlash(rightHorn.transform.position);
+                FlashHorns();
                 dirtyBoostReady = true;
             }
 
@@ -121,6 +135,16 @@ public class PhaseIndicator : MonoBehaviour
             hornGlow.SetColor(HashReference._emissionColorProperty, color);
             hornGlow.SetColor(HashReference._baseColorProperty, currentColor);
         }
+    }
+
+    /// <summary>
+    /// Flashes both horns: the boost gauge is full. Online, another machine's scooter flashes when its owner's gauge fills
+    /// (OnlineCues)
+    /// </summary>
+    public void FlashHorns()
+    {
+        CreateFlash(leftHorn.transform.position);
+        CreateFlash(rightHorn.transform.position);
     }
 
     private void CreateFlash(UnityEngine.Vector3 location)

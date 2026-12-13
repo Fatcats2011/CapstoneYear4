@@ -9,9 +9,9 @@ using UnityEngine;
 public class BallCollision : MonoBehaviour
 {
     [Tooltip("Reference to the ball driving component")]
-    [SerializeField] private BallDriving control;
+    [SerializeField] internal BallDriving control;
 
-    private void OnTriggerEnter(Collider other)
+    internal void OnTriggerEnter(Collider other)
     {
         if (control.CurrentVelocity < 10) return;
         if (other.tag == "Kickable" || other.tag == "Speed" || other.tag == "TouchGrass" || other.tag == "Water" || other.tag == "Pickup" || other.tag == "IgnoreBallCollision") return;
@@ -27,8 +27,18 @@ public class BallCollision : MonoBehaviour
             return;
         }
 
+        // Another machine's scooter (online) knocks this machine's pedestrians down, but its own machine drops its drift
+        if (RemoteAvatar.IsRemote(this))
+            return;
+
         control.DriftDrop(true);
 
-        PeterSparker.Instance.CreateImpactFromCollider(other, control.transform.position);
+        if (PeterSparker.Instance != null)
+            PeterSparker.Instance.CreateImpactFromCollider(other, control.transform.position);
+
+        // The ghost sways with the hit (in a match; online it goes to the other machines too)
+        PlayerEmotes ghost = control.GetComponentInParent<PlayerEmotes>();
+        if (ghost != null)
+            ghost.HitWall(control.CurrentVelocity);
     }
 }

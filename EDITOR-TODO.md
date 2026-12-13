@@ -1,0 +1,193 @@
+# Editor to-do (master list)
+
+Things only you can do in the Unity editor (and on two PCs), top to bottom. Updated 2026-12-01 (finished steps removed).
+
+## 1. Title screen ghost sprites (2 minutes, main editor)
+
+- **Selector Ghost Sprites** (MainMenu) still holds 4, so from Local down each entry shows the next one's ghost. Add one at the top (element 0) so it holds 5, one per entry in the same order: Multiplayer, Local, Options, Credits, Quit. With no Multiplayer ghost art yet, `Play.png` for both Multiplayer and Local is fine.
+
+## 1e. Button prompts follow the device (2 minutes, main editor)
+
+- **Art is made:** `Assets/Sprites/UI/Buttons` (PlayStation ✕ ○ □ △ L1 R1, keyboard Space Backspace Q Tab F R), drawn by `tools/button-art.py`.
+- **Dispatch:** Build Board In Menu Scene → Replace gives its prompts the switching art.
+- **Everywhere else:** open each scene with button prompts (the menu scene, the game scenes), run **Tools → Dead on Arrival → Add Button Glyphs To Open Scenes**, and save. Every Image showing an Xbox A, B, X, Y, LB or RB gets its PlayStation and keyboard art.
+- **Check:** press a key: the prompts show keys. Press a DualShock / DualSense button: PlayStation buttons. An Xbox pad: Xbox buttons.
+- **With Steam Input on** (Steam's per-game controller setting), Steam hands the game a virtual Xbox pad for every controller, so a PlayStation pad shows Xbox buttons. Turn Steam Input off for the game to see PlayStation buttons.
+
+## 1c. Dispatch lobby: leftovers
+
+- **Materials:** if the room still looks untextured, set the model's materials to the menu's toon shader, or extract them (Materials → Extract Materials). The cork, wood, wall and floor textures (`Assets/Textures/Dispatch`) are already linked.
+- **Optional:** a short celebration animation on the ghost when a player clocks in.
+
+## 4. Measure the frame rate, then the editor changes (30–60 minutes)
+
+- **A first number:** play a 4-player match (F1 three times in player select), press F6, drive for a minute, and note the FPS and 1% low at High, then at Medium (F4). In a build, the same numbers are in `Player.log` as `Perf:` lines every 30 s.
+- **Then the editor list in `docs/performance.md`, one change at a time,** measuring after each:
+  - Player N - Main Renderer: Deferred → Forward, Depth Priming off; URP Asset MSAA 4×. Check the outlines, phase effect and decals.
+  - SSAO: Downsample, Low samples; remove it from the Phase renderers.
+  - URP Asset shadows: 150 m, 2 cascades, 2048, extra-light shadows off.
+  - HDR off if the bloom still looks right; keep one of Bloom and BenDayBloom.
+  - Player Settings: IL2CPP; Graphics Jobs on.
+  - Prefabs: animator culling; the compass on its own Canvas; static scenery and an occlusion rebake per scene.
+- **For 120 FPS** you need a 120 Hz+ monitor, or `vsync=0` in `settings.cfg`.
+
+## 13. Optional: tidy the game scene (2 minutes, main editor only)
+
+- Not in Play Mode: open `Design Scene(Main)`, delete **Spawning Manager → Normal Positions** (the four city `Spawn 1-4` objects), and save the scene.
+- Nothing refers to them any more: players start in their tutorial lanes.
+
+## 15. The Steamworks dashboard
+
+The App ID (5553880) and the 9 achievements with their icons are in. Left:
+- Community → Rich Presence: upload `docs/steam/rich-presence-english.vdf`.
+- Store page and tags: `docs/steam/store-page-draft.md`. Steam Deck: `docs/steam/steam-deck.md`.
+
+## 15b. Steamworks "Your Game Build" checklist (checked 2026-11-17)
+
+Done on the dashboard: Developer Comp and Beta Testing packages now hold the Mac and Linux depots (match the store package); "no redistributables needed" ticked (the build imports no VC++ runtime); Auto-Cloud syncs `settings.cfg` and `bindings.cfg`, and the Linux path is fixed to `unity3d/`.
+
+Published 2026-11-17 (with the 16 Nov OS list and icons): every DEPOTS item is ticked. Left:
+
+- **Files Saved to Steam Cloud (5 minutes):** launch the game from Steam, change one option, quit. The cloud icon on the game's library page should say it's synced.
+- **Pricing (needs your decision):** store package 1915201 → Propose Pricing. Valve reviews it; "Published Pricing" ticks once approved.
+- **Gameplay trailer on the store:** cut it from `../TrailerFootage` (`tools/trailer`), upload under Edit Store Page → Trailers.
+- **Submit the build for review (3–5 business days):** the three ticks ("tested on a different PC", "review team can access all content", "all store-page features are in") are honest only after the last playtests (16s, 16c) and a fresh build on `default`.
+
+## 16. Highlight reel: re-check (10 minutes)
+
+Play a local round to time up with a few deliveries, steals and falls in the water, then watch the reel:
+- a delivery clip shows the drop-off beacon (beam and customer) on the spot, in shot; other clips don't;
+- every steal slows down just before the grab;
+- at most one fell-in-the-water clip per reel.
+
+## 16t. Bot driving and presence: playtest (15 minutes)
+
+Solo with 3 bots, Standard, main map:
+- **Driving:** bots follow smooth lines, drift through sharp corners and slip past each other instead of piling in.
+- **Racing you:** head for a package. Sometimes one or two bots race you for it; often none. Never three.
+- **Chased:** carry something. One bot comes after you, not all of them (unless they're far behind).
+- **Catch-up:** pull well ahead. The bots drive a little sharper; fall behind and they ease off.
+- **Water:** note how often bots fall in (the bench still sees about one fall per bot every two minutes, mostly on the river road). A bot that respawns facing the wrong way backs round instead of looping into the river.
+- **Fair?** Note anything that feels unfair or too easy, and whether you still win most matches by a modest margin.
+- **Two of you:** split-screen with 2 bots, both of you carrying something. Each of you gets one bot after you, not both on one. Pull one of you well ahead: the bots drive sharper, reading the better score of the two.
+
+## 16u. Playtest fixes, 2026-12-01 (15 minutes)
+
+- **First, in the editor:** Tools → Dead on Arrival → Localization → Reimport Strings (until then the banner still reads ALL ORDERS DISPATCHED in Play Mode). Optional: Dispatch → Build Board In Menu Scene → Replace.
+- **Match Rules:** open it (Start / M) with a pad and with the keyboard. A paper sheet under a green ribbon; the picked row has a gold stroke and arrows; a hint line under the list; CHANGE / SELECT / DONE under the sheet. Check the small mode description at the bottom reads well on your screen.
+- **Lobby:** all ready → the banner reads ALL DRIVERS READY. The bottom prompts sit side by side, never on top of each other, with the same gap between each and the same room either side, with an Xbox pad, a PlayStation pad and the keyboard. On an Xbox pad FIND PLAYERS shows a green LB pill (not the old curved bumper), and the empty podiums' big F shows LB too.
+- **Boost prompt:** the ✕ / A / Space on a full ring lies on the ring's edge nearest your camera, behind the scooter. Swing the camera round (right stick): it slides round the ring and keeps facing you.
+- **Kings Crown:** the worn crown is about 1.5× bigger and sits on the head, not in it.
+- **Golden round, first jump:** fall short on purpose. You rise just before the ramp facing up it; driving straight takes the jump. Watch that bots get over too.
+- **Gold Rush:** the Mother Lode spills lumps of gold, not little packages.
+- **Packages in animations:** steal one (Cackle), carry the golden order (TreasureHold): the package stays its full size, held up or to the side, never through the face. Say if the overhead holds look too high.
+- **Driving animations:** a lean in hard turns or drifts, a look back at someone following, a glance at someone alongside, a peek at the package on long carries, no hands or a wiggle on long fast straights, a squash on landing, a flinch when someone shaves past. Check they feel occasional, not spammy, in 4-way split too.
+
+## 16v. Controller rumble, 2026-12-03 (20 minutes, real pads)
+
+Nothing here has been felt yet. Use an Xbox pad, a PlayStation pad and a Switch Pro pad if you have one, with Steam Input on and off.
+
+- **Options → Accessibility → Rumble:** OFF / LOW / NORMAL / STRONG. Each change gives a short pulse on your pad; OFF stops everything.
+- **Driving:** scrape a wall slowly, then hit one hard. Bump a friend, then get bumped (the one hit should feel more). Both boost into each other (a hard clash). A small hop ticks; a big jump lands with a thump.
+- **Drift:** a low hum that steps up with each spark colour. Say if the steps are too faint to notice. The release gives a pulse.
+- **Boost:** a short punch (about a third of a second), not a long buzz.
+- **River:** a heavy splash that fades, then a light tick when you're back.
+- **Orders:** a tick on pickup, a double beat on delivery; the golden order is bigger. Steal: a spike for the thief, a long jolt for the one robbed.
+- **Clock:** ticks on 3-2-1 that line up with the countdown, a firm GO, a soft heartbeat each second in the last 10 s.
+- **Modes:** crown gained or lost, infected, catching someone, last one free, the potato landing on you, its fuse in the last 5 s, Mother Lode grabbed or delivered, nuggets (a few ticks, not a buzz).
+- **Silence:** nothing keeps buzzing after pause, the results, the lobby or alt-tab. Keyboard players and CPU drivers never make a pad shake. Online, only your own moments shake your pad, and a bump from the other PC feels right (not doubled).
+
+## 16w. Playtest fixes, 2026-12-11 (40 minutes, two PCs for the online part)
+
+Nothing here has been played yet.
+
+- **Matchmaking, two cities (most important):** both PCs on the same Steam build (restart Steam on both first). One presses F, the other presses F a few seconds later. If no match is found, close the game and send both `Player.log` files (`%USERPROFILE%\AppData\LocalLow\The Boo Crew\Dead on Arrival`). Their `Matchmaking:` lines say how many lobbies each saw and why each was skipped. "0 found" on a PC means Steam isn't listing the other lobby; "CouldNotEnter" means entering it failed; "JoinFailed" with "session ended" means Steam's relay didn't connect. If one PC is on an older build, the other should say "Found matches on another version".
+- **Matchmaking with 3–4 PCs (if you can):** everyone presses F within a few seconds; all should end in one lobby. Two pairs of friends who each press F should merge ("Moving your party…", host last). In an open lobby, if the other player leaves during the 3 s ready countdown, the match must not start alone; a new arrival gets a fresh 60 s countdown.
+- **Hold to find:** in the online lobby, tap F / LB: a ring starts round the button and drains, no search. Hold it: the ring fills white to gold over half a second, the button swells and shakes, then pops and the search starts. Check it on the bottom prompt and on the big F over an empty podium, with a pad and a keyboard. Same for A / Space on CLOCK IN and VOTE START (a tap does nothing; UNVOTE is still a tap). Press B, X, Y and Start: each prompt jumps. The prompts read HOLD [LB] FIND PLAYERS and HOLD [A] CLOCK IN / VOTE START (no HOLD on STOP LOOKING or UNVOTE); the podium buttons read HOLD FIND PLAYERS. During a lone host's search A does nothing and CLOCK IN doesn't jump. In a cutscene and the highlight reel, holding A fills the same ring round the skip prompt's A. F2 now holds A on test pads, so it readies online too.
+- **Audit fixes (2026-12-12):** press boost while it charges, keep holding, let go once ready: no late boost. Bots boost less often (only when ready) and their falls give you no FELL IN WATER. Get robbed: same push as before. Finish the tutorial empty-handed: the ring recharges at normal speed. Kings Crown: nobody holds the crown before GO. Hot Potato alone with Bots off: it ends when you blow up. Online, a guest leaves while carrying an order: it respawns and can be picked up. Offline pause: hold d-pad down, it repeats. Results online as a guest: B reads LEAVE. Keyboard on the old player select or the resolution row: hints name Tab / Backspace / Space. Set French, open an online lobby: FIND PLAYERS, VOTE START and the status line are in French. Click menus with the mouse: they make the same sounds as the pad. Toggle Fullscreen then quit from Options: it's kept. The scoreboard no longer shows over the opening cutscene.
+- **Polish pass (2026-12-12):** the scoreboard is now purple with gold money in the comic font: check it reads over every map spot, in 1–4 players. With 4 players it appears just after GO!. Options, Credits and player select fade in; Options' LB ... RB tabs sit right of the logo. Results: the vote countdown and prompts sit on a dark card.
+- **Podium and GENERAL (2026-12-12):** results with 2, 3 and 4 players: the two black trees stand at the screen's sides, not across the podium, and each card sits under its own ghost (with 4, last place's card is right beside 3rd's). Options → GENERAL: FULLSCREEN looks like the rows on the other pages (one OFF / ON value, no diamonds); change it with the pad, the keyboard and a mouse click, quit and reopen: kept.
+- **Joining from your own lobby:** sit alone in your Dispatch lobby and accept a friend's invite (or Join Game from the Steam friends list). You should move into theirs. With someone already in your lobby, you should get "Players are in your lobby. Leave it before joining another."
+- **Starts online:** nobody spawns on top of anyone at the start of a match.
+- **Results:** host picks Rematch while the client presses B (lobby). The client goes back to the title screen and the host's rematch carries on. Back in the lobby, the menu music plays, not the results music.
+- **Lobby:** A to ready gives a short double tap on your pad. Your scooter stands level on its podium after a match. On the CUSTOMIZE card the ghost is in the middle.
+- **Local bots:** Match Rules → BOTS ON with 1–3 players fills the empty seats with CPU drivers (named, own colours). BOTS OFF has none. Rematch keeps them; back to player select removes them. Split-screen only shows the people.
+- **Hot Potato:** any bump passes the cursed package, boosting or not; no instant tag-backs. The holder has a pink pillar and a package icon on the compass.
+- **Infection:** the infected turn white with a blue-white rim; easy to tell from the cursed package holder.
+- **Gold Rush:** the Mother Lode appears and is delivered at different places each time, far apart.
+- **Steal:** the steal reach is bigger (about a third more). Say if it now feels too easy.
+- **Kicks:** a very faint tick when you knock over a bin or sign.
+- **Boost prompt:** it stays up in the air. Not boosting for 20 seconds makes the button gently pulse; boosting stops it.
+- **Package:** the held package, its arrow and the x2 badge bob together, smoothly.
+- **Steam icons:** above the colour badge, not covered by it. None over ghosts on the victory podium.
+- **Spectating:** the prompt shows your real button for NEXT PLAYER.
+- **Highlights:** every ghost shows in the reel.
+- **Match Rules:** the new D-pad and arrow-key icons read clearly; mode descriptions are short with no numbers.
+- **Animations:** emotes ease back to rest instead of snapping; the ghost's lean and speed look smooth in game and in the lobby.
+
+## 16x. Playtest fixes, 2026-12-12 night (40 minutes; a Linux friend for the last two)
+
+Nothing here has been played yet.
+
+- **Options:** GENERAL has Language and Units. DISPLAY starts with Fullscreen and Resolution: left / right only changes the shown value; A applies it and a "Keep these settings? 10" box appears. Let it run out: it goes back. Choose KEEP: kept after a restart. Mash A right after applying: nothing breaks. AUDIO has Music, Effects and In the background, no Master; an old save that had Master low is now full volume.
+- **Lobby:** Main menu ↔ online lobby is one calm fade, no flash. The HOLD FIND PLAYERS text on empty podiums is smaller. The READY stamp has no inner ring. Vote to start, then press B / Circle: your vote comes off, you stay. Ready up: the LEAVE prompt reads UNREADY.
+- **Spin:** in both lobbies and the Customize pop-up, the right stick or Q / E spins your scooter. Online, A / D and the left stick spin it too while the colour/hat pickers are closed (offline they still move the pickers; say if you want that changed). Check the spin direction.
+- **Loading:** going into a match you never see the local lobby before the loading screen; the wipe is faster.
+- **Ultrawide:** local lobby at 21:9 / 32:9: the four quarters reach the screen edges.
+- **Seats:** go online as player 2, leave, then Local Play: the first pad to join is P1.
+- **Boost:** when someone else boosts you see sparks fly off their scooter; your own boost doesn't show them to you. Say if they're too big or small.
+- **Steal:** the reach is an oval: easy from the side, shorter from in front and behind. Nobody should rob you unseen.
+- **Spawns online:** nobody on top of anyone. If they still stack, send both `Player.log` files: the `Spawn: seat N at start K` lines show where each seat went.
+- **Big deliveries:** when another player delivers a package stolen twice or more, you hear a deeper echoing cash-in plus a chime. Check it isn't louder than normal deliveries.
+- **Modifiers:** set some, play, go back to the lobby: they're still set. Gravity is LOW / NORMAL / HIGH, and Bounce LOW / NORMAL / HIGH: hit walls on each.
+- **Off the map:** 200% speed + low gravity, fly off the map: you respawn. Say if the edge is too far or close.
+- **Kings Crown:** fall off with the crown: it drops on the road nearby, and you can't grab it again for 10 s. Let the clock run out with the crown on someone who isn't leading: a red OVERTIME shows under 0:00 until they lose it, take the lead, or 30 s pass. Check where OVERTIME sits.
+- **Results:** Kings Crown cards show crown time, Infection shows points, Hot Potato shows time; the mode name is under the title; no money breakdown outside Standard and Gold Rush. In the highlight reel packages look like real packages, not pink cubes.
+- **Linux, joined player:** no white blob flashing over the screen.
+- **Linux, cutscenes:** the opening and golden cutscenes show, not black.
+
+## 16s. Matchmaking queue: rebuild the Dispatch board (2 minutes, main editor)
+
+- **Setup:** run **Tools → Dead on Arrival → Dispatch → Build Board In Menu Scene → Replace**. Save the scene.
+  - It puts FIND PLAYERS (F / LB) in the bottom prompt row and removes the old RB "OPEN TO ANYONE" label.
+  - Until you do, the game builds both itself when the board shows, so nothing is missing.
+- **Check, on Dispatch as host:** the row reads CLOCK IN · CUSTOMIZE · INVITE · LEAVE · FIND PLAYERS · MATCH RULES, all the same size. On each empty podium, where a ghost would stand, sits a large F (LB on a pad) with FIND PLAYERS under it. If it sits too high or low, tell me: it's one number (`SEAT_FIND_RISE`).
+- **Playtest** (two PCs on Steam, plus a third PC for the 4-seat and late-arrival steps; same build):
+  - **Look:** A presses F (LB). A is alone, so it searches first: the line reads `LOOKING FOR A MATCH…` for up to about 10 s. With nothing found, A's lobby opens: the line reads `LOOKING FOR PLAYERS · 1/4`, the prompt reads STOP LOOKING, and the FIND PLAYERS on the empty podiums is gone. A pressing A (Space) during the search does nothing.
+  - **Join:** wait until A reads `LOOKING FOR PLAYERS`, then B presses F. B reads `LOOKING FOR A MATCH…`, then lands in A's Dispatch. Both read `2/4`. (If B presses while A is still searching, both may open their own lobbies; they merge within about 15 s.)
+  - **Vote:** both press A (Space). The ready line reads `2 / 2 VOTED`, tickets read WANTS TO START, the A prompt reads UNVOTE 2/2 and the line `STARTS IN 60`, counting down.
+  - **Customize** during the count: X opens the sliders and a vote doesn't close them. The new look shows on the other PC.
+  - **Unvote:** B presses A mid-count. The count stops (`LOOKING FOR PLAYERS · 2/4`). Vote again: it starts again at 60.
+  - **Count end:** let it end. Both are made ready and the match starts. Back in Dispatch, no votes are set.
+  - **Nudge:** wait 2 minutes with nobody new. The line reads `NOBODY NEW FOR A WHILE · VOTE TO START`. A new player joining puts it off again. A alone in an open lobby never sees it, and after a match it needs 2 minutes from the return to Dispatch.
+  - **Back out, then clock in:** in a full lobby (or after a vote's count ends), the host presses B during the 3-2-1 all-ready countdown: the countdown stops and the A prompt reads CLOCK IN. Press A: the countdown runs again and the match starts.
+  - **Stop looking clears votes:** A votes, then presses LB (STOP LOOKING): `FRIENDS ONLY`, and no ticket reads WANTS TO START. LB again: the lobby reopens with `0 / 2 VOTED` and no count.
+  - **No CPU drivers:** a 2-of-2 vote start plays with just the two of you (no bots in the empty seats).
+  - **4 seats:** a 3rd and 4th player join (a third PC, plus a fourth machine or two split-screen players if couch online is on). With 4 seats the count starts with no votes.
+  - **Late arrival:** a vote count is running on 2 or 3 seats and another player joins. The count keeps its time.
+  - **Friends lobby:** A hosts, a friend joins, A presses F. The lobby opens (no search) and the party queues together. F again: STOP LOOKING, `FRIENDS ONLY`.
+  - **Client:** a client's F and the prompt row show nothing for FIND PLAYERS, and R does nothing for anyone.
+
+## 16c. Accessibility: playtest
+
+For Steam's store-page accessibility section. Colourblind mode, Rumble and Text size are built (Options → ACCESSIBILITY).
+
+- **Colourblind mode:** with a colour-blindness filter (protanopia, deuteranopia, tritanopia), check you can still tell all four players apart (the P1–P4 shape badges, the safe ghost colours) and spot a stolen package (its "!" badge).
+- **Rumble off:** no pad shakes on boosts, hits or water; check each player's pad.
+- **Text size:** at the largest size, in 4-way split and on the Steam Deck (1280×800), check nothing overlaps or gets cut off.
+
+## 17. Reference
+
+- Frame rate: `docs/performance.md`.
+- Online safety: `docs/online-safety.md`.
+- How the keyboard and display settings work: `docs/controls.md`. Steam features: `docs/steam/in-game-features.md`.
+- What's left before launch: `docs/launch-checklist.md`.
+- What's next: `docs/superpowers/plans/2026-10-01-remaining-work-handoff.md`.
+- Bots path on the **Scooter** NavMesh (agent type Scooter; a NavMesh Surface for it in `Design Scene(Main)` and `FinalAreaScene`). After moving roads, walls or buildings, select that surface and **Bake** again, then save the scene. Its NavMesh Modifiers keep rocks, walls, buildings and the pedestrians' road blockers out; kickables are left out of the bake.
+
+## Localization: check
+
+The Unity Localization tables are set up (`Assets/Localization`). The strings and translations are in `Assets/Resources/Localization/strings.csv`.
+- After editing the CSV (`python tools/strings.py`): **Tools → Dead on Arrival → Localization → Reimport Strings.**
+- **Look by eye, in French and Czech say:** the title screen's words and flag, the Options rows and the LANGUAGE row's flag, the pause menu, and a Czech word with accents (ČEŠTINA on the LANGUAGE row) to see the drawn marks sit well on their letters.
+- **Before release:** a native speaker checks each language's column (add the code to `reviewed`).

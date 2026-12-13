@@ -1,7 +1,6 @@
 using Cinemachine;
 using System.Collections;
 using System.Collections.Generic;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
@@ -11,19 +10,21 @@ using UnityEngine.UI;
 /// This is needed due to the player input script only allowing one camera to be resized on instantiation. 
 /// This acts to allow all cameras needed to be resized, after the main is resized.
 /// /// </summary>
+// Late in the frame: its LateUpdate turns views off under a camera another script turned on in its own LateUpdate
+[DefaultExecutionOrder(1000)]
 public class PlayerCameraResizer : MonoBehaviour
 {
     [Header("Main Camera Details")]
     [Tooltip("This is the camera in which if changed, other cameras will also change to match")]
-    [SerializeField] Camera referenceCam;
+    [SerializeField] internal Camera referenceCam;
     public Camera PlayerReferenceCamera { get { return referenceCam; } }
     [SerializeField] UniversalAdditionalCameraData referenceCamData;
 
     [Tooltip("This is the camera array in which all will resize to the main upon main being changed")]
-    [SerializeField] Camera[] camerasToFollow;
+    [SerializeField] internal Camera[] camerasToFollow;
 
     [Tooltip("This is a vector4 value indicating the default rect of a camera. the four values are xPos, yPos, Width and Height")]
-    [SerializeField] Vector4 viewPortRectDefault;
+    [SerializeField] internal Vector4 viewPortRectDefault;
 
     [Tooltip("This reference is to the player camera outputing to the render textures")]
     [SerializeField] Camera playerRenderCamera;
@@ -42,16 +43,16 @@ public class PlayerCameraResizer : MonoBehaviour
 
     [SerializeField] Camera drivingUICamera;
     [SerializeField] Camera iconCamera;
-    [SerializeField] Camera playerCamera;
+    [SerializeField] internal Camera playerCamera;
     [SerializeField] Camera menuUICamera;
 
     [Space(10)]
     [Header("Phase Camera")]
     [SerializeField] float phaseTransitionSpeed = 0.15f;
     [SerializeField] float shaderPassIncrements = 10f;
-    [SerializeField] Material phaseTransitionMaterial;
-    [SerializeField] GameObject phaseRender;
-    [SerializeField] Camera phaseCamera;
+    [SerializeField] internal Material phaseTransitionMaterial;
+    [SerializeField] internal GameObject phaseRender;
+    [SerializeField] internal Camera phaseCamera;
     [SerializeField] UniversalAdditionalCameraData phaseCamData;
     Material phaseTransitionMaterialMain;
     RenderTexture phaseCameraRT;
@@ -74,26 +75,62 @@ public class PlayerCameraResizer : MonoBehaviour
     [SerializeField] BallDriving ballDriving;
     [SerializeField] DrivingIndicators drivingIndicators;
     bool initalized = false;
+    Rect followedRect;
 
     public int cameraLayer = 0;
     public int playerWorldLayer = 0;
     int iconLayer = 0;
     [SerializeField] int nextFillSlot = 0;
 
-    private void Start()
+    internal void Start()
     {
         phaseTransitionMaterialMain = new Material(phaseTransitionMaterial);
 
-        phaseCameraRT = new RenderTexture(1920,1080,24, RenderTextureFormat.ARGB32);
-        phaseCamera.targetTexture = phaseCameraRT;
-
-        phaseTransitionMaterialMain.SetTexture(HashReference._mainTexProperty, phaseCamera.targetTexture);
+        ResizePhaseTexture();
 
         phaseRender.GetComponent<Image>().material = phaseTransitionMaterialMain;
     }
 
+    bool viewHidden;    // the main camera is off because a full-screen camera covers it (CameraBudget)
+    bool previewHidden; // the menu preview camera is off outside player select (CameraBudget)
+
+    // After the game's own camera switching this frame: cameras whose picture isn't on screen don't render. Only what
+    // this turned off is turned back on, so a camera the game keeps off stays off
+    void LateUpdate()
+    {
+        if (referenceCam != null)
+        {
+            bool covered = CameraBudget.CoveredNow();
+            if (covered && referenceCam.enabled)
+            {
+                referenceCam.enabled = false;
+                viewHidden = true;
+            }
+            else if (!covered && viewHidden)
+            {
+                referenceCam.enabled = true;
+                viewHidden = false;
+            }
+        }
+
+        if (playerCamera != null && GameManager.Instance != null)
+        {
+            bool shown = CameraBudget.PreviewShown(GameManager.Instance.MainState);
+            if (!shown && playerCamera.enabled)
+            {
+                playerCamera.enabled = false;
+                previewHidden = true;
+            }
+            else if (shown && previewHidden)
+            {
+                playerCamera.enabled = true;
+                previewHidden = false;
+            }
+        }
+    }
+
     // Update is called once per frame
-    void Update()
+    internal void Update()
     {
         // Updates the phase camera to follow the movement of the main camera
         if (phaseCameraUpdate)
@@ -103,24 +140,71 @@ public class PlayerCameraResizer : MonoBehaviour
             phaseCamera.transform.position = referenceCam.transform.position;
         }
 
-        // Returns if updated already
-        if (initalized)
+        // Keeps the phase transition texture the size of this player's view (players joining or leaving, window resized)
+        if (phaseCameraRT != null)
+            ResizePhaseTexture();
+
+        // Waits until the player is given their first split-screen viewport
+        if (!initalized && referenceCam.rect.x == viewPortRectDefault.x && referenceCam.rect.y == viewPortRectDefault.y
+            && referenceCam.rect.width == viewPortRectDefault.z && referenceCam.rect.height == viewPortRectDefault.w)
             return;
 
-        // If it does not equal default, then player is initalized and the other cameras should follow.
-        if(referenceCam.rect.x != viewPortRectDefault.x || referenceCam.rect.y != viewPortRectDefault.y 
-            || referenceCam.rect.width != viewPortRectDefault.z || referenceCam.rect.height != viewPortRectDefault.w)
+        // Returns if the other cameras already match
+        if (initalized && referenceCam.rect == followedRect)
+            return;
+
+        // Players joining or leaving resize the reference cam, so the other cameras follow every change
+        foreach (Camera cam in camerasToFollow)
         {
-
-            // Loops through each cam
-            foreach(Camera cam in camerasToFollow)
-            {
-                // Updates to be equal to reference cam
-                cam.rect = new Rect(referenceCam.rect.x, referenceCam.rect.y, referenceCam.rect.width, referenceCam.rect.height);
-            }
-
-            initalized = true;
+            cam.rect = referenceCam.rect;
         }
+
+        followedRect = referenceCam.rect;
+        initalized = true;
+    }
+
+    ///<summary>
+    /// Renders the phase camera at this player's view size in pixels, so the transition isn't stretched or drawn bigger than the view
+    ///</summary>
+    private void ResizePhaseTexture()
+    {
+        int width = Mathf.Max(1, referenceCam.pixelWidth);
+        int height = Mathf.Max(1, referenceCam.pixelHeight);
+
+        if (phaseCameraRT != null && phaseCameraRT.width == width && phaseCameraRT.height == height)
+            return;
+
+        ReleasePhaseTexture();
+
+        phaseCameraRT = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+        phaseCamera.targetTexture = phaseCameraRT;
+        phaseTransitionMaterialMain.SetTexture(HashReference._mainTexProperty, phaseCameraRT);
+    }
+
+    ///<summary>
+    /// Frees the phase camera's texture
+    ///</summary>
+    private void ReleasePhaseTexture()
+    {
+        if (phaseCameraRT == null)
+            return;
+
+        if (phaseCamera != null)
+            phaseCamera.targetTexture = null;
+
+        phaseCameraRT.Release();
+
+        if (Application.isPlaying)
+            Destroy(phaseCameraRT);
+        else
+            DestroyImmediate(phaseCameraRT);
+
+        phaseCameraRT = null;
+    }
+
+    private void OnDestroy()
+    {
+        ReleasePhaseTexture();
     }
 
     ///<summary>
@@ -210,7 +294,9 @@ public class PlayerCameraResizer : MonoBehaviour
         }
 
         // Update icon camera to not render self layer
-        iconCamera.cullingMask &= ~(1 << layer);
+        // (another machine's scooter has no icon camera here)
+        if (iconCamera != null)
+            iconCamera.cullingMask &= ~(1 << layer);
     }
 
     ///<summary>
@@ -222,13 +308,11 @@ public class PlayerCameraResizer : MonoBehaviour
         {
             menuUICamera.enabled = true;
             drivingUICamera.enabled = false;
-            //drivingCanvas.SetActive(false);
         }
         else 
         {
             menuUICamera.enabled = false;
             drivingUICamera.enabled = true;
-            //drivingCanvas.SetActive(true);
         }
     }
 

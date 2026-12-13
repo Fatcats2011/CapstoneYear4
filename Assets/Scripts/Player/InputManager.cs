@@ -10,7 +10,7 @@ using static UnityEngine.InputSystem.InputAction;
 /// Gets input from the controller and stores it in accessible variables.
 /// Some of these are accessed constantly, some push events. Depends on the purpose of the control.
 /// </summary>
-public class InputManager : MonoBehaviour
+public class InputManager : MonoBehaviour, IDriveInput
 {
     // North Face Press
     public event Action<bool> NorthFaceEvent;
@@ -18,7 +18,6 @@ public class InputManager : MonoBehaviour
     public bool NorthFaceValue { get { return northFaceValue; } }
 
     // East Face Press
-    public event Action<bool> EastFaceEvent;
     private bool eastFaceValue; //a bool representing the pushed state of the west face button (true for pushed, false for loose)
     public bool EastFaceValue { get { return eastFaceValue; } }
 
@@ -33,27 +32,27 @@ public class InputManager : MonoBehaviour
     public bool WestFaceValue { get { return westFaceValue; } }
 
     // Right Stick Press
-    private bool rightStickValue; //a bool representing the pushed state of the right stick button (true for pushed, false for loose)
+    internal bool rightStickValue; //a bool representing the pushed state of the right stick button (true for pushed, false for loose)
     public bool RightStickValue { get { return rightStickValue; } }
 
     // Left Stick Movement
-    private float leftStickValue; //a value from -1 to 1, which represents the horizontal position of the left stick
+    internal float leftStickValue; //a value from -1 to 1, which represents the horizontal position of the left stick
     public float LeftStickValue { get { return leftStickValue; } }
 
     // Right Stick X Movement
-    private float rightStickXValue; //a value from -1 to 1, which represents the horizontal position of the right stick
+    internal float rightStickXValue; //a value from -1 to 1, which represents the horizontal position of the right stick
     public float RightStickXValue { get { return rightStickXValue; } }
 
     // Right Stick Y Movement
-    private float rightStickYValue; //a value from -1 to 1, which represents the horizontal position of the right stick
+    internal float rightStickYValue; //a value from -1 to 1, which represents the horizontal position of the right stick
     public float RightStickYValue { get { return rightStickYValue; } }
 
     // Left Trigger
-    private float leftTriggerValue; //a value from 0 to 1, which represents the pull of the left trigger
+    internal float leftTriggerValue; //a value from 0 to 1, which represents the pull of the left trigger
     public float LeftTriggerValue { get { return leftTriggerValue; } }
 
     // Right Trigger
-    private float rightTriggerValue; //a value from 0 to 1, which represents the pull of the right trigger
+    internal float rightTriggerValue; //a value from 0 to 1, which represents the pull of the right trigger
     public float RightTriggerValue { get { return rightTriggerValue; } }
 
     // D-Pad for emotes
@@ -125,7 +124,7 @@ public class InputManager : MonoBehaviour
     public void NorthFaceTrigger(CallbackContext context)
     {
         northFaceValue = context.ReadValueAsButton();
-        NorthFaceEvent(northFaceValue);
+        NorthFaceEvent?.Invoke(northFaceValue);
     }
 
     /// <summary>
@@ -135,7 +134,7 @@ public class InputManager : MonoBehaviour
     public void WestFaceTrigger(CallbackContext context) 
     {
         westFaceValue = context.ReadValueAsButton();
-        WestFaceEvent(westFaceValue);
+        WestFaceEvent?.Invoke(westFaceValue);
     }
 
     /// <summary>
@@ -145,7 +144,7 @@ public class InputManager : MonoBehaviour
     public void SouthFaceTrigger(CallbackContext context)
     {
         southFaceValue = context.ReadValueAsButton();
-        SouthFaceEvent(southFaceValue);
+        SouthFaceEvent?.Invoke(southFaceValue);
     }
 
     /// <summary>
@@ -157,7 +156,7 @@ public class InputManager : MonoBehaviour
         dpadValue = context.ReadValue<Vector2>();
         if(dpadValue.x * dpadValue.x == 1f || dpadValue.y * dpadValue.y == 1f) // ensure only one direction is being pressed
         {
-            DPadEvent(dpadValue);
+            DPadEvent?.Invoke(dpadValue);
         }
     }
 
@@ -174,4 +173,17 @@ public class InputManager : MonoBehaviour
             StartPadEvent?.Invoke(startPadValue);
         }
     }
+
+    // What the scooter, emotes and camera read (IDriveInput). The callbacks above keep their names: the player prefab's
+    // PlayerInput events call them
+    float IDriveInput.Steer { get { return leftStickValue; } }
+    float IDriveInput.Accelerate { get { return rightTriggerValue; } }
+    float IDriveInput.Brake { get { return leftTriggerValue; } }
+    float IDriveInput.CameraX { get { return rightStickXValue; } }
+    float IDriveInput.CameraY { get { return rightStickYValue; } }
+    bool IDriveInput.LookBehind { get { return rightStickValue; } }
+
+    event Action<bool> IDriveInput.DriftButton { add { WestFaceEvent += value; } remove { WestFaceEvent -= value; } }
+    event Action<bool> IDriveInput.BoostButton { add { SouthFaceEvent += value; } remove { SouthFaceEvent -= value; } }
+    event Action<Vector2> IDriveInput.EmotePad { add { DPadEvent += value; } remove { DPadEvent -= value; } }
 }

@@ -19,17 +19,16 @@ public class DynamicNumberUI : MonoBehaviour
     string timer;
     string goldenValue;
     private int currFinal = -1;
-    TimeSpan timeSpan;
+    bool inNormalGameplay; // the normal gameplay HUD is set up (SetNormalGameplay), until another mode changes it
+    int shownSecond;       // the whole second the timer shows
 
     private void OnEnable()
     {
-        //Ticker.OnTickAction010 += Tick;
         GameManager.Instance.OnSwapAnything += SetNothing;
     }
 
     private void OnDisable()
     {
-        //Ticker.OnTickAction010 -= Tick;
         GameManager.Instance.OnSwapAnything -= SetNothing;
     }
 
@@ -38,29 +37,47 @@ public class DynamicNumberUI : MonoBehaviour
     /// </summary>
     public void SetNormalGameplay()
     {
+        // Called every frame: the text is rebuilt only when the whole second changes
+        // Never below 0:00: a client's clock runs on past the end while Kings Crown plays overtime
+        float left = Mathf.Max(0f, OrderManager.Instance.GameTimer);
+        int second = Mathf.FloorToInt(left);
+        if (inNormalGameplay && second == shownSecond)
+            return;
+        inNormalGameplay = true;
+        shownSecond = second;
+
         dynamicWaveTimer.SetActive(true);
         waveTimerDynamic.SetActive(true);
         numHandler.SetFinalCountdown(false);
         finalOrderNumber.gameObject.SetActive(false);
         centerText.text = "";
-        timeSpan = TimeSpan.FromSeconds(OrderManager.Instance.GameTimer);
 
-        string timeSpanString = timeSpan.ToString("m\\:ss");
+        string timeSpanString = TimerText(left);
         if (timer != timeSpanString)
         {
             timer = timeSpanString;
             numHandler.UpdateTimerUI(timer);
         }
 
-        //waveText.text = timeSpan.ToString("m\\:ss\\.ff");
         finalOrderNumber.gameObject.SetActive(false);
     }
+
+    /// <summary>
+    /// The match timer's text: minutes and seconds (m:ss)
+    /// </summary>
+    public static string TimerText(float seconds)
+    {
+        return TimeSpan.FromSeconds(seconds).ToString(TIMER_FORMAT);
+    }
+
+    const string TIMER_FORMAT = @"m\:ss";
 
     /// <summary>
     /// Sets the UI for the final order area.
     /// </summary>
     public void SetFinalGameplay()
     {
+        inNormalGameplay = false;
         centerText.text = "";
         finalOrderNumber.gameObject.SetActive(true);
 
@@ -78,6 +95,7 @@ public class DynamicNumberUI : MonoBehaviour
     /// <param name="inTime"></param>
     public void SetFinalCountdown(int inTime)
     {
+        inNormalGameplay = false;
         numHandler.SetFinalCountdown(true);
         waveTimerDynamic.SetActive(false);
         if (currFinal != inTime)
@@ -92,18 +110,76 @@ public class DynamicNumberUI : MonoBehaviour
     /// </summary>
     public void SetNothing()
     {
+        inNormalGameplay = false;
         numHandler.SetFinalCountdown(false);
         waveTimerDynamic.SetActive(false);
         centerText.text = "";
     }
 
+    // Hot Potato: the clock counts down to the next elimination, and rests at zero between fuses
+    void SetFuseClock(ModeMatch match)
+    {
+        inNormalGameplay = false;
+        dynamicWaveTimer.SetActive(true);
+        waveTimerDynamic.SetActive(true);
+        numHandler.SetFinalCountdown(false);
+        finalOrderNumber.gameObject.SetActive(false);
+        centerText.text = "";
+
+        string fuse = TimerText(match.PotatoSeat == ModeMatch.NONE ? 0 : TimedModeRules.FuseSeconds(Time.time, match.FuseEnd));
+        if (timer != fuse)
+        {
+            timer = fuse;
+            numHandler.UpdateTimerUI(timer);
+        }
+    }
+
+    // Kings Crown's overtime: a small label under the clock, in the clock's font, while the clock waits at 0:00
+    TextMeshProUGUI overtimeLabel;
+    const float OVERTIME_SIZE = 34f;
+
+    void ShowOvertime(bool on)
+    {
+        if (!on && overtimeLabel == null)
+            return;
+        if (overtimeLabel == null)
+        {
+            GameObject made = new GameObject("Overtime", typeof(RectTransform));
+            made.transform.SetParent(waveTimerDynamic.transform, false);
+            overtimeLabel = made.AddComponent<TextMeshProUGUI>();
+            if (centerText != null)
+            {
+                overtimeLabel.font = centerText.font;
+                overtimeLabel.fontSharedMaterial = centerText.fontSharedMaterial;
+            }
+            overtimeLabel.fontSize = OVERTIME_SIZE;
+            overtimeLabel.alignment = TextAlignmentOptions.Center;
+            overtimeLabel.color = new Color(1f, 0.35f, 0.3f);
+            overtimeLabel.enableWordWrapping = false;
+            overtimeLabel.raycastTarget = false;
+            RectTransform rect = overtimeLabel.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(320f, 50f);
+            rect.anchoredPosition = new Vector2(0f, -70f);
+        }
+        overtimeLabel.gameObject.SetActive(on);
+        if (on)
+            overtimeLabel.text = Loc.Get("hud.overtime");
+    }
+
     private void Update()
     {
+        ShowOvertime(OrderManager.Instance != null && OrderManager.Instance.GameStarted && !OrderManager.Instance.FinalOrderActive
+            && ModeMatch.Current != null && ModeMatch.Current.Overtime);
+
         if (OrderManager.Instance != null)
         {
             if (OrderManager.Instance.GameStarted)
             {
-                if (!OrderManager.Instance.FinalOrderActive)
+                ModeMatch match = ModeMatch.Current;
+                if (match != null && match.Mode == GameMode.HotPotato && !OrderManager.Instance.FinalOrderActive)
+                    SetFuseClock(match);
+                else if (!OrderManager.Instance.FinalOrderActive)
                 {
                     if (OrderManager.Instance.GameTimer < 10f && OrderManager.Instance.GameTimer > 0f)
                     {

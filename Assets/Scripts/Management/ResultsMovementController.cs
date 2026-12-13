@@ -8,16 +8,13 @@ public class ResultsMovementController : MonoBehaviour
     [SerializeField] private Transform[] playerSpawns;
     [SerializeField] private GameObject enableThisForResults;
     [SerializeField] private GameObject disableThisForResults;
-    [SerializeField] private float timePerBoost = 1f;
 
     private void OnEnable()
     {
-        //GameManager.Instance.OnSwapGoldenCutscene += () => enableThisForResults.SetActive(false);
         GameManager.Instance.OnSwapResults += SpawnPlayers;
     }
     private void OnDisable()
     {
-       // GameManager.Instance.OnSwapGoldenCutscene -= () => enableThisForResults.SetActive(false);
         GameManager.Instance.OnSwapResults -= SpawnPlayers;
     }
 

@@ -2,10 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Audio;
-using static Unity.VisualScripting.Member;
 using Random = UnityEngine.Random;
 
 /// <summary>
@@ -36,6 +34,9 @@ public class SoundManager : SingletonMonobehaviour<SoundManager>
     [SerializeField] private GameObject audioSourcePrefab;
     public GameObject AudioSourcePrefab { get { return audioSourcePrefab; } }
     public int PoolSize { get { return playerPoolSize; } }
+
+    /// <summary>The sound's state for the log (AudioHealth)</summary>
+    public string HealthLine() { return AudioHealth.Now(mainMixer, musicSource); }
 
     [Header("Audio Clips")]
     [Header("Music")]
@@ -89,30 +90,39 @@ public class SoundManager : SingletonMonobehaviour<SoundManager>
     [Tooltip("We might not have player select music.")]
     [SerializeField] private bool playPlayerSelect;
 
-    // looping coroutine
-    //private IEnumerator bgmRoutine;
-
     private bool shouldPlayMain = true;
 
-    private void OnEnable()
+    internal void OnEnable()
     {
         // events for music
         GameManager.Instance.OnSwapMenu += PlayMenuTheme;
+        // Online, the results go straight back to Dispatch (player select), never through the title: the results music
+        // played on in the lobby (playtest, 2026-12-11). From the title it's already the menu theme, which carries on
+        GameManager.Instance.OnSwapPlayerSelect += PlayMenuTheme;
         GameManager.Instance.OnSwapStartingCutscene += PlayMainTheme;
         GameManager.Instance.OnSwapGoldenCutscene += PlayFinalTheme;
         GameManager.Instance.OnSwapResults += PlayResultsTheme;
         // reset snapshot
-        GameManager.Instance.OnSwapAnything += () => ChangeSnapshot("gameplay");
+        GameManager.Instance.OnSwapAnything += ResetSnapshotToGameplay;
     }
-    private void OnDisable()
+    internal void OnDisable()
     {
         // events for music
         GameManager.Instance.OnSwapMenu -= PlayMenuTheme;
+        GameManager.Instance.OnSwapPlayerSelect -= PlayMenuTheme;
         GameManager.Instance.OnSwapStartingCutscene -= PlayMainTheme;
         GameManager.Instance.OnSwapGoldenCutscene -= PlayFinalTheme;
         GameManager.Instance.OnSwapResults -= PlayResultsTheme;
         // reset snapshot
-        GameManager.Instance.OnSwapAnything -= () => ChangeSnapshot("gameplay");
+        GameManager.Instance.OnSwapAnything -= ResetSnapshotToGameplay;
+    }
+
+    /// <summary>
+    /// Returns the mix to the gameplay snapshot whenever the game state changes
+    /// </summary>
+    private void ResetSnapshotToGameplay()
+    {
+        ChangeSnapshot("gameplay");
     }
 
     /// <summary>
@@ -127,7 +137,6 @@ public class SoundManager : SingletonMonobehaviour<SoundManager>
         // gameplay
         sfxDictionary.Add("engine", engineActive);
         sfxDictionary.Add("idle", engineIdle);
-        //sfxDictionary.Add("drift", drift);
         sfxDictionary.Add("brake", brake);
         sfxDictionary.Add("boost_used", boostUsed);
         sfxDictionary.Add("boost_charged", boostCharged);
@@ -214,7 +223,6 @@ public class SoundManager : SingletonMonobehaviour<SoundManager>
 
     public void PlayEngineSound(AudioSource source)
     {
-        //source.volume = 0.1f;
         source.clip = engineActive.clip;
         source.volume = engineActive.volume;
         source.gameObject.SetActive(true);

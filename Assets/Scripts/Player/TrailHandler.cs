@@ -11,12 +11,16 @@ public class TrailHandler : MonoBehaviour
     [Tooltip("Whatever trails you want enabled during the boost.")]
     [SerializeField] private TrailRenderer[] boostTrails;
     private float[] trailTime;
-    private float timeToFill = 0.1f;
 
     [Tooltip("Speed at which the boost trails shrink and grow.")]
     [SerializeField] private float boostTrailMulitplier = 1f;
 
-    private IEnumerator boostTrailCoroutine;
+    /// <summary>The first boost trail's material (the highlight reel's stand-ins trail with it), or null</summary>
+    internal Material BoostTrailMaterial
+    {
+        get { return boostTrails != null && boostTrails.Length > 0 && boostTrails[0] != null ? boostTrails[0].sharedMaterial : null; }
+    }
+
     // Start is called before the first frame update
     void Start()
     {
@@ -29,6 +33,7 @@ public class TrailHandler : MonoBehaviour
             boostTrails[i].gameObject.SetActive(false);
         }
         ball.OnBoostStart += GrowBoostTrail;
+        BoostFlare.AttachTo(ball); // sparks along a boost that the boosting player's own view doesn't draw
     }
 
     /// <summary>

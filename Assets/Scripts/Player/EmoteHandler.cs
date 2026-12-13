@@ -10,7 +10,9 @@ public class EmoteHandler : MonoBehaviour
 {
     [Header("Player Information")]
     [Tooltip("GO on the player prefab with the InputManager component.")]
-    [SerializeField] private InputManager input;
+    [SerializeField] internal InputManager input;
+    private IDriveInput driveInput; // set when something other than this prefab's controller drives the player
+    private bool listening; // while enabled: emotes follow the driver's d-pad
 
     [Tooltip("GO on the player prefab with the SoundPool component.")]
     [SerializeField] private SoundPool soundPool;
@@ -38,13 +40,45 @@ public class EmoteHandler : MonoBehaviour
         ResetEmote();
     }
 
-    private void OnEnable()
+    internal void OnEnable()
     {
-        input.DPadEvent += Emote;
+        listening = true;
+        StartListening();
     }
-    private void OnDisable()
+    internal void OnDisable()
     {
-        input.DPadEvent -= Emote;
+        StopListening();
+        listening = false;
+    }
+
+    /// <summary>
+    /// Whose d-pad shows emotes: the controller on this machine unless something else is set. Can change at any time
+    /// </summary>
+    public IDriveInput DriveInput
+    {
+        get { return driveInput ?? input; }
+        set
+        {
+            if (listening)
+                StopListening();
+            driveInput = value;
+            if (listening)
+                StartListening();
+        }
+    }
+
+    private void StartListening()
+    {
+        IDriveInput driver = DriveInput;
+        if (driver != null)
+            driver.EmotePad += Emote;
+    }
+
+    private void StopListening()
+    {
+        IDriveInput driver = DriveInput;
+        if (driver != null)
+            driver.EmotePad -= Emote;
     }
 
     /// <summary>
@@ -62,41 +96,23 @@ public class EmoteHandler : MonoBehaviour
     }
 
     /// <summary>
-    /// 
+    /// A d-pad press: its bubble and sound (index 0 up, 1 right, 2 down, 3 left: PlayerEmoteRules.PadIndex), and the
+    /// player's ghost plays the matching emote (PlayerEmotes.Pad, which also sends it to the other machines online)
     /// </summary>
-    /// <param name="dpad"></param>
     public void Emote(Vector2 dpad)
     {
         if(emoting) { return; }
-        int index = -1;
-        switch(dpad.x)
-        {
-            case 1:
-                index = 1;
-                break;
-            case -1:
-                index = 3;
-                break;
-            default:
-                switch(dpad.y)
-                {
-                    case 1:
-                        index = 0;
-                        break;
-                    case -1:
-                        index = 2;
-                        break;
-                    default:
-                        break;
-                }
-                break;
-        }
+        int index = PlayerEmoteRules.PadIndex(dpad);
         if(index != -1)
         {
             StopEmoteShow();
             currEmote = emoteSprites[index];
             soundPool.PlayEmote(index);
             StartEmoteShow();
+
+            PlayerEmotes ghost = GetComponentInParent<PlayerEmotes>();
+            if (ghost != null)
+                ghost.Pad(index);
         }
     }
 

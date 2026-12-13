@@ -1,12 +1,27 @@
-using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.InputSystem;
 using static UnityEngine.InputSystem.InputAction;
 
 public class PlayerUIHandler : MonoBehaviour
 {
+    /// <summary>The UI map's Y (triangle) action, which reaches the menus through NorthFaceTrigger</summary>
+    public const string NORTH_ACTION = "UI/North Face";
+
+    /// <summary>The UI map's X (square) action, which reaches the menus through WestFaceTrigger. Online player select
+    /// uses it to open the customization sliders. Until the action exists in the input asset, X does nothing there</summary>
+    public const string WEST_ACTION = "UI/West Face";
+
+    /// <summary>The UI map's left shoulder action (L1/LB), which reaches the menus through LeftShoulderTrigger. Online player
+    /// select uses it to find a match. Until the action exists in the input asset, it does nothing</summary>
+    public const string LEFT_SHOULDER_ACTION = "UI/Left Shoulder";
+
+    /// <summary>The UI map's right shoulder action (R1/RB), which reaches the menus through RightShoulderTrigger. Online
+    /// player select uses it to open the lobby to anyone. Until the action exists in the input asset, it does nothing</summary>
+    public const string RIGHT_SHOULDER_ACTION = "UI/Right Shoulder";
+
     public GameObject MenuCanvas;
     public MenuInteractions menuInteractions;
     public CustomizationSelector customizationSelector;
@@ -24,12 +39,24 @@ public class PlayerUIHandler : MonoBehaviour
     public bool EastFaceValue { get { return eastFaceValue; } }
 
     public UnityEvent<bool> SouthFaceEvent;
+
+    /// <summary>The south face (Space on a keyboard) coming up: Dispatch's ready is held (HoldRule). Not gated by the menus'
+    /// moment of ignoring buttons, so a hold always ends</summary>
+    public readonly UnityEvent SouthReleaseEvent = new UnityEvent();
     private bool southFaceValue; //a bool representing the pushed state of the west face button (true for pushed, false for loose)
     public bool SouthFaceValue { get { return southFaceValue; } }
 
     public UnityEvent<bool> WestFaceEvent;
     private bool westFaceValue; //a bool representing the pushed state of the west face button (true for pushed, false for loose)
     public bool WestFaceValue { get { return westFaceValue; } }
+
+    public UnityEvent<bool> LeftShoulderEvent;
+
+    /// <summary>The left shoulder (F on a keyboard) coming up: Dispatch's FIND PLAYERS is held (HoldRule). Not gated by the
+    /// menus' moment of ignoring buttons, so a hold always ends</summary>
+    public readonly UnityEvent LeftShoulderReleaseEvent = new UnityEvent();
+
+    public UnityEvent<bool> RightShoulderEvent;
 
     public UnityEvent<bool> LeftPadEvent;
     private bool leftPadValue; //a bool representing the pushed state of the left d-pad button (true for pushed, false for loose)
@@ -55,6 +82,10 @@ public class PlayerUIHandler : MonoBehaviour
     private bool startPadValue; // A bool representing the pushed stage of the start button (true for pushed, false for loose)
 
     Coroutine disableInteraction;
+    InputAction northFace; // wired here: the player prefab's event list has no Y
+    InputAction westFace; // wired here: the player prefab's event list has no UI X
+    InputAction leftShoulder; // wired here: the player prefab's event list has no shoulders
+    InputAction rightShoulder;
 
     private void OnEnable()
     {
@@ -69,6 +100,68 @@ public class PlayerUIHandler : MonoBehaviour
     private void Start()
     {
         TriggerDisableInteraction();
+
+        // Y (triangle) reaches the menus like the other buttons. By now every player has their own copy of the actions
+        // (unless the prefab's PlayerInput sends it here already: then Y would fire twice)
+        PlayerInput input = GetComponentInParent<PlayerInput>();
+        northFace = input.actions.FindAction(NORTH_ACTION);
+        if (northFace != null && WiredByPlayerInput(input, northFace))
+            northFace = null;
+        if (northFace != null)
+            northFace.performed += NorthFaceTrigger;
+
+        westFace = input.actions.FindAction(WEST_ACTION);
+        if (westFace != null && WiredByPlayerInput(input, westFace))
+            westFace = null;
+        if (westFace != null)
+            westFace.performed += WestFaceTrigger;
+
+        leftShoulder = input.actions.FindAction(LEFT_SHOULDER_ACTION);
+        if (leftShoulder != null && WiredByPlayerInput(input, leftShoulder))
+            leftShoulder = null;
+        if (leftShoulder != null)
+        {
+            leftShoulder.performed += LeftShoulderTrigger;
+            leftShoulder.canceled += LeftShoulderRelease;
+        }
+
+        rightShoulder = input.actions.FindAction(RIGHT_SHOULDER_ACTION);
+        if (rightShoulder != null && WiredByPlayerInput(input, rightShoulder))
+            rightShoulder = null;
+        if (rightShoulder != null)
+            rightShoulder.performed += RightShoulderTrigger;
+    }
+
+    private void OnDestroy()
+    {
+        if (northFace != null)
+            northFace.performed -= NorthFaceTrigger;
+        if (westFace != null)
+            westFace.performed -= WestFaceTrigger;
+        if (leftShoulder != null)
+        {
+            leftShoulder.performed -= LeftShoulderTrigger;
+            leftShoulder.canceled -= LeftShoulderRelease;
+        }
+        if (rightShoulder != null)
+            rightShoulder.performed -= RightShoulderTrigger;
+    }
+
+    /// <summary>
+    /// Whether the player's PlayerInput already sends an action to listeners set up in the editor (its own UnityEvents):
+    /// then wiring it in code too would run it twice
+    /// </summary>
+    internal static bool WiredByPlayerInput(PlayerInput input, InputAction action)
+    {
+        if (input == null || action == null || input.notificationBehavior != PlayerNotifications.InvokeUnityEvents)
+            return false;
+
+        foreach (PlayerInput.ActionEvent actionEvent in input.actionEvents)
+        {
+            if (actionEvent != null && actionEvent.actionId == action.id.ToString() && actionEvent.GetPersistentEventCount() > 0)
+                return true;
+        }
+        return false;
     }
 
     public void TriggerDisableInteraction()
@@ -85,7 +178,7 @@ public class PlayerUIHandler : MonoBehaviour
     public IEnumerator DisableInteraction()
     {
         canInput = false;
-        yield return new WaitForSeconds(uiDelayTime);
+        yield return new WaitForSecondsRealtime(uiDelayTime); // real time: the offline pause stops game time
         canInput = true;
     }
 
@@ -129,6 +222,9 @@ public class PlayerUIHandler : MonoBehaviour
     /// <param name="context">boilerplate for Input Controller</param>
     public void SouthFaceTrigger(CallbackContext context)
     {
+        if (context.canceled)
+            SouthReleaseEvent.Invoke();
+
         // Disables input untill can input is true
         if (canInput == false)
             return;
@@ -155,6 +251,42 @@ public class PlayerUIHandler : MonoBehaviour
             westFaceValue = context.ReadValueAsButton();
             WestFaceEvent?.Invoke(westFaceValue);
         }
+    }
+
+    /// <summary>
+    /// Takes input from the left shoulder button (L1 on PlayStation, LB on Xbox)
+    /// </summary>
+    /// <param name="context">boilerplate for Input Controller</param>
+    public void LeftShoulderTrigger(CallbackContext context)
+    {
+        // Disables input untill can input is true
+        if (canInput == false)
+            return;
+
+        if (context.performed)
+            LeftShoulderEvent?.Invoke(context.ReadValueAsButton());
+    }
+
+    /// <summary>
+    /// The left shoulder came up (LeftShoulderReleaseEvent)
+    /// </summary>
+    public void LeftShoulderRelease(CallbackContext context)
+    {
+        LeftShoulderReleaseEvent.Invoke();
+    }
+
+    /// <summary>
+    /// Takes input from the right shoulder button (R1 on PlayStation, RB on Xbox)
+    /// </summary>
+    /// <param name="context">boilerplate for Input Controller</param>
+    public void RightShoulderTrigger(CallbackContext context)
+    {
+        // Disables input untill can input is true
+        if (canInput == false)
+            return;
+
+        if (context.performed)
+            RightShoulderEvent?.Invoke(context.ReadValueAsButton());
     }
 
     /// <summary>
@@ -264,7 +396,7 @@ public class PlayerUIHandler : MonoBehaviour
     // Enables the ability to scoll selection
     private IEnumerator ScrollPress(CallbackContext context, int buttonType)
     {
-        yield return new WaitForSeconds(scrollSpeed);
+        yield return new WaitForSecondsRealtime(scrollSpeed); // real time: held d-pad repeats in the offline pause too
 
         switch (buttonType)
         {

@@ -40,7 +40,7 @@ public class TutorialHandler : MonoBehaviour
         TutorialManager.Instance.OnTutorialComplete -= FinishTutorial;
     }
 
-    private void Start()
+    internal void Start()
     {
         ball = GetComponent<BallDriving>();
     }
@@ -48,7 +48,7 @@ public class TutorialHandler : MonoBehaviour
     private void Update()
     {
         // HOTKEY
-        if(Input.GetKeyDown(KeyCode.S))
+        if(DevTools.GetKeyDown(KeyCode.F9)) // not S: that brakes on the keyboard
         {
             if(!hasLearnt)
             {
@@ -64,7 +64,16 @@ public class TutorialHandler : MonoBehaviour
     public void ResetHandler()
     {
         hasLearnt = false;
-        if (TutorialManager.Instance.ShouldTutorialize)
+        // A rematch, or online, skips the tutorial: this player starts as if they'd learnt it (no count: nobody waits on it)
+        if (TutorialManager.Skipping)
+        {
+            hasLearnt = true;
+            ball.SetBoostModifier(false);
+            tutorialText.text = "";
+            tutorialTextPurple.text = "";
+            tutorialImage.SetActive(false);
+        }
+        else if (TutorialManager.Instance.ShouldTutorialize)
         {
             ball.HardCodeBoostModifier(tutorialBoostMod);
             tutorialImage.SetActive(true);
@@ -141,7 +150,9 @@ public class TutorialHandler : MonoBehaviour
 
         // final tutorial
         hasLearnt = true;
-        ball.SetBoostModifier(true);
+        // The recharge as the player is now: slow only with an order in hand
+        OrderHandler orders = ball != null ? ball.GetComponent<OrderHandler>() : null;
+        ball.SetBoostModifier(orders != null && orders.HasOrder);
         tutorialText.text = "";
         tutorialTextPurple.text = "";
 

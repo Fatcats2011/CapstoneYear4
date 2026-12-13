@@ -1,10 +1,8 @@
 using DG.Tweening;
 using System.Collections;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using UnityEngine;
 using UnityEngine.AI;
-using UnityEngine.UIElements;
 
 /// <summary>
 /// Runs individual pedestrians. They move between a number of points, cycling between them.
@@ -33,7 +31,7 @@ public class CivilianAgent : MonoBehaviour
 
     private int currentIntendedPoint = 0;
 
-    private float slowUpdateTickSpeed = 0.1f; //How frequently, in seconds, SlowUpdate runs
+    private static readonly WaitForSeconds SlowUpdateWait = new WaitForSeconds(0.1f); // how often SlowUpdate runs
     private IEnumerator slowUpdateCoroutine;
 
     private IEnumerator deathCoroutine;
@@ -51,6 +49,10 @@ public class CivilianAgent : MonoBehaviour
         agent = GetComponent<NavMeshAgent>();
         model = transform.GetChild(0);
         fuckBody = fuckDoll.GetComponent<Rigidbody>();
+
+        // Animators off screen don't need their transforms updated
+        foreach (Animator animator in GetComponentsInChildren<Animator>(true))
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
     }
 
     /// <summary>
@@ -86,7 +88,7 @@ public class CivilianAgent : MonoBehaviour
                 CyclePoints();
             }
 
-            yield return new WaitForSeconds(slowUpdateTickSpeed);
+            yield return SlowUpdateWait;
         }
     }
 
@@ -173,38 +175,13 @@ public class CivilianAgent : MonoBehaviour
         slowUpdateCoroutine = SlowUpdate();
         StartCoroutine(slowUpdateCoroutine);
     }
-    private void StopSlowUpdate()
-    {
-        if (slowUpdateCoroutine != null)
-        {
-            StopCoroutine(slowUpdateCoroutine);
-            slowUpdateCoroutine = null;
-        }
-    }
     private void StartDeath()
     {
         deathCoroutine = Death();
         StartCoroutine(deathCoroutine);
     }
-    private void StopDeath()
-    {
-        if (deathCoroutine != null)
-        {
-            StopCoroutine(deathCoroutine);
-            deathCoroutine = null;
-        }
-    }
     private void StartKickDeath()
     {
         kickDeathCoroutine = KickDeath();
         StartCoroutine(kickDeathCoroutine);
-    }
-    private void StopKickDeath()
-    {
-        if (kickDeathCoroutine != null)
-        {
-            StopCoroutine(kickDeathCoroutine);
-            kickDeathCoroutine = null;
-        }
-    }
-}
+    }}

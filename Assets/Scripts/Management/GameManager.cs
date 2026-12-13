@@ -37,11 +37,23 @@ public class GameManager : SingletonMonobehaviour<GameManager>
     public event Action OnSwapStartingCutscene;
     public event Action OnSwapTutorial;
     public event Action OnSwapBegin;
-    public event Action OnSwapMainLoop;
     public event Action OnSwapGoldenCutscene;
     public event Action OnSwapFinalPackage;
     public event Action OnSwapResults;
     public event Action OnSwapAnything;
+
+    /// <summary>
+    /// Raised for every state switched to, before that state's own event, so a state switched to from inside another
+    /// state's event is told after it. Online, the host sends each one to the clients
+    /// </summary>
+    public event Action<GameState> StateApplied;
+
+    /// <summary>
+    /// The next match starts fresh: scores, boost, held orders, compass, sounds and match stats reset. Raised on the
+    /// way to the menus (Menu, and PlayerSelect, where the menu scene opens online) and by a rematch (StartNewMatch),
+    /// which skips the menu's own steps
+    /// </summary>
+    public event Action OnNewMatch;
 
     // other important events
     public event Action OnFinalOrderDelivered;
@@ -52,60 +64,137 @@ public class GameManager : SingletonMonobehaviour<GameManager>
     }
 
     ///<summary>
-    /// Allows swapping of game states, and also invokes right event when swapping
+    /// Asks for a game state. The authority (this machine in a local match, the host online) switches to it; an online
+    /// client ignores the request and follows the host's state instead
     ///</summary>
     public void SetGameState(GameState state)
     {
-        Time.timeScale = 1f;
+        if (!GameAuthority.IsAuthority)
+            return;
+
+        ApplyGameState(state);
+    }
+
+    ///<summary>
+    /// Switches to a game state and invokes its events. Online clients call this with the state the host sent
+    ///</summary>
+    public void ApplyGameState(GameState state)
+    {
+        GameAuthority.SetTimeScale(1f);
 
         mainState = state;
+        Raise(StateApplied, state);
 
         if(mainState != GameState.Tutorial)
-            OnSwapAnything?.Invoke();
+            Raise(OnSwapAnything);
+
+        // The match rules (mode and mutators) stay as picked, through the lobby and a rematch, until the player changes them
+
+        // A match started from the menus teaches again, whatever a rematch left set
+        if (mainState == GameState.Menu || mainState == GameState.PlayerSelect)
+        {
+            TutorialManager.SkipNextTutorial = false;
+            RematchCrown.Clear(); // the winner's crown lasts a rematch, not a new game
+            MatchPhysics.Reset(); // the menus fall at normal gravity, whatever the last match's mutators were
+            ModeMatch.End();
+            Raise(OnNewMatch);
+        }
+
+        // The podium shows everyone as they were: a timed mode's crown, colours and players out go back (ModeVisuals)
+        if (mainState == GameState.Results)
+            ModeMatch.End();
 
         // Calls an event for the certain state that is swapped to
         switch(mainState)
         {
             case GameState.Menu:
-                OnSwapMenu?.Invoke();
+                Raise(OnSwapMenu);
                 break;
             case GameState.Options:
-                OnSwapOptions?.Invoke();
+                Raise(OnSwapOptions);
                 break;
             case GameState.Credits:
-                OnSwapCredits?.Invoke();
+                Raise(OnSwapCredits);
                 break;
             case GameState.PlayerSelect:
-                OnSwapPlayerSelect?.Invoke();
+                Raise(OnSwapPlayerSelect);
                 break;
             case GameState.Loading:
-                OnSwapLoading?.Invoke();
+                Raise(OnSwapLoading);
                 break;
             case GameState.StartingCutscene:
-                OnSwapStartingCutscene?.Invoke();
+                Raise(OnSwapStartingCutscene);
                 break;
             case GameState.Tutorial:
-                OnSwapTutorial?.Invoke();
+                Raise(OnSwapTutorial);
+                // A rematch skips the tutorial: its state still unfreezes the scooters and hands over the driving
+                // controls and engines, then the first wave starts at once
+                if (TutorialManager.Skipping && mainState == GameState.Tutorial)
+                    SetGameState(GameState.Begin);
                 break;
             case GameState.Begin:
-                OnSwapBegin?.Invoke();
-                break;
-            case GameState.MainLoop:
-                OnSwapMainLoop?.Invoke();
+                Raise(OnSwapBegin);
                 break;
             case GameState.FinalPackage:
-                OnSwapFinalPackage?.Invoke();
+                Raise(OnSwapFinalPackage);
                 break;
             case GameState.GoldenCutscene:
-                OnSwapGoldenCutscene?.Invoke();
+                Raise(OnSwapGoldenCutscene);
                 break;
             case GameState.Results:
                 DOTween.CompleteAll();
-                OnSwapResults?.Invoke();
+                Raise(OnSwapResults);
                 break;
             default:
                 break;
         }
+    }
+
+    // Each handler on its own: one that throws is logged and the rest still run. A joining machine's player threw at the
+    // opening cutscene, and the handlers after it (the other players', the bots', the spawns) never ran (playtest,
+    // 2026-10-31: player 2 didn't load, bots didn't work)
+    static void Raise(Action handlers)
+    {
+        if (handlers == null)
+            return;
+        foreach (Delegate handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                ((Action)handler)();
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+        }
+    }
+
+    static void Raise(Action<GameState> handlers, GameState state)
+    {
+        if (handlers == null)
+            return;
+        foreach (Delegate handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                ((Action<GameState>)handler)(state);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+        }
+    }
+
+    ///<summary>
+    /// A rematch: the next match starts fresh without going through the menus (no state change)
+    ///</summary>
+    public void StartNewMatch()
+    {
+        MatchPhysics.Reset();
+        ModeMatch.End();
+        Raise(OnNewMatch); // as the menus do: one reset that throws doesn't skip the rest
     }
 
     public void InvokeFinalOrderDelivered()

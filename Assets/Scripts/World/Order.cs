@@ -9,8 +9,91 @@ using UnityEngine.VFX;
 /// </summary>
 public class Order : MonoBehaviour
 {
-    [SerializeField] private Constants.OrderValue value;
+    [SerializeField] internal Constants.OrderValue value;
     public Constants.OrderValue Value { get { return value; } }
+
+    // How many times this order has been stolen since it last spawned (every machine counts the steals it replays), and
+    // what it is worth now: its price doubled for each (StealValueRules)
+    private int steals;
+    public int Steals { get { return steals; } }
+    public int Worth { get { return isLode ? GoldRushRules.LODE_WORTH : StealValueRules.Worth(value, steals); } }
+
+    // Gold Rush's Mother Lode: this order, for as long as it's out, looks and pays as one (MotherLode)
+    private bool isLode;
+    public bool IsLode { get { return isLode; } }
+    /// <summary>The Mother Lode out now, if any. Every machine that replays its spawn knows</summary>
+    internal static Order CurrentLode { get; private set; }
+
+    /// <summary>The tier this order looks like: the Mother Lode looks golden, whatever pool it came from</summary>
+    internal Constants.OrderValue Look { get { return isLode ? Constants.OrderValue.Golden : value; } }
+
+    /// <summary>The seats already paid for stealing this order (StealValueRules.Pay): only the host's scores use it</summary>
+    internal readonly HashSet<int> PaidThieves = new HashSet<int>();
+
+    /// <summary>This order was stolen: it is worth more. Every machine that replays the steal calls this</summary>
+    internal void CountSteal()
+    {
+        steals++;
+        ApplyStealLook();
+    }
+
+    /// <summary>The order starts afresh (it spawns, or goes back to the pool): no steals, nobody paid for it</summary>
+    internal void ResetSteals()
+    {
+        steals = 0;
+        PaidThieves.Clear();
+        ApplyStealLook();
+    }
+
+    /// <summary>The order's package icon, as the compass shows it (the scoreboard shows what each player holds)</summary>
+    internal Sprite Icon
+    {
+        get { return possiblePackageTypes != null && possiblePackageTypes.Length > PackageType() ? possiblePackageTypes[PackageType()] : null; }
+    }
+
+    /// <summary>Whether it's been stolen, so it's worth more than its price (the golden order never is: it doesn't double)</summary>
+    internal bool WorthMoreForSteals { get { return steals > 0 && value != Constants.OrderValue.Golden && !isLode; } }
+
+    // The index of this order's tier in the per-tier tables (meshes, materials, scales, glows): Easy 0 to Golden 3
+    private int PackageType()
+    {
+        switch (Look)
+        {
+            case Constants.OrderValue.Medium: return 1;
+            case Constants.OrderValue.Hard: return 2;
+            case Constants.OrderValue.Golden: return 3;
+            default: return 0;
+        }
+    }
+
+    // A stolen order looks larger the more it has been stolen (StealValueRules.Swell), so players can see it is worth more.
+    // The golden order keeps its size: it doesn't double
+    private void ApplyStealLook()
+    {
+        // An order destroyed with its scene can still be reset by a throw that was in flight: it has no look to change
+        if (this == null)
+            return;
+
+        // ...and wears a "×2" stamp that doubles with each steal (WorthStamp)
+        WorthStamp.Refresh(this, orderMeshObject != null ? orderMeshObject.transform : null);
+
+        // ...and its beacon's price follows what it is worth now (before the early return: the golden order's reads nothing)
+        if (beconIndicator != null)
+            PriceTag.Refresh(this, beconIndicator);
+
+        if (orderMeshObject == null || value == Constants.OrderValue.Golden)
+            return;
+
+        float size = meshScale[PackageType()] * (isLode ? GoldRushRules.LODE_SCALE : StealValueRules.Swell(steals));
+        orderMeshObject.transform.localScale = new Vector3(size, size, size);
+    }
+
+    // This order's key, the same on every machine (OrderBook): online, an order change names its order by it
+    internal int key;
+    public int Key { get { return key; } }
+
+    // The scene this order loaded with
+    internal UnityEngine.SceneManagement.Scene homeScene;
 
     [Tooltip("Order will spawn at runtime. Use this for the tutorial orders.")]
     [SerializeField] private bool isActive = false;
@@ -18,40 +101,42 @@ public class Order : MonoBehaviour
     private bool stealActive = false;
     public bool StealActive { get { return stealActive; } set { stealActive = value; } }
 
-    [Header("Positional Information")]
-    [Tooltip("How far above the ground the order is by default.")]
-    [SerializeField] private float orderHeight = 4.43f;
-
     [Header("Mesh Information")]
     [Tooltip("Actual mesh of the order for rotation and swapping models.")]
-    [SerializeField] private GameObject orderMeshObject;
+    [SerializeField] internal GameObject orderMeshObject;
     private MeshRenderer meshRenderer;
     private MeshFilter meshFilter;
     [Tooltip("Scale of the mesh based on order difficulty.")]
-    [SerializeField]private float[] meshScale = new float[4];
+    [SerializeField] internal float[] meshScale = new float[4];
 
     [Header("Order Information")]
     [SerializeField] private Transform pickup;
     [SerializeField] private Transform dropoff;
+    // Gold Rush: the Mother Lode's pickup and drop-off for this trip, picked from the whole town (LodeRouteRules); none
+    // otherwise, and again once it's erased (playtest, 2026-12-11)
+    private Transform lodePickup, lodeDropoff;
+    public Transform PickupPoint { get { return lodePickup != null ? lodePickup : pickup; } }
+    public Transform DropoffPoint { get { return lodeDropoff != null ? lodeDropoff : dropoff; } }
+    /// <summary>This order's own pickup and drop-off in the scene, whatever a Mother Lode trip uses</summary>
+    internal Transform HomePickup { get { return pickup; } }
+    internal Transform HomeDropoff { get { return dropoff; } }
     private Transform lastGrounded;
     public Transform LastGrounded { get { return lastGrounded; } set { lastGrounded = value;} }
-    private OrderHandler playerHolding = null;
+    internal OrderHandler playerHolding = null;
     public OrderHandler PlayerHolding { get {  return playerHolding; } }
     private OrderHandler playerDropped; // for cooldown with losing an order
     public OrderHandler PlayerDropped { get {  return playerDropped; } }
 
     [Tooltip("Arrow that points to the dropoff.")]
-    [SerializeField] private GameObject arrow;
+    [SerializeField] internal GameObject arrow;
 
     [Tooltip("Time between a player dropping a package and being able to pick it back up again")]
     [SerializeField] private float pickupCooldown = 3;
     private bool canPickup = true; // if a player can pickup this order
     public bool CanPickup { get { return canPickup; } }
-    [Tooltip("Default height of the order")]
-    [SerializeField] private float height = 4.43f;
 
     [Tooltip("Reference to the beacon on this prefab")]
-    [SerializeField] private OrderBeacon beacon;
+    [SerializeField] internal OrderBeacon beacon;
 
     [Tooltip("Reference to the compass marker component on this object")]
     public CompassMarker compassMarker;
@@ -67,8 +152,19 @@ public class Order : MonoBehaviour
     [SerializeField] private Vector3 bobPosition;
 
     // tweening
-    private Tween floatyTween, bobbyTween, arrowTween;
+    private Tween floatyTween, bobbyTween;
+
+    /// <summary>
+    /// The direction arrow over a carried package: ARROW_GAP metres over the top of the package as drawn (its bob, its
+    /// swell, the Mother Lode). It rides the package's own bob and adds none (ARROW_BOB 0): the arrow, the package and
+    /// the x2 stamp over it used to bob at three different paces (playtest, 2026-12-11), and before that the arrow
+    /// drifted into the package (2026-11-25). Hidden while a ghost holds the package in its hands (GhostProps)
+    /// </summary>
+    internal const float ARROW_GAP = 0.35f, ARROW_BOB = 0f, ARROW_BOB_SECONDS = 2f;
+    private Renderer[] arrowRenderers;
     private Quaternion initMeshRotation;
+    /// <summary>How the package mesh is turned at rest, for other things drawn like packages (ModeVisuals); before Awake, as the scene has it</summary>
+    internal Quaternion MeshRestRotation => meshRenderer != null ? initMeshRotation : orderMeshObject.transform.localRotation;
 
     [Header("Order Type Information")]
     [SerializeField] Sprite[] possiblePackageTypes;
@@ -85,13 +181,18 @@ public class Order : MonoBehaviour
     [Tooltip("Different meshes of the package depending on the difficulty")]
     [SerializeField] private Mesh[] orderMesh;
 
+    /// <summary>A tier's package look (Easy 0 to Golden 3), for other things drawn like packages (ModeVisuals)</summary>
+    internal Material MaterialOf(int tier) => orderMaterials != null && tier < orderMaterials.Length ? orderMaterials[tier] : null;
+    internal Mesh MeshOf(int tier) => orderMesh != null && tier < orderMesh.Length ? orderMesh[tier] : null;
+    internal Sprite IconOf(int tier) => possiblePackageTypes != null && tier < possiblePackageTypes.Length ? possiblePackageTypes[tier] : null;
+
     [Header("Becon Indicator Info")]
     [SerializeField] BeconIndicator beconIndicator;
 
     private IEnumerator pickupCooldownCoroutine; // IEnumerator reference for pickupCooldown coroutine
 
     private Vector3 ogMeshPos;
-    private Quaternion ogMeshRot;
+    internal Quaternion ogMeshRot;
 
     private void Awake()
     {
@@ -101,6 +202,29 @@ public class Order : MonoBehaviour
 
         ogMeshPos = orderMeshObject.transform.position;
         ogMeshRot = orderMeshObject.transform.rotation;
+
+        homeScene = gameObject.scene;
+        key = OrderBook.KeyOf(this);
+        OrderBook.Add(this);
+    }
+
+    private void OnDestroy()
+    {
+        OrderBook.Remove(this);
+    }
+
+    /// <summary>
+    /// Takes this order off whatever carries it and back into the scene it loaded with, so it goes when that scene does.
+    /// Scooters and the order manager outlive scenes (DontDestroyOnLoad), and an order under one would go along with it.
+    /// If that scene is gone already, so is the order. Orders that go back to the pool or fall off a scooter come here
+    /// </summary>
+    public void ReturnHome()
+    {
+        transform.SetParent(null);
+        if (homeScene.isLoaded)
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(gameObject, homeScene);
+        else
+            Destroy(gameObject);
     }
 
     private void Update()
@@ -115,54 +239,88 @@ public class Order : MonoBehaviour
             this.gameObject.transform.forward = -playerHolding.transform.right;
         }
 
-        Vector3 newDir = dropoff.position - arrow.transform.position;
+        Vector3 newDir = DropoffPoint.position - arrow.transform.position;
         newDir = new Vector3(newDir.x, 0, newDir.z);
         arrow.transform.rotation = Quaternion.LookRotation(newDir, Vector3.up);
+    }
+
+    // After the package's tweens (and a ghost's hands) have moved it this frame: the arrow over it. Every machine works
+    // this out from the package it draws, so online clients (who replay Pickup) see the same
+    private void LateUpdate()
+    {
+        if (arrow == null || !arrow.activeSelf || meshRenderer == null)
+            return;
+        if (arrowRenderers == null)
+            arrowRenderers = arrow.GetComponentsInChildren<Renderer>(true);
+
+        bool inHands = GhostProps.InHands(orderMeshObject.transform);
+        foreach (Renderer part in arrowRenderers)
+            if (part != null && part.enabled == inHands)
+                part.enabled = !inHands;
+        if (inHands)
+            return;
+
+        arrow.transform.position = ArrowSpot(meshRenderer.bounds, Time.time);
+    }
+
+    /// <summary>Where the arrow sits over a package drawn within these bounds (world), at a time: over its middle, above its top</summary>
+    internal static Vector3 ArrowSpot(Bounds package, float time)
+    {
+        float bob = ARROW_BOB * 0.5f * (1f - Mathf.Cos(2f * Mathf.PI * time / ARROW_BOB_SECONDS));
+        return new Vector3(package.center.x, package.max.y + ARROW_GAP + bob, package.center.z);
     }
 
 
     /// <summary>
     /// This method initializes this order to be ready for pickup. It also initializes the beacon for this order.
     /// </summary>
-    public void InitOrder(bool shouldAdd = true)
+    /// <param name="lode">It's sent out as Gold Rush's Mother Lode</param>
+    /// <param name="lodeFrom">The Mother Lode's pickup this trip (null: its own)</param>
+    /// <param name="lodeTo">The Mother Lode's drop-off this trip (null: its own)</param>
+    public void InitOrder(bool shouldAdd = true, bool lode = false, Transform lodeFrom = null, Transform lodeTo = null)
     {
+        // Online, the host spawns orders: a client shows the host's spawn
+        if (!OrderSync.MayChange)
+            return;
+
+        lodePickup = lode ? lodeFrom : null;
+        lodeDropoff = lode ? lodeTo : null;
+        using OrderSync.Scope change = OrderSync.Change(lode ? OrderChange.SpawnLode(key, shouldAdd, PickupPoint.position, DropoffPoint.position)
+            : OrderChange.Spawn(key, shouldAdd));
+
+        isLode = lode;
+        if (lode)
+            CurrentLode = this;
+        ResetSteals();
+        // Once: a tutorial order is set up twice (its lane, then the cutout's steal), and a second subscription outlived its
+        // erase, erasing it again, inactive, when the main game ended
+        OrderManager.Instance.OnMainGameFinishes -= EraseWhenSwappingToGold;
         OrderManager.Instance.OnMainGameFinishes += EraseWhenSwappingToGold;
 
         if (shouldAdd)
             OrderManager.Instance.AddOrder(this);
         
         isActive = true;
+        // A cutout's order leaves its hold (online, a replayed steal too)
+        stealActive = false;
         arrow.SetActive(false);
-        this.transform.position = pickup.position;
+        this.transform.position = PickupPoint.position;
 
         // Determines the pacakge type value based on the order type
-        int packageType = 0;
-        switch (value)
-        {
-            case Constants.OrderValue.Easy:
-                packageType = 0;
-                break;
-            case Constants.OrderValue.Medium:
-                packageType = 1;
-                break;
-            case Constants.OrderValue.Hard:
-                packageType = 2;
-                break;
-            case Constants.OrderValue.Golden:
-                packageType = 3;
-                break;
-        }
+        int packageType = PackageType();
 
         // set mesh based on package type
         meshRenderer.material = orderMaterials[packageType];
         meshFilter.mesh = orderMesh[packageType];
-        orderMeshObject.transform.localScale = new Vector3(meshScale[packageType], meshScale[packageType], meshScale[packageType]);
+        float size = meshScale[packageType] * (isLode ? GoldRushRules.LODE_SCALE : 1f);
+        orderMeshObject.transform.localScale = new Vector3(size, size, size);
 
         // beacon and compass marker information
         beacon.InitBeacon(this, packageType);
         compassMarker.icon = possiblePackageTypes[packageType];
         compassMarker.InitalizeCompassUIOnAllPlayers();
-        beconIndicator.InitalizeBeconIndicator(value);
+        beconIndicator.InitalizeBeconIndicator(Look);
+        PriceTag.Refresh(this, beconIndicator);
 
         // glow up gurl
         glow.SetVector4("GlowColour", glowColors[packageType]);
@@ -189,23 +347,20 @@ public class Order : MonoBehaviour
         ResetMesh();
         arrow.SetActive(true);
 
-        // Removes the ui from all players
-        //compassMarker.RemoveCompassUIFromAllPlayers();
-
         if (value == Constants.OrderValue.Golden)
         {
             playerHolding.HasGoldenOrder = true;
+            Hints.Offer(HintKind.HoldGold, OrderSync.SeatOf(playerHolding));
         }
         playerDropped = null;
-        beacon.SetDropoff(dropoff);
+        beacon.SetDropoff(DropoffPoint);
         beacon.gameObject.SetActive(true);
         compassMarker.SwitchCompassUIForPlayers(true);
 
         floatyTween.Kill();
         bobbyTween.Kill();
-        arrowTween.Kill();
 
-        // start tweening
+        // start tweening (the arrow follows the package by itself: LateUpdate)
         floatyTween = orderMeshObject.transform.DOLocalRotate(meshRotation, rotationDuration, RotateMode.FastBeyond360)
             .SetLoops(-1, LoopType.Incremental)
             .SetRelative()
@@ -213,12 +368,7 @@ public class Order : MonoBehaviour
         bobbyTween = orderMeshObject.transform.DOLocalMove(bobPosition, bobbingDuration)
             .SetLoops(-1, LoopType.Yoyo)
             .SetRelative()
-            .SetEase(Ease.Linear);
-        arrowTween = arrow.transform.DOLocalMove(bobPosition, bobbingDuration)
-            .SetLoops(-1, LoopType.Yoyo)
-            .SetRelative()
-            .SetEase(Ease.Linear);
-
+            .SetEase(Ease.InOutSine); // eased at the ends: the arrow and x2 stamp ride it, so all three bob as one
 
         beconIndicator.RemoveBeconIndicator();
     }
@@ -263,33 +413,38 @@ public class Order : MonoBehaviour
         bobbyTween = orderMeshObject.transform.DOLocalMove(bobPosition, bobbingDuration)
             .SetLoops(-1, LoopType.Yoyo)
             .SetRelative()
-            .SetEase(Ease.Linear);
-        arrowTween = arrow.transform.DOLocalMove(bobPosition, bobbingDuration)
-            .SetLoops(-1, LoopType.Yoyo)
-            .SetRelative()
-            .SetEase(Ease.Linear);
+            .SetEase(Ease.InOutSine); // eased at the ends: the arrow and x2 stamp ride it, so all three bob as one
+    }
+
+    /// <summary>
+    /// How high a dropped order can fly before it falls back down
+    /// </summary>
+    public const float DROP_HEIGHT_MIN = 1f, DROP_HEIGHT_MAX = 10f;
+
+    /// <summary>
+    /// A random height for a dropped order to fly up to. Online the host picks it, so every machine shows the same drop
+    /// </summary>
+    public static float DropHeight()
+    {
+        return Random.Range(DROP_HEIGHT_MIN, DROP_HEIGHT_MAX);
     }
 
     /// <summary>
     /// This method "throws" the order in the air and then reinits it once the DOTween is complete. Meant for stealing.
     /// </summary>
-    public void Drop(Vector3 newPosition)
+    public void Drop(Vector3 newPosition, float height)
     {
         canPickup = false;
         ResetMesh();
 
-        this.transform.parent = OrderManager.Instance.transform;
+        ReturnHome();
         orderMeshObject.transform.rotation = initMeshRotation;
-
-        //// Removes the ui from all players
-        //compassMarker.RemoveCompassUIFromAllPlayers();
 
         arrow.SetActive(false);
         transform.LookAt(Vector3.zero);
         
         beacon.ToggleBeaconMesh(false);
 
-        float height = Random.Range(1f, 10f);
         transform.position = newPosition + height * transform.up;
 
         transform.DOMoveY(newPosition.y, pickupCooldown)
@@ -297,7 +452,26 @@ public class Order : MonoBehaviour
         StartPickupCooldownCoroutine();
 
 
-        beconIndicator.InitalizeBeconIndicator(value);
+        beconIndicator.InitalizeBeconIndicator(Look);
+        PriceTag.Refresh(this, beconIndicator);
+    }
+
+    /// <summary>
+    /// Ends this order's move now, with what happens at its end: a drop's fall lands, a delivery's throw reaches the
+    /// customer. A drop's pickup cooldown ends with its fall: ending later by itself, it would take the order off whoever
+    /// has it by then. Online, a client does this before it replays the host's next change to this order
+    /// </summary>
+    public void FinishMoves()
+    {
+        DOTween.Complete(transform, true);
+
+        if (pickupCooldownCoroutine != null)
+        {
+            StopCoroutine(pickupCooldownCoroutine);
+            pickupCooldownCoroutine = null;
+            canPickup = true;
+            playerDropped = null;
+        }
     }
 
     /// <summary>
@@ -324,6 +498,8 @@ public class Order : MonoBehaviour
         if (value != Constants.OrderValue.Golden)
         {
             RemovePlayerHolding();
+            // Off the scooter: the throw outlives it, so a player who leaves mid-throw doesn't take the order with them
+            ReturnHome();
             beacon.ThrowOrder(0.25f); // hard coded value for throwing the order to a customer
         }
         else
@@ -337,6 +513,13 @@ public class Order : MonoBehaviour
     /// </summary>
     public void EraseOrder()
     {
+        // Online, the host erases orders: a client shows the host's erase (its own delivery throw ends here, and waits)
+        if (!OrderSync.MayChange)
+            return;
+
+        using OrderSync.Scope change = OrderSync.Change(OrderChange.Erase(key));
+
+        ResetSteals();
         ResetMesh();
 
         orderMeshObject.transform.rotation = initMeshRotation;
@@ -348,6 +531,10 @@ public class Order : MonoBehaviour
         compassMarker.RemoveCompassUIFromAllPlayers();
 
         beacon.CompassMarker.RemoveCompassUIFromAllPlayers();
+        // Erased while carried (its holder left): the beacon is still a drop-off. Put out, it's a pickup again, or the
+        // order came back where nobody could ever pick it up (a delivery has put it out already)
+        if (!beacon.IsPickup)
+            beacon.PutOut();
 
         OrderManager.Instance.IncrementCounters(value, -1);
         OrderManager.Instance.RemoveOrder(this);
@@ -357,7 +544,7 @@ public class Order : MonoBehaviour
         {
             if (playerHolding != null)
             {
-                playerHolding.Score += OrderManager.Instance.FinalOrderValue - (int)Constants.OrderValue.Golden; // beacon code already adds base gold value
+                playerHolding.AwardGoldenBonus(OrderManager.Instance.FinalOrderValue); // delivering already added the base gold value
                 playerHolding.HasGoldenOrder = false;
             }
             if (GameManager.Instance.MainState == GameState.FinalPackage) // gold order was legit delivered
@@ -378,14 +565,29 @@ public class Order : MonoBehaviour
             OrderManager.Instance.ReparentOrder(gameObject);
 
         beconIndicator.RemoveBeconIndicator();
+
+        isLode = false;
+        lodePickup = lodeDropoff = null;
+        if (CurrentLode == this)
+            CurrentLode = null;
     }
 
     /// <summary>
-    /// This method erases the golden order without it being "delivered". Used for hotkey functionality.
+    /// This method erases the golden order without it being "delivered": nobody gets its bonus, and the golden round
+    /// doesn't end. Used when the game leaves the golden round, and when a player holding it leaves (online)
     /// </summary>
     public void EraseGoldWithoutDelivering()
     {
-        beacon.EraseBeacon();
+        // Online, the host erases orders: a client shows the host's erase
+        if (!OrderSync.MayChange)
+            return;
+
+        using OrderSync.Scope change = OrderSync.Change(OrderChange.EraseGold(key));
+
+        beacon.PutOut(); // not EraseBeacon: erasing the order there delivers it, which ends the golden round
+        DOTween.Kill(transform); // a fall still landing stops: its landing would make it a pickup again
+        arrow.SetActive(false);
+        beconIndicator.RemoveBeconIndicator();
         OrderManager.Instance.FinalOrderValue = (int)Constants.OrderValue.Golden;
         if (value == Constants.OrderValue.Golden)
         {
@@ -411,7 +613,6 @@ public class Order : MonoBehaviour
         if (value == Constants.OrderValue.Golden)
             return;
 
-        //OrderManager.Instance.ReparentOrder(gameObject);
         EraseOrder();
     }
 
@@ -424,9 +625,16 @@ public class Order : MonoBehaviour
 
         if (playerHolding != null)
         {
+            // The golden order slows whoever holds it: no longer, once it leaves them (a steal takes it)
+            if (value == Constants.OrderValue.Golden)
+                playerHolding.HasGoldenOrder = false;
+
             // Removes the ui from all players
             compassMarker.RemoveCompassUIFromAllPlayers();
-            playerHolding.GetComponent<Compass>().RemoveCompassMarker(beacon.CompassMarker);
+            // Another machine's scooter has no compass here
+            Compass compass = playerHolding.GetComponent<Compass>();
+            if (compass != null)
+                compass.RemoveCompassMarker(beacon.CompassMarker);
         }
         playerHolding = null;
     }
@@ -438,7 +646,6 @@ public class Order : MonoBehaviour
     {
         floatyTween.Kill();
         bobbyTween.Kill();
-        arrowTween.Kill();
 
         arrow.transform.localPosition = Vector3.zero;
 

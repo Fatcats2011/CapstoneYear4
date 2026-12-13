@@ -7,10 +7,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using DG.Tweening;
-using UnityEditor;
 using UnityEngine.InputSystem;
-using System.ComponentModel;
-using System.Runtime.InteropServices.WindowsRuntime;
 
 /// <summary>
 /// Version 3.0 of the vehicle controller. Drives by rolling a sphere collider around the world then simply matching the bike model to its position.
@@ -18,17 +15,21 @@ using System.Runtime.InteropServices.WindowsRuntime;
 /// </summary>
 public class BallDriving : MonoBehaviour
 {
-    private const float STEERING_MODEL_ROTATION = 15.0f; //How far the model rotates when steering normally
+    internal const float STEERING_MODEL_ROTATION = 15.0f; //How far the model rotates when steering normally
     private const float DRIFTING_MODEL_ROTATION = 30.0f; //How far the model rotates when drifting
     private const float MODEL_TILT_MULTIPLIER = 0.5f; //How much the model tilts compared to rotates
     private const float DRIFTING_MODEL_TILT_MULTIPLIER = 0.8f; //How much again the model tilts compared to rotates when drifting (compounded with the regular one; stops the scooter from just leaning all the way over)
-    private const float MODEL_ROTATION_TIME = 0.2f; //How long it takes the model to rotate into full position
+    private const float SPEED_DAMP = 0.1f; //Seconds: the speed the Animator sees eases to the real one over this
+    private const float MODEL_ROTATION_TIME = 0.075f; //Seconds: the time constant the model eases into its rotation over (was a 0.2 per-frame factor at 60 fps)
     private const float DRIFT_HOP_AMOUNT = 0.25f; //How high the little pre-drift hop is
     private const float DRIFT_HOP_TIME = 0.4f; //How fast the little hop is in seconds
+    /// <summary>Seconds each half of the boost wheelie takes (up, then back down); the wheelie, and so the push along the heading and the start of the recharge, lasts two of them from the boost's start</summary>
+    internal const float WHEELIE_TIME = 0.8f * 1.6f;
     private const float WHEELIE_AMOUNT = 45f; //Degrees that the scooter rotates when doing a wheelie
+    public const float SCOOTER_BELOW_BALL = 0.97f; //How far below its ball's centre the scooter sits (it follows the ball there)
 
     private const float GROUNDCHECK_DISTANCE = 1.3f; //How long the ray that checks for the ground is
-    private const float CSV_RATIO = 0.35f; //Don't touch
+    internal const float CSV_RATIO = 0.35f; //Don't touch
     private const float WATERCHECK_DISTANCE = 2f; // length of ray checking for respawning
 
     private const float BRAKE_CHECK_TIME = 0.08f;
@@ -53,22 +54,25 @@ public class BallDriving : MonoBehaviour
     [Header("Setup")]
     [Tooltip("Reference to the scooter model (specifically whatever empty is right above the first object with any actual mesh)")]
     [SerializeField] private Transform scooterModel;
+    public Transform ScooterModel { get { return scooterModel; } }
     [Tooltip("Reference to the empty used for checking the scooter's normal to the ground")]
     [SerializeField] private Transform scooterNormal;
     public Transform ScooterNormal { get { return scooterNormal; } }
     [Tooltip("Reference to the movement sphere")]
-    [SerializeField] private GameObject sphere; 
+    [SerializeField] internal GameObject sphere;
     public GameObject Sphere { get { return sphere; } }
     [Tooltip("An input manager class, from the correlated InputReceiver object")]
-    [SerializeField] private InputManager inp;
+    [SerializeField] internal InputManager inp;
+    private IDriveInput driveInput; // set when something other than this prefab's controller drives the scooter
+    private bool listening; // from Start until the scooter is destroyed: drift and boost follow the driver's buttons
     [Tooltip("Reference to the order manager object")]
-    [SerializeField] private OrderHandler orderHandler;
+    [SerializeField] internal OrderHandler orderHandler;
     [Tooltip("Reference to the left slipstream trail")]
     [SerializeField] private TrailRenderer leftSlipstreamTrail;
     [Tooltip("Reference to the right slipstream trail")]
     [SerializeField] private TrailRenderer rightSlipstreamTrail;
     [Tooltip("Reference to the particles basket")]
-    [SerializeField] private Transform particleBasket;
+    [SerializeField] internal Transform particleBasket;
     [Tooltip("Reference to the left-side sparks position")]
     [SerializeField] private Transform sparksPos1;
     [Tooltip("Reference to the right-side sparks position")]
@@ -101,7 +105,7 @@ public class BallDriving : MonoBehaviour
     [SerializeField] private float driftSidewaysScalar = 3.0f;
     [Tooltip("The minimum multipler applied to drifting. It's hard to explain exactly what this is but you'll get a feel for it. ALWAYS KEEP IT LESS THAN DRIFTTURNSCALAR")]
     [SerializeField] private float driftTurnMinimum = 0.0f;
-    [Tooltip("How many 'drift points' are needed to achieve the drift boost. This is a semi-arbitrary unit, though if the drift boost is being based entirely on time, 100 drift points equals 1 second")]
+    [Tooltip("How many 'drift points' are needed to achieve the drift boost. A semi-arbitrary unit: the time part gains 2 points a second (scaled by 1 - driftBoostMode), the turning part 100 a second at full turn (scaled by driftBoostMode)")]
     [SerializeField] private float driftBoostThreshold = 100.0f;
     [Tooltip("How much time vs turning amount is factored into drift boost. 0 is full time, 1 is full turning amount")]
     [SerializeField] private float driftBoostMode = 0.0f;
@@ -152,7 +156,7 @@ public class BallDriving : MonoBehaviour
     [SerializeField] private float slipstreamBoostAmount = 300.0f;
 
     [Header("Animator Information")]
-    [SerializeField] Animator playerAnimator;
+    [SerializeField] internal Animator playerAnimator;
 
     [Header("Speed Lines")]
     [SerializeField] float speedLineValue = 1;
@@ -180,26 +184,13 @@ public class BallDriving : MonoBehaviour
         AtAllTimes
     }
 
-    [Header("Debug")]
-    [SerializeField] private bool debugSpeedometerEnable = false;
-    [SerializeField] private TextMeshProUGUI debugSpeedText;
-    [SerializeField] private bool debugDriftStateEnable = false;
-    [SerializeField] private TextMeshProUGUI debugDriftStateText;
-    [SerializeField] private bool debugDriftCompleteEnable = false;
-    [SerializeField] private Image debugDriftComplete;
-    [SerializeField] private bool debugBoostabilityEnable = false;
-    [SerializeField] private Image debugBoostability;
-    [SerializeField] private bool debugCSVEnable = false;
-    [SerializeField] private TextMeshProUGUI debugCSV;
-
     private Gamepad pad;
     private Rumbler rumble;
 
     private Rigidbody sphereBody; //just reference to components of the sphere
-    private Transform sphereTransform;
     private Collider sphereCollider;
     public Collider SphereCollider { get { return sphereCollider; } }
-    private Respawn respawn; // used to update the respawn point when grounded
+    internal Respawn respawn; // used to update the respawn point when grounded
     public Respawn Respawn { get { return respawn; } }
 
     private float startingDrag;
@@ -211,12 +202,12 @@ public class BallDriving : MonoBehaviour
 
     private float currentForce; //the amount of force to add to the speed on any given frame
     private float scaledVelocityMax; //a complicated variable derived from a bunch of testing and math which really just boils down to accelerationPower * 0.35
-    private float currentVelocity; //just shorthand for the sphere's current velocity magnitude
+    internal float currentVelocity; //just shorthand for the sphere's current velocity magnitude
     public float CurrentVelocity { get { return currentVelocity; } }
 
     private float rotationAmount; //the amount to turn on any given frame
 
-    private bool reverseGear, forwardGear, grounded, airboost;
+    internal bool reverseGear, forwardGear, grounded;
     public bool Grounded => grounded;
     private bool coyoteing = false;
     private bool hasCoyoted = false;
@@ -225,7 +216,7 @@ public class BallDriving : MonoBehaviour
     private bool stopped = true;
     private float timeSpentChecking = 0.0f;
 
-    private bool spinningOut = false;
+    internal bool spinningOut = false;
     private bool wheelying = false;
 
     private Tween wheelie;
@@ -233,13 +224,13 @@ public class BallDriving : MonoBehaviour
     private Sequence mySeq;
 
     private bool callToDrift = false; //whether the controller should attempt to drift. only used if drift is called while the left stick is neutral
-    private bool drifting = false;
+    internal bool drifting = false;
     public bool Drifting => drifting;
-    private int driftDirection; //-1 is drifting leftward, 1 is drifting rightward
+    internal int driftDirection; //-1 is drifting leftward, 1 is drifting rightward
     private bool driftBoostAchieved, firstFrameDriftBoostFlag = false;
     private float driftPoints = 0.0f;
     private float driftBoost = 0.0f;
-    private int driftTier = 0;
+    internal int driftTier = 0;
     private bool moveOnTransform = false;
     private bool isFrozen = false;
 
@@ -248,22 +239,33 @@ public class BallDriving : MonoBehaviour
     private bool slowdownImmune = false;
     private float groundBoostAmount = 0;
 
-    private bool onMovingPlatform = false; //tells whether the player is on a moving platform
     private MovingPlatform currentMovingPlatform;
     private int movingPlatformIndex; //a local copy of the index that the current moving platform recognizes this scooter as
 
     private bool boostInitialburst = false;
-    private bool boosting = false;
+    internal bool boosting = false;
     public bool Boosting => boosting;
     private bool boostAble = true;
     public bool BoostAble { set { boostAble = value; } }
+    public bool BoostReady => boostAble;
+
+    // Read-only views of the drift, for the match recorder
+    public int DriftDirection => driftDirection;
+    public float DriftPoints => driftPoints;
+    public int DriftTier => driftTier;
+    /// <summary>The model's yaw relative to the control object, degrees; 0 is straight (the model rests at local yaw 90)</summary>
+    public float ModelYaw => Mathf.DeltaAngle(90f, scooterModel.parent.localEulerAngles.y);
     private bool phasing = false;
     public bool Phasing => phasing;
     private float boostElapsedTime = 0f;
     public float BoostElapsedTime => boostElapsedTime;
+    /// <summary>Whether the game state or a respawn holds the ball still (FreezeBall)</summary>
+    internal bool Frozen => isFrozen;
     private float boostTimerMaxTime = 0f;
     public float BoostTimerMaxTime => boostTimerMaxTime;
     private float boostRechargeTimeSet;
+    /// <summary>Whether the boost recharges slower than usual (carrying a package, or a longer tutorial recharge): the boost ring shows it</summary>
+    public bool RechargeSlowed { get; private set; }
 
     private float slipstreamPortion = 0.0f;
 
@@ -276,48 +278,197 @@ public class BallDriving : MonoBehaviour
 
     public bool insideBuilding = false;
 
-    private void OnEnable()
+    internal void OnEnable()
     {
         GameManager.Instance.OnSwapStartingCutscene += ResetBoost;
         GameManager.Instance.OnSwapGoldenCutscene += ResetBoost;
-        GameManager.Instance.OnSwapMenu += ResetBoost;
+        GameManager.Instance.OnNewMatch += ResetBoost;
 
-        GameManager.Instance.OnSwapStartingCutscene += () => FreezeBall(true);
-        GameManager.Instance.OnSwapGoldenCutscene += () => FreezeBall(true);
-        GameManager.Instance.OnSwapResults += () => FreezeBall(true);
+        GameManager.Instance.OnSwapStartingCutscene += FreezeBallForGameState;
+        GameManager.Instance.OnSwapGoldenCutscene += FreezeBallForGameState;
+        GameManager.Instance.OnSwapResults += FreezeBallForGameState;
 
-        GameManager.Instance.OnSwapTutorial += () => FreezeBall(false);
-        GameManager.Instance.OnSwapFinalPackage += () => FreezeBall(false);
+        GameManager.Instance.OnSwapTutorial += UnfreezeBallForGameState;
+        GameManager.Instance.OnSwapFinalPackage += UnfreezeBallForGameState;
     }
 
-    private void OnDisable()
+    internal void OnDisable()
     {
         GameManager.Instance.OnSwapStartingCutscene -= ResetBoost;
         GameManager.Instance.OnSwapGoldenCutscene -= ResetBoost;
-        GameManager.Instance.OnSwapMenu -= ResetBoost;
+        GameManager.Instance.OnNewMatch -= ResetBoost;
 
-        GameManager.Instance.OnSwapGoldenCutscene -= () => FreezeBall(true);
-        GameManager.Instance.OnSwapStartingCutscene -= () => FreezeBall(true);
-        GameManager.Instance.OnSwapResults -= () => FreezeBall(true);
+        GameManager.Instance.OnSwapGoldenCutscene -= FreezeBallForGameState;
+        GameManager.Instance.OnSwapStartingCutscene -= FreezeBallForGameState;
+        GameManager.Instance.OnSwapResults -= FreezeBallForGameState;
 
-        GameManager.Instance.OnSwapTutorial -= () => FreezeBall(false);
-        GameManager.Instance.OnSwapFinalPackage -= () => FreezeBall(false);
+        GameManager.Instance.OnSwapTutorial -= UnfreezeBallForGameState;
+        GameManager.Instance.OnSwapFinalPackage -= UnfreezeBallForGameState;
+    }
+
+    /// <summary>
+    /// The control object turned by its share (t) of a turn, in degrees, and levelled out the same share. Each angle levels
+    /// the short way: lerping the euler angles took a scooter pitched a few degrees up (x 357) back down through 270,
+    /// tumbling it until it pushed at the sky
+    /// </summary>
+    internal static Quaternion LevelTurn(Vector3 euler, float turn, float t)
+    {
+        return Quaternion.Euler(Mathf.LerpAngle(euler.x, 0f, t), euler.y + turn * t, Mathf.LerpAngle(euler.z, 0f, t));
+    }
+
+    /// <summary>
+    /// Freezes the ball when the game state takes control away from the player (cutscenes, results)
+    /// </summary>
+    private void FreezeBallForGameState()
+    {
+        FreezeBall(true);
+    }
+
+    /// <summary>
+    /// Unfreezes the ball when the game state hands control back to the player
+    /// </summary>
+    private void UnfreezeBallForGameState()
+    {
+        FreezeBall(false);
+    }
+
+    /// <summary>
+    /// Sends this player's rumble to another controller (after it takes over from a disconnected one)
+    /// </summary>
+    public void SetGamepad(Gamepad gamepad)
+    {
+        pad = gamepad;
+        if (rumble != null)
+            rumble.Pad = gamepad;
+    }
+
+    /// <summary>
+    /// What this scooter is doing (online, its machine sends this with its pose)
+    /// </summary>
+    public DriveFlags Flags
+    {
+        get { return new DriveFlags(boosting, drifting, driftDirection > 0, driftTier, grounded, phasing, respawn != null && respawn.RiderHidden); }
+    }
+
+    /// <summary>
+    /// Another machine's scooter (this script is off there, and drives nothing): shows what its owner's scooter is doing,
+    /// so its boost trail, skid marks, drift sparks and rider behave as for a scooter driven here. It's hidden while its
+    /// owner's rider is (a respawn). This machine's pedestrians, cans and slipstream feel it at its speed
+    /// </summary>
+    /// <param name="flags">What the owner's scooter is doing</param>
+    /// <param name="speed">How fast it's going, in m/s</param>
+    public void ShowRemote(DriveFlags flags, float speed)
+    {
+        FindSparks();
+
+        // BallCollision (pedestrians), CanKicker (cans) and a slipstream behind it read it
+        currentVelocity = speed;
+
+        bool boostStarts = flags.Boosting && !boosting;
+        boosting = flags.Boosting;
+        drifting = flags.Drifting;
+        grounded = flags.Grounded;
+        phasing = flags.Phasing;
+
+        int direction = flags.DriftRight ? 1 : -1;
+        if (flags.DriftTier != driftTier || direction != driftDirection)
+        {
+            driftTier = flags.DriftTier;
+            driftDirection = direction;
+            DriftSparkSet(driftTier);
+        }
+
+        // The boost trail (TrailHandler) grows on each boost
+        if (boostStarts)
+            OnBoostStart?.Invoke();
+
+        // Hidden while its owner's rider is (a respawn), and not in anyone's way
+        if (respawn == null)
+            respawn = sphere.GetComponent<Respawn>();
+        respawn.ShowRemote(flags.Hidden);
+
+        if (playerAnimator.isActiveAndEnabled)
+            playerAnimator.SetFloat(HashReference._speedFloat, RangeMutations.Map_Linear(speed, 0, 30, 0, 10), SPEED_DAMP, Time.deltaTime);
+    }
+
+    /// <summary>
+    /// The drift sparks, in the particle basket. Start finds them; another machine's scooter never starts
+    /// </summary>
+    private void FindSparks()
+    {
+        if (baseSpark != null)
+            return;
+
+        baseSpark = particleBasket.GetChild(0).GetComponent<ParticleManipulator>();
+        wideSpark = particleBasket.GetChild(1).GetComponent<ParticleManipulator>();
+        flare1Spark = particleBasket.GetChild(2).GetComponent<ParticleManipulator>();
+        flare2Spark = particleBasket.GetChild(3).GetComponent<ParticleManipulator>();
+        flare3Spark = particleBasket.GetChild(4).GetComponent<ParticleManipulator>();
+        longSpark = particleBasket.GetChild(5).GetComponent<ParticleManipulator>();
+    }
+
+    /// <summary>
+    /// Who drives this scooter: the controller on this machine unless something else is set. Can change at any time
+    /// </summary>
+    /// <summary>Whether a CPU driver drives this scooter (it earns no achievements for the PC's player)</summary>
+    public bool DrivenByBot { get { return DriveInput is BotDriver; } }
+
+    public IDriveInput DriveInput
+    {
+        get { return driveInput ?? inp; }
+        set
+        {
+            if (listening)
+                StopListening();
+            driveInput = value;
+            if (listening)
+                StartListening();
+        }
+    }
+
+    private void StartListening()
+    {
+        IDriveInput driver = DriveInput;
+        if (driver == null)
+            return;
+
+        driver.DriftButton += DriftFlag;
+        driver.BoostButton += BoostFlag;
+    }
+
+    private void StopListening()
+    {
+        IDriveInput driver = DriveInput;
+        if (driver == null)
+            return;
+
+        driver.DriftButton -= DriftFlag;
+        driver.BoostButton -= BoostFlag;
+    }
+
+    internal void OnDestroy()
+    {
+        if (listening)
+            StopListening();
+        listening = false;
     }
 
     /// <summary>
     /// Standard Start. Just used to get references, get initial values, and subscribe to events
     /// </summary>
-    private void Start()
+    internal void Start()
     {
         pad = PlayerInstantiate.Instance.PlayerGamepads[playerIndex - 1];
         rumble = gameObject.GetComponent<Rumbler>();
+        if (rumble == null)
+            rumble = gameObject.AddComponent<Rumbler>(); // a host's CPU driver has no pad, so nothing shakes, but the calls still land
+        rumble.Pad = pad;
 
         boostTimerMaxTime = boostDuration;
         boostElapsedTime = boostTimerMaxTime;
         boostRechargeTimeSet = boostRechargeTime;
 
         sphereBody = sphere.GetComponent<Rigidbody>();
-        sphereTransform = sphere.GetComponent<Transform>();
         sphereCollider = sphere.GetComponent<Collider>();
 
         pMat = new PhysicMaterial();
@@ -328,23 +479,18 @@ public class BallDriving : MonoBehaviour
         sphereCollider.material = pMat;
 
         startingDrag = sphereBody.drag;
-        //baseFriction = selfPhysicsMaterial.dynamicFriction;
-        //frictionDifference = brakingFriction - baseFriction;
 
-        inp.WestFaceEvent += DriftFlag; //subscribes to WestFaceEvent
-        inp.SouthFaceEvent += BoostFlag; //subscribes to SouthFaceEvent
+        listening = true;
+        StartListening(); // drift on the drift button, boost on the boost button
 
         scaledVelocityMax = accelerationPower * CSV_RATIO;
 
         respawn = sphere.GetComponent<Respawn>(); // get respawn component
         soundPool = GetComponent<SoundPool>();
+        HapticImpacts.AddTo(this, rumble); // hits and landings in the pad
+        WallBounce.AddTo(this); // the Bounce mutator: harder or softer wall hits
 
-        baseSpark = particleBasket.GetChild(0).GetComponent<ParticleManipulator>();
-        wideSpark = particleBasket.GetChild(1).GetComponent<ParticleManipulator>();
-        flare1Spark = particleBasket.GetChild(2).GetComponent<ParticleManipulator>();
-        flare2Spark = particleBasket.GetChild(3).GetComponent<ParticleManipulator>();
-        flare3Spark = particleBasket.GetChild(4).GetComponent<ParticleManipulator>();
-        longSpark = particleBasket.GetChild(5).GetComponent<ParticleManipulator>();
+        FindSparks();
 
         orderHandler.GotHit += SpinOut;
         orderHandler.Clash += BallClash;
@@ -355,26 +501,31 @@ public class BallDriving : MonoBehaviour
     /// </summary>
     private void Update()
     {
-        if(Input.GetKeyDown(KeyCode.B))
+        if(DevTools.GetKeyDown(KeyCode.B))
             ResetBoost();
 
-        transform.position = sphere.transform.position - new Vector3(0, 0.97f, 0); //makes the scooter follow the sphere
+        transform.position = sphere.transform.position - new Vector3(0, SCOOTER_BELOW_BALL, 0); //makes the scooter follow the sphere
 
-        //Assigns drag
-        sphereBody.drag = startingDrag;
+        //Assigns drag (written to the physics body only when it changes)
+        float drag = startingDrag;
         if (forwardGear)
-            sphereBody.drag = startingDrag * (1 + Mathf.Clamp(RangeMutations.Map_Linear(currentVelocity, 0, 20, 1, 0), 0, 1));
+            drag = startingDrag * (1 + Mathf.Clamp(RangeMutations.Map_Linear(currentVelocity, 0, 20, 1, 0), 0, 1));
         if (!grounded)
-            sphereBody.drag = fallingDrag;
+            drag = fallingDrag;
         if (boosting && grounded)
-            sphereBody.drag = boostingDrag;
+            drag = boostingDrag;
+        if (sphereBody.drag != drag)
+            sphereBody.drag = drag;
 
+        // The speed others read (slipstream, pedestrians, cans) follows the ball even while it can't be driven (a spin-out)
+        currentVelocity = sphereBody.velocity.magnitude;
         if (!canDrive)
             return;
 
-        leftStick = inp.LeftStickValue;
-        leftTrig = inp.LeftTriggerValue;
-        rightTrig = inp.RightTriggerValue;
+        IDriveInput driver = DriveInput;
+        leftStick = driver.Steer;
+        leftTrig = driver.Brake;
+        rightTrig = driver.Accelerate;
 
         // checks for playing engine and brake sounds
         if (csv == 0)
@@ -474,18 +625,18 @@ public class BallDriving : MonoBehaviour
 
         //Applies model rotation
         Quaternion intendedRotation = Quaternion.Euler((modelRotateAmount - 90f) * MODEL_TILT_MULTIPLIER * (drifting ? DRIFTING_MODEL_TILT_MULTIPLIER : 1), modelRotateAmount, 0);
-        Quaternion newRotation = Quaternion.Lerp(scooterModel.parent.localRotation, intendedRotation, MODEL_ROTATION_TIME);
+        Quaternion newRotation = Quaternion.Lerp(scooterModel.parent.localRotation, intendedRotation, 1f - Mathf.Exp(-Time.deltaTime / MODEL_ROTATION_TIME));
         scooterModel.parent.localRotation = newRotation;
 
-        //Rotates the control object
-        transform.eulerAngles = Vector3.Lerp(transform.eulerAngles, new Vector3(0, transform.eulerAngles.y + rotationAmount, 0), Time.deltaTime);
+        //Rotates the control object (faster under the Speed mutator, or the turns widen with the speed)
+        transform.rotation = LevelTurn(transform.eulerAngles, rotationAmount * MatchPhysics.TurnScale, Time.deltaTime);
 
         ControlSpeedLines();
 
         // Updates player driving animations
 
         float speedValue = RangeMutations.Map_Linear(currentVelocity, 0, 30, 0, 10);
-        playerAnimator.SetFloat(HashReference._speedFloat, speedValue);
+        playerAnimator.SetFloat(HashReference._speedFloat, speedValue, SPEED_DAMP, Time.deltaTime);
     }
 
     /// <summary>
@@ -503,6 +654,7 @@ public class BallDriving : MonoBehaviour
         {
             sphereBody.velocity *= 0.65f;
             soundPool.PlayMiniBoost();
+            int releasedTier = driftTier;
             switch (driftTier)
             {
                 case 1:
@@ -520,8 +672,8 @@ public class BallDriving : MonoBehaviour
             driftBoostAchieved = false;
             firstFrameDriftBoostFlag = true;
             StartSlowdownImmunity();
-            rumble.EndSuspension(pad);
-            rumble.RumblePulse(pad, 0.3f, 0.65f, 0.3f);
+            rumble.EndHold();
+            rumble.Play(HapticKind.DriftRelease, HapticRules.DriftReleaseScale(releasedTier));
             moveOnTransform = true;
         }
 
@@ -553,6 +705,14 @@ public class BallDriving : MonoBehaviour
         //Applies slow from holding the golden order
         if (orderHandler.HasGoldenOrder)
             totalForce *= goldenOrderMultiplier;
+
+        //Applies slow from carrying Gold Rush's Mother Lode
+        if (orderHandler.CarryingLode)
+            totalForce *= GoldRushRules.LODE_CARRY_FORCE;
+
+        //The Speed mutator (MATCH RULES): everyone's force, and the top speed steering scales by
+        totalForce *= MatchPhysics.SpeedScale * ModeForce;
+        scaledVelocityMax = accelerationPower * MatchPhysics.SpeedScale * ModeForce * CSV_RATIO;
 
         //force ranges from 0 to about ~45-46 at the highest
 
@@ -614,7 +774,7 @@ public class BallDriving : MonoBehaviour
                 insideBuilding = false;
 
                 if(phaseType == PhaseType.OnlyInBuilding)
-                    cameraResizer.SwapCameraRendering(false);
+                    SwapRendering(false);
 
                 soundPool.StopPhaseSound();
             }
@@ -624,12 +784,12 @@ public class BallDriving : MonoBehaviour
                 insideBuilding = false;
 
                 if (phaseType == PhaseType.OnlyInBuilding)
-                    cameraResizer.SwapCameraRendering(false);
+                    SwapRendering(false);
             }
             else if (hit1Success == true && hit2Success == true && insideBuilding == false && boosting)
             {
                 if (phaseType == PhaseType.OnlyInBuilding)
-                    cameraResizer.SwapCameraRendering(true);
+                    SwapRendering(true);
 
                 insideBuilding = true;
 
@@ -693,10 +853,22 @@ public class BallDriving : MonoBehaviour
             scooterNormal.up = Vector3.Lerp(scooterNormal.up, hit.normal, Time.fixedDeltaTime * 10.0f);
             scooterNormal.Rotate(0, transform.eulerAngles.y, 0);
 
-            switch (hit.collider.tag)
+            // CompareTag: reading .tag makes a new string every physics step
+            Collider ground = hit.collider;
+            string groundTag = ground.CompareTag("Speed") ? "Speed" : ground.CompareTag("TouchGrass") ? "TouchGrass"
+                : ground.CompareTag("MovingPlatform") ? "MovingPlatform" : null;
+            switch (groundTag)
             {
                 case "Speed":
                     groundBoostFlag = true;
+                    // One moment per crossing, for the player driving here: a CPU driver has no camera, and another
+                    // machine's scooter doesn't run this at all (RemoteAvatar turns BallDriving off)
+                    if (TouchPad(Time.time) && orbitalCamera != null)
+                    {
+                        PadJolt();
+                        if (soundPool != null)
+                            soundPool.PlayFeedback(FeedbackSounds.PAD, DrivingFeedbackRules.Pitch(currentVelocity));
+                    }
                     try
                     {
                         groundBoostAmount = hit.collider.gameObject.GetComponent<Booster>().SpeedBoostAmount;
@@ -714,26 +886,17 @@ public class BallDriving : MonoBehaviour
                 case "MovingPlatform":
                     if (currentMovingPlatform == null)
                     {
-                        onMovingPlatform = true;
                         currentMovingPlatform = hit.collider.gameObject.GetComponent<MovingPlatform>();
-                        if ((movingPlatformIndex = currentMovingPlatform.AddToScooterList(this)) == -1)
-                        {
-                            #if ENABLEDEBUGLOG
-
-                            #endif
-                        }
-                    }
-                    break;
-
-                default:
-                    if (currentMovingPlatform != null)
-                    {
-                        onMovingPlatform = false;
-                        currentMovingPlatform.RemoveFromScooterList(movingPlatformIndex);
-                        currentMovingPlatform = null;
+                        movingPlatformIndex = currentMovingPlatform != null ? currentMovingPlatform.AddToScooterList(this) : -1;
+                        if (movingPlatformIndex == -1)
+                            currentMovingPlatform = null; // full (or not a platform): it doesn't carry this scooter
                     }
                     break;
             }
+
+            // Off the platform onto anything else (road, a speed pad, grass): it stops carrying the scooter
+            if (currentMovingPlatform != null && groundTag != "MovingPlatform")
+                LeavePlatform();
         }
         else if (!coyoteing && !hasCoyoted && boosting && coyoteTimeCoroutine == null)
         {
@@ -744,10 +907,12 @@ public class BallDriving : MonoBehaviour
         {
             if (Physics.Raycast(scooterNormal.transform.position, Vector3.down, out waterHit, WATERCHECK_DISTANCE))
             {
-                if (waterHit.collider.tag == "Water")
+                if (waterHit.collider.CompareTag("Water"))
                 {
                     respawn.StartRespawnCoroutine();
                     dirtyTerrainRespawn = true;
+                    if (!DrivenByBot) // a bot's fall isn't this PC's player's
+                        FeatSync.Fall();
                 }
             }
         }
@@ -800,7 +965,6 @@ public class BallDriving : MonoBehaviour
     {
         if (!boosting && !reverseGear && grounded)
         {
-            soundPool.PlayDriftSound();
             callToDrift = false;
             drifting = true;
 
@@ -824,29 +988,26 @@ public class BallDriving : MonoBehaviour
         float scaledInput = RangeMutations.Map_Linear(leftStick, -1, 1, driftDirection > 0 ? driftTurnMinimum : driftTurnScalar, driftDirection > 0 ? driftTurnScalar : driftTurnMinimum);
         driftPoints += (2 * Time.deltaTime * (1 - driftBoostMode)) + (Time.deltaTime * scaledInput * driftBoostMode) * 100.0f;
 
-        rumble.SuspendedRumble(pad, 0.0f, 0.07f);
-
         if (driftPoints > driftBoostThreshold) 
         {
             driftTier = 1;
             DriftSparkSet(1);
             soundPool.PlayDriftSpark(0);
-            rumble.SuspendedRumble(pad, 0.0f, 0.1f);
         }
         if (driftPoints > (driftBoostThreshold * 2))
         {
             driftTier = 2;
             DriftSparkSet(2);
-            //soundPool.PlayDriftSpark(1);
-            rumble.SuspendedRumble(pad, 0.02f, 0.13f);
         }
         if (driftPoints > (driftBoostThreshold * 3))
         {
             driftTier = 3;
             DriftSparkSet(3);
-            //soundPool.PlayDriftSpark(2);
-            rumble.SuspendedRumble(pad, 0.04f, 0.16f);
         }
+
+        // A low held rumble, a step up with each tier, until the drift ends (the release pulse: FixedUpdate)
+        HapticRules.DriftHold(driftTier, out float holdLow, out float holdHigh);
+        rumble.Hold(holdLow, holdHigh);
 
         return steeringPower * driftDirection * scaledInput * RangeMutations.Map_SpeedToSteering(currentVelocity, scaledVelocityMax); //scales steering by speed (also prevents turning on the spot)
     }
@@ -857,7 +1018,6 @@ public class BallDriving : MonoBehaviour
     /// <param name="dirty">Whether the drop is dirty</param>
     public void DriftDrop(bool dirty = true)
     {
-        soundPool.StopDriftSound();
         soundPool.StopDriftSpark();
 
         drifting = false;
@@ -866,7 +1026,8 @@ public class BallDriving : MonoBehaviour
         driftTier = dirty ? 0 : driftTier;
 
         DriftSparkSet(0);
-        rumble.EndSuspension(pad);
+        if (rumble != null)
+            rumble.EndHold();
     }
 
     /// <summary>
@@ -956,12 +1117,16 @@ public class BallDriving : MonoBehaviour
     /// <param name="WestFaceState">The state of the south face button, passed by the event</param>
     private void BoostFlag(bool SouthFaceState)
     {
+        // Only the press boosts: the button's release (InputManager sends it too, and bots let go 0.2 s after a press)
+        // must not, or a press made while the boost charged fired late, on letting go once it was ready
+        if (!SouthFaceState)
+            return;
         if (boostAble && !callToDrift && !drifting && !reverseGear && !spinningOut && !isFrozen) //& by Tally Hall
         {
             StartBoostActive();
             OnBoostStart?.Invoke();
 
-            rumble.RumblePulse(pad, 0.45f, 0.9f, 1f);
+            rumble.Play(HapticKind.Boost);
             soundPool.PlayBoostActivate();
         }
     }
@@ -984,15 +1149,15 @@ public class BallDriving : MonoBehaviour
         ToggleCollision(true);
 
         if (phaseType == PhaseType.AtAllTimes)
-            cameraResizer.SwapCameraRendering(true);
+            SwapRendering(true);
 
         //~~~~~~~~~Wheelie~~~~~~~~~~~
         scooterModel.parent.parent.DOComplete();
         scooterModel.parent.parent.localEulerAngles = Vector3.zero;
-        wheelie = scooterModel.parent.parent.DORotate(new Vector3(-WHEELIE_AMOUNT, 0, 0), 0.8f * 1.6f, RotateMode.LocalAxisAdd);
+        wheelie = scooterModel.parent.parent.DORotate(new Vector3(-WHEELIE_AMOUNT, 0, 0), WHEELIE_TIME, RotateMode.LocalAxisAdd);
         wheelie.SetEase(Ease.OutQuint);
         wheelie.SetRelative(true);
-        wheelieEnd = scooterModel.parent.parent.DORotate(new Vector3(WHEELIE_AMOUNT, 0, 0), 0.8f * 1.6f, RotateMode.LocalAxisAdd);
+        wheelieEnd = scooterModel.parent.parent.DORotate(new Vector3(WHEELIE_AMOUNT, 0, 0), WHEELIE_TIME, RotateMode.LocalAxisAdd);
         wheelieEnd.SetEase(Ease.OutBounce);
         wheelieEnd.SetRelative(true);
         mySeq = DOTween.Sequence();
@@ -1035,7 +1200,7 @@ public class BallDriving : MonoBehaviour
         boosting = false;
 
         if (phaseType == PhaseType.AtAllTimes)
-            cameraResizer.SwapCameraRendering(false);
+            SwapRendering(false);
 
         if (wheelie != null && wheelieEnd != null) 
         {
@@ -1093,7 +1258,7 @@ public class BallDriving : MonoBehaviour
         boostElapsedTime = boostTimerMaxTime;
 
         if (phaseType == PhaseType.AtAllTimes)
-            cameraResizer.SwapCameraRendering(false);
+            SwapRendering(false);
 
         boostAble = true;
         boosting = false;
@@ -1211,6 +1376,15 @@ public class BallDriving : MonoBehaviour
     /// Simultaneously rocks the model side to side. Once done, returns the ability to drive.
     /// </summary>
     /// <returns>IEnumerator boilerplate</returns>
+    // This scooter is off its moving platform: the platform stops carrying it
+    void LeavePlatform()
+    {
+        if (currentMovingPlatform != null && movingPlatformIndex >= 0)
+            currentMovingPlatform.RemoveFromScooterList(movingPlatformIndex);
+        currentMovingPlatform = null;
+        movingPlatformIndex = -1;
+    }
+
     private IEnumerator SpinOutTime()
     {
         scooterModel.parent.DOComplete(); //make sure nothing's in the wrong place
@@ -1223,7 +1397,8 @@ public class BallDriving : MonoBehaviour
 
         yield return spinning.WaitForCompletion();
 
-        canDrive = true;
+        // Driving comes back only if nothing else holds it (the results freeze, a respawn)
+        canDrive = !isFrozen && (respawn == null || !respawn.IsRespawning);
         spinningOut = false;
         scooterModel.parent.localEulerAngles = new Vector3(scooterModel.rotation.x, 90, scooterModel.rotation.z); //prevents the model from misaligning
     }
@@ -1239,6 +1414,8 @@ public class BallDriving : MonoBehaviour
 
         Rigidbody opponentBall = opponent.gameObject.GetComponent<BallDriving>().Sphere.GetComponent<Rigidbody>(); //woof
         BounceOff(opponentBall.position, clashForce);
+        if (rumble != null)
+            rumble.Play(HapticKind.Clash);
     }
 
     /// <summary>
@@ -1253,8 +1430,77 @@ public class BallDriving : MonoBehaviour
         difference.y = 0.15f;
         difference.Normalize();
 
-        sphereBody.AddForce(difference * clashForce, ForceMode.Impulse);
+        sphereBody.AddForce(difference * force, ForceMode.Impulse);
         PeterSparker.Instance.CreateImpactFromCollider(sphereCollider, oppositePoint);
+    }
+
+    /// <summary>
+    /// Online: another machine's player bumped this one (OnlineBumps): pushed away from them, as hard as the host says.
+    /// </summary>
+    public void PushFrom(Vector3 bumperPosition, float force)
+    {
+        Vector3 away = sphereBody.position - bumperPosition;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.0001f)
+            return;
+
+        sphereBody.AddForce(away.normalized * force, ForceMode.Impulse);
+        // This player was the one hit: they feel it, by how hard (their own ball felt the touch as a bump: HapticImpacts)
+        if (rumble != null)
+            rumble.Play(HapticKind.BumpVictim, HapticRules.PushScale(force, clashForce));
+    }
+
+    // A steal's camera kick, harder for the player who was robbed (the pad's shakes are HapticRules': Steal, Robbed)
+    const float STEAL_KICK = 3f;
+    const float ROBBED_KICK = 6f;
+
+    /// <summary>
+    /// This player stole an order, or was robbed of one: their pad shakes and their camera kicks (StealCallout). Rumble
+    /// and Reduce motion switch them off (Comfort). A player with no pad or camera here feels nothing
+    /// </summary>
+    public void StealJolt(bool robbed)
+    {
+        if (rumble != null)
+            rumble.Play(robbed ? HapticKind.Robbed : HapticKind.Steal);
+        if (orbitalCamera != null)
+            orbitalCamera.Kick(Comfort.Kick(robbed ? ROBBED_KICK : STEAL_KICK));
+    }
+
+    // The last time the scooter touched a boost pad, and when its latest crossing began (negative: never)
+    float lastPadTouch = -1f;
+    float padCrossedAt = -1f;
+
+    /// <summary>
+    /// The scooter touched a boost pad at this time. True when that began a new crossing (DrivingFeedbackRules), which
+    /// starts the speed line burst; false for every physics step after it while the scooter stays on pads
+    /// </summary>
+    internal bool TouchPad(float now)
+    {
+        bool crossing = DrivingFeedbackRules.NewCrossing(lastPadTouch, now);
+        lastPadTouch = now;
+        if (crossing)
+            padCrossedAt = now;
+        return crossing;
+    }
+
+    /// <summary>Whether a boost pad crossing began lately enough for the speed lines to be at boost strength</summary>
+    internal bool PadBursting(float now)
+    {
+        return DrivingFeedbackRules.Bursting(padCrossedAt, now);
+    }
+
+    /// <summary>The scooter crossed a boost pad: one short, light shake of the pad. Rumble off, or no rumbler: nothing</summary>
+    public void PadJolt()
+    {
+        if (rumble != null)
+            rumble.Play(HapticKind.PadBoost);
+    }
+
+    /// <summary>A rival is boosting straight at this player (RivalWarning): a short, light shake of their pad. Nothing without a rumbler</summary>
+    public void WarnJolt()
+    {
+        if (rumble != null)
+            rumble.Play(HapticKind.Warn);
     }
 
     /// <summary>
@@ -1265,23 +1511,52 @@ public class BallDriving : MonoBehaviour
         if (boosting)
         {
             speedLineValue = 0.8f;
-            speedLinesMain.SetFloat("_SpeedLinesRemap", speedLineValue);
+            SetSpeedLines(speedLineValue);
 
-            StartCoroutine(orbitalCamera.SetFOVAfterTime(orbitalCamera.maxFOV, 0.3f));
+            if (orbitalCamera != null)
+                orbitalCamera.BoostFOV(orbitalCamera.maxFOV);
         }
         else
         {
             float clampedSpeedLineValue = RangeMutations.Map_Linear(currentVelocity, 23, 30, 1, 0.85f);
             clampedSpeedLineValue = Mathf.Clamp(clampedSpeedLineValue, 0.85f, 1f);
 
-            float clampedFOVValue = RangeMutations.Map_Linear(currentVelocity, 30, 40, 60f, orbitalCamera.maxFOV);
-            clampedFOVValue = Mathf.Clamp(clampedFOVValue, 60f, orbitalCamera.maxFOV);
+            // A CPU driver has no view to widen
+            if (orbitalCamera != null)
+            {
+                float clampedFOVValue = RangeMutations.Map_Linear(currentVelocity, 30, 40, 60f, orbitalCamera.maxFOV);
+                clampedFOVValue = Mathf.Clamp(clampedFOVValue, 60f, orbitalCamera.maxFOV);
 
-            orbitalCamera.passInFOV = clampedFOVValue;
+                // Reduce motion keeps the view as it is at any speed (Comfort)
+                orbitalCamera.passInFOV = Comfort.TargetFov(true, clampedFOVValue, 60f);
+            }
 
-            speedLineValue = clampedSpeedLineValue;
-            speedLinesMain.SetFloat("_SpeedLinesRemap", speedLineValue);
+            // Just over a boost pad the lines show at boost strength, though the view stays as the speed has it
+            speedLineValue = PadBursting(Time.time) ? 0.8f : clampedSpeedLineValue;
+            SetSpeedLines(speedLineValue);
         }
+    }
+
+    static readonly int SpeedLinesRemap = Shader.PropertyToID("_SpeedLinesRemap");
+    float shownSpeedLines = float.NaN;
+
+    // The view swaps what it draws while phasing; a CPU driver has no view
+    void SwapRendering(bool phasing)
+    {
+        if (cameraResizer != null)
+            cameraResizer.SwapCameraRendering(phasing);
+    }
+
+    // The speed lines' strength, written to their material only when it changes (every frame otherwise)
+    void SetSpeedLines(float value)
+    {
+        value = Comfort.SpeedLines(value); // none with Reduce motion on
+        if (value == shownSpeedLines)
+            return;
+
+        shownSpeedLines = value;
+        if (speedLinesMain != null) // a CPU driver has no view
+            speedLinesMain.SetFloat(SpeedLinesRemap, value);
     }
 
     /// <summary>
@@ -1325,7 +1600,7 @@ public class BallDriving : MonoBehaviour
             boosting = false;
             wheelying = false;
             if (phaseType == PhaseType.AtAllTimes)
-                cameraResizer.SwapCameraRendering(false);
+                SwapRendering(false);
             
             StartBoostCooldown();
         }
@@ -1348,7 +1623,65 @@ public class BallDriving : MonoBehaviour
     public void SetSpeedLinesMaterial(int playerIndex)
     {
         speedLinesMain = potentialPlayerSpeedLineMaterials[playerIndex - 1];
-        speedLinesMain.SetFloat("_SpeedLinesRemap", speedLineValue);
+        shownSpeedLines = Comfort.SpeedLines(speedLineValue); // a new material: SetSpeedLines writes changes from here
+        speedLinesMain.SetFloat(SpeedLinesRemap, shownSpeedLines);
+    }
+
+    /// <summary>A mode's extra engine for this scooter (Hot Potato's holder: TimedModeRules.POTATO_FORCE), 1 otherwise</summary>
+    internal float ModeForce = 1f;
+
+    /// <summary>
+    /// This scooter's handling as the look-ahead model (ScooterModel) needs it: the serialized values, the match's speed and
+    /// turn scales, and the golden order and Mother Lode slowdowns as they are right now. Safe to call every frame.
+    /// Drag reads 0 before Start() has run (startingDrag is taken from the ball there). BoostRecharge is the live
+    /// boostRechargeTime, which SetBoostModifier already swaps for the hands-full time while an order is held
+    /// </summary>
+    public ScooterTuning Tuning()
+    {
+        float speedScale = MatchPhysics.SpeedScale * ModeForce;
+        float forceScale = speedScale;
+        if (orderHandler != null)
+        {
+            if (orderHandler.HasGoldenOrder)
+                forceScale *= goldenOrderMultiplier;
+            if (orderHandler.CarryingLode)
+                forceScale *= GoldRushRules.LODE_CARRY_FORCE;
+        }
+
+        return new ScooterTuning
+        {
+            AccelerationPower = accelerationPower,
+            SteeringPower = steeringPower,
+            BoostingSteerModifier = boostingSteerModifier,
+            BoostPower = boostPower,
+            BoostDuration = boostDuration,
+            BoostRecharge = boostRechargeTime,
+            DriftTurnScalar = driftTurnScalar,
+            DriftTurnMinimum = driftTurnMinimum,
+            DriftSidewaysScalar = driftSidewaysScalar,
+            DriftBoostThreshold = driftBoostThreshold,
+            DriftBoostMode = driftBoostMode,
+            DriftBoost1 = driftBoost1,
+            DriftBoost2 = driftBoost2,
+            DriftBoost3 = driftBoost3,
+            Drag = startingDrag,
+            BoostingDrag = boostingDrag,
+            SpeedScale = speedScale,
+            ForceScale = forceScale,
+            TurnScale = MatchPhysics.TurnScale,
+        };
+    }
+
+    /// <summary>
+    /// A mode's boost recharge for this scooter: the usual time times share (Hot Potato's holder recharges faster), or the
+    /// usual time again with 1. Re-applied every frame by ModeVisuals, as dropping packages resets it
+    /// </summary>
+    internal void SetModeRecharge(float share)
+    {
+        float currentElapsedTimeRatio = boostElapsedTime / boostTimerMaxTime;
+        boostRechargeTime = boostRechargeTimeSet * share;
+        RechargeSlowed = share > 1f;
+        SetBoostRatio(currentElapsedTimeRatio);
     }
 
     /// <summary>
@@ -1359,6 +1692,7 @@ public class BallDriving : MonoBehaviour
     {
         float currentElapsedTimeRatio = boostElapsedTime / boostTimerMaxTime;
         boostRechargeTime = holdingPackage ? handsFullBoostRechargeTime : boostRechargeTimeSet;
+        RechargeSlowed = holdingPackage;
         SetBoostRatio(currentElapsedTimeRatio);
     }
 
@@ -1370,6 +1704,7 @@ public class BallDriving : MonoBehaviour
     {
         float currentElapsedTimeRatio = boostElapsedTime / boostTimerMaxTime;
         boostRechargeTime = mod;
+        RechargeSlowed = mod > boostRechargeTimeSet;
         SetBoostRatio(currentElapsedTimeRatio);
     }
 
@@ -1427,15 +1762,6 @@ public class BallDriving : MonoBehaviour
         spinOutTimeCoroutine = SpinOutTime();
         StartCoroutine(spinOutTimeCoroutine);
     }
-    private void StopSpinOutTime()
-    {
-        if (spinOutTimeCoroutine != null)
-        {
-            StopCoroutine(spinOutTimeCoroutine);
-            spinOutTimeCoroutine = null;
-        }
-    }
-
     private void StartBrakeCheck()
     {
         brakeCheckCoroutine = BrakeCheck();

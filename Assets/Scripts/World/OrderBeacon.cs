@@ -1,10 +1,7 @@
 using DG.Tweening;
 using System.Collections;
 using System.Collections.Generic;
-using Unity.VisualScripting;
-using UnityEditor;
 using UnityEngine;
-using UnityEngine.UIElements;
 using UnityEngine.VFX;
 
 /// <summary>
@@ -12,7 +9,7 @@ using UnityEngine.VFX;
 /// </summary>
 public class OrderBeacon : MonoBehaviour
 {
-    private Order order; // order the beacon is tracking
+    internal Order order; // order the beacon is tracking
     private bool isPickup = true;
     public bool IsPickup { get { return isPickup; } }
 
@@ -24,12 +21,24 @@ public class OrderBeacon : MonoBehaviour
     [SerializeField] private OrderGhost customer;
 
     [Header("Material Information")]
-    [SerializeField] private VisualEffect beaconFX;
+    [SerializeField] internal VisualEffect beaconFX;
     [Tooltip("The last element in the array is for dropoff beacons.")]
     [SerializeField][ColorUsage(true, true)] private Color[] mainColors;
     [Tooltip("The last element in the array is for dropoff beacons.")]
     [SerializeField][ColorUsage(true, true)] private Color[] subColors;
     private Color cachedMain, cachedSub;
+
+    /// <summary>The beam's main colour at a drop-off (the last of mainColors; white with none set)</summary>
+    internal Color DropoffMainColor { get { return mainColors != null && mainColors.Length > 0 ? mainColors[mainColors.Length - 1] : Color.white; } }
+
+    /// <summary>The beam's second colour at a drop-off (the last of subColors; white with none set)</summary>
+    internal Color DropoffSubColor { get { return subColors != null && subColors.Length > 0 ? subColors[subColors.Length - 1] : Color.white; } }
+
+    /// <summary>The ghost waiting at the drop-off</summary>
+    internal OrderGhost Customer { get { return customer; } }
+
+    /// <summary>The flame on the ground under the beam</summary>
+    internal MeshRenderer Flame { get { return dissolveRend; } }
 
     [Header("Flame Logic")]
     [SerializeField] private MeshRenderer dissolveRend;
@@ -37,10 +46,8 @@ public class OrderBeacon : MonoBehaviour
     [Tooltip("Height offset for the flame. Employ guess and check strategies to fine tune this number.")]
     [SerializeField] private float flameOffset = 0.06f;
 
-    //private Material cachedMat;
-    private bool canInteract;
+    internal bool canInteract;
 
-    private const float REND_HEIGHT = 1.9f; // for calculating the height of the flame
     [SerializeField] private Transform flameChecker;
 
     /// <summary>
@@ -55,7 +62,7 @@ public class OrderBeacon : MonoBehaviour
         this.transform.position = order.transform.position;
 
         // set the color of the dissolve
-        switch(order.Value)
+        switch(order.Look)
         {
             case Constants.OrderValue.Easy:
                 dissolveRend.material.color = flameColors[0];
@@ -108,7 +115,14 @@ public class OrderBeacon : MonoBehaviour
 
         compassMarker.RemoveCompassUIFromAllPlayers();
 
-        order.PlayerHolding.GetComponent<Compass>().AddCompassMarker(compassMarker);
+        // The mark shows this package's own icon and its price, so a carrier of two can tell the drop-offs apart
+        compassMarker.icon = order.Icon != null ? order.Icon : compassMarker.icon;
+        compassMarker.price = OrderFeedbackRules.PriceText(order.Value, order.IsLode, order.Worth);
+
+        // Another machine's scooter has no compass here
+        Compass compass = order.PlayerHolding.GetComponent<Compass>();
+        if (compass != null)
+            compass.AddCompassMarker(compassMarker);
         
         // NOTE: if camera layers change it'll fuck with beacon rendering
         beaconFX.gameObject.layer = order.PlayerHolding.transform.parent.GetComponentInChildren<SphereCollider>().gameObject.layer + 7;
@@ -126,7 +140,6 @@ public class OrderBeacon : MonoBehaviour
 
         compassMarker.RemoveCompassUIFromAllPlayers();
         order.compassMarker.InitalizeCompassUIOnAllPlayers();
-        //meshRenderer.material = cachedMat;
         beaconFX.SetVector4("MainColor", cachedMain);
         beaconFX.SetVector4("SubColor", cachedSub);
 
@@ -134,7 +147,6 @@ public class OrderBeacon : MonoBehaviour
         this.transform.position = order.transform.position;
         this.transform.parent = order.transform;
         ToggleBeaconMesh(true);
-        //meshRenderer.material.color = color;
         isPickup = true;
         order.RemovePlayerHolding();
         beaconFX.gameObject.layer = 28; // reset to render in phase layer
@@ -152,7 +164,7 @@ public class OrderBeacon : MonoBehaviour
 
         if (Physics.Raycast(dissolveRend.transform.position, Vector3.down, out hit, Mathf.Infinity, lm))
         {
-            float diff = hit.distance;// - REND_HEIGHT;
+            float diff = hit.distance;
             dissolveRend.transform.position -= diff * Vector3.up;
             dissolveRend.transform.localPosition += flameOffset * Vector3.up;
         }
@@ -167,7 +179,6 @@ public class OrderBeacon : MonoBehaviour
     public void ToggleBeaconMesh(bool status)
     {
         canInteract = status;
-        //meshRenderer.enabled = status;
         dissolveRend.enabled = status;
         beaconFX.enabled = status;
     }
@@ -190,16 +201,26 @@ public class OrderBeacon : MonoBehaviour
     /// </summary>
     public void EraseBeacon()
     {
-        gameObject.GetComponent<CompassMarker>().RemoveCompassUIFromAllPlayers();
-
-        customer.ThankYouComeAgain();
-        ToggleBeaconMesh(false);
-        gameObject.layer = 0;
+        PutOut();
 
         if (order != null)
         {
             order.EraseOrder();
         }
+    }
+
+    /// <summary>
+    /// The beacon goes out, ready to mark a pickup again, and its customer goes home. Its order isn't touched: EraseBeacon
+    /// erases it too
+    /// </summary>
+    public void PutOut()
+    {
+        gameObject.GetComponent<CompassMarker>().RemoveCompassUIFromAllPlayers();
+
+        customer.transform.parent = OrderManager.Instance.transform; // the beacon moves on without them
+        customer.ThankYouComeAgain();
+        ToggleBeaconMesh(false);
+        gameObject.layer = 0;
         isPickup = true;
     }
 
@@ -207,15 +228,18 @@ public class OrderBeacon : MonoBehaviour
     /// Will execute whenever something enters the beacon's light.
     /// </summary>
     /// <param name="other"></param>
-    private void OnTriggerStay(Collider other)
+    internal void OnTriggerStay(Collider other)
     {
+        // Online, only the host decides pickups and deliveries
+        if (!GameAuthority.IsAuthority)
+            return;
+
         if (!canInteract || !order.CanPickup)
             return;
 
-        if (other.name == "Ball Of Fun")
+        OrderHandler orderHandler = BallHandler(other);
+        if (orderHandler != null)
         {
-            Transform parent = other.transform.parent;
-            OrderHandler orderHandler = parent.GetComponentInChildren<OrderHandler>();
             if (isPickup)
             {
                 if (orderHandler.CanTakeOrder)
@@ -233,5 +257,61 @@ public class OrderBeacon : MonoBehaviour
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Whether a collider is a scooter's ball. Every scooter counts, another machine's too: beacons only act on the host
+    /// (online), which decides every scooter's pickups and deliveries
+    /// </summary>
+    public static bool IsPlayersBall(Collider other)
+    {
+        return IsBall(other);
+    }
+
+    // What each collider that has touched a beacon is: a scooter's ball (with its order handler), or not. Its name is
+    // read once, not every physics step
+    private static readonly Dictionary<Collider, OrderHandler> ballHandlers = new Dictionary<Collider, OrderHandler>();
+    private static readonly HashSet<Collider> notBalls = new HashSet<Collider>();
+
+    private static bool IsBall(Collider other)
+    {
+        if (notBalls.Contains(other))
+            return false;
+        if (ballHandlers.ContainsKey(other))
+            return true;
+
+        // Scenes come and go: don't hold on to the colliders of old ones
+        if (notBalls.Count > 256)
+            notBalls.Clear();
+
+        if (other.name != "Ball Of Fun")
+        {
+            notBalls.Add(other);
+            return false;
+        }
+
+        ballHandlers[other] = null;
+        return true;
+    }
+
+    /// <summary>
+    /// The order handler of the scooter whose ball a collider is, or null when it isn't a scooter's ball
+    /// </summary>
+    private static OrderHandler BallHandler(Collider other)
+    {
+        if (!IsBall(other))
+            return null;
+
+        ballHandlers.TryGetValue(other, out OrderHandler handler);
+        if (handler == null)
+        {
+            if (ballHandlers.Count > 64)
+                ballHandlers.Clear();
+
+            handler = other.transform.parent.GetComponentInChildren<OrderHandler>();
+            ballHandlers[other] = handler;
+        }
+
+        return handler;
     }
 }
