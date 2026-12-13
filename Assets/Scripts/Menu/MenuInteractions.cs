@@ -77,6 +77,47 @@ public class MenuInteractions : MonoBehaviour
         }
         TickFindHold(Time.unscaledDeltaTime);
         TickReadyHold(Time.unscaledDeltaTime);
+        TickSpin(Time.unscaledDeltaTime);
+    }
+
+    ///<summary>
+    /// Turns this player's scooter on its podium (LobbySpin): the right stick or Q / E always, and A / D, the left stick and
+    /// the d-pad where they don't already scroll the sliders (online with the sliders closed). It stands as the podium
+    /// put it (SetAllPlayerSpawn) again whenever the lobby is entered
+    ///</summary>
+    internal void TickSpin(float seconds)
+    {
+        if (curentMenuType != MenuType.PlayerSelect || ballDriving == null || playerInput == null || RulesPanel.Showing != null)
+            return;
+
+        float x = 0f;
+        Gamepad pad = playerInput.GetDevice<Gamepad>();
+        Keyboard keys = playerInput.GetDevice<Keyboard>();
+        bool free = LobbySpin.LeftRightFree(GameAuthority.IsOnline, Switching(), dispatchMenu.Open);
+        if (pad != null)
+        {
+            x += pad.rightStick.x.ReadValue();
+            if (free)
+                x += pad.leftStick.x.ReadValue() + pad.dpad.x.ReadValue();
+        }
+        if (keys != null)
+        {
+            x += (keys.eKey.isPressed ? 1f : 0f) - (keys.qKey.isPressed ? 1f : 0f);
+            if (free)
+                x += (keys.dKey.isPressed || keys.rightArrowKey.isPressed ? 1f : 0f)
+                    - (keys.aKey.isPressed || keys.leftArrowKey.isPressed ? 1f : 0f);
+        }
+
+        float degrees = LobbySpin.Degrees(x, seconds);
+        if (degrees == 0f)
+            return;
+
+        Quaternion turn = Quaternion.AngleAxis(-degrees, Vector3.up);
+        ballDriving.transform.rotation = turn * ballDriving.transform.rotation;
+        // The ball it follows stays under it, as the podium placed them together (PlaceOnPodium)
+        GameObject sphere = ballDriving.Sphere;
+        if (sphere != null)
+            sphere.transform.rotation = turn * sphere.transform.rotation;
     }
 
     ///<summary>
@@ -512,6 +553,11 @@ public class MenuInteractions : MonoBehaviour
     public bool Voted { get; private set; }
 
     ///<summary>
+    /// Whether this player is clocked in (ready): B then reads UNREADY, as it does while a vote to start is cast
+    ///</summary>
+    internal bool ReadiedUp { get { return readiedUp; } }
+
+    ///<summary>
     /// Online: votes to start the queue, or takes the vote back
     ///</summary>
     public void ToggleVote()
@@ -572,6 +618,10 @@ public class MenuInteractions : MonoBehaviour
             case DispatchAction.CloseSliders:
                 RefreshDispatchSliders();
                 ShowOffIfRestyled();
+                PlayDispatchSound(false);
+                break;
+            case DispatchAction.Unvote:
+                ToggleVote();
                 PlayDispatchSound(false);
                 break;
             case DispatchAction.Unready:

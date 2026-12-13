@@ -38,7 +38,9 @@ public class DynamicNumberUI : MonoBehaviour
     public void SetNormalGameplay()
     {
         // Called every frame: the text is rebuilt only when the whole second changes
-        int second = Mathf.FloorToInt(OrderManager.Instance.GameTimer);
+        // Never below 0:00: a client's clock runs on past the end while Kings Crown plays overtime
+        float left = Mathf.Max(0f, OrderManager.Instance.GameTimer);
+        int second = Mathf.FloorToInt(left);
         if (inNormalGameplay && second == shownSecond)
             return;
         inNormalGameplay = true;
@@ -50,7 +52,7 @@ public class DynamicNumberUI : MonoBehaviour
         finalOrderNumber.gameObject.SetActive(false);
         centerText.text = "";
 
-        string timeSpanString = TimerText(OrderManager.Instance.GameTimer);
+        string timeSpanString = TimerText(left);
         if (timer != timeSpanString)
         {
             timer = timeSpanString;
@@ -132,8 +134,44 @@ public class DynamicNumberUI : MonoBehaviour
         }
     }
 
+    // Kings Crown's overtime: a small label under the clock, in the clock's font, while the clock waits at 0:00
+    TextMeshProUGUI overtimeLabel;
+    const float OVERTIME_SIZE = 34f;
+
+    void ShowOvertime(bool on)
+    {
+        if (!on && overtimeLabel == null)
+            return;
+        if (overtimeLabel == null)
+        {
+            GameObject made = new GameObject("Overtime", typeof(RectTransform));
+            made.transform.SetParent(waveTimerDynamic.transform, false);
+            overtimeLabel = made.AddComponent<TextMeshProUGUI>();
+            if (centerText != null)
+            {
+                overtimeLabel.font = centerText.font;
+                overtimeLabel.fontSharedMaterial = centerText.fontSharedMaterial;
+            }
+            overtimeLabel.fontSize = OVERTIME_SIZE;
+            overtimeLabel.alignment = TextAlignmentOptions.Center;
+            overtimeLabel.color = new Color(1f, 0.35f, 0.3f);
+            overtimeLabel.enableWordWrapping = false;
+            overtimeLabel.raycastTarget = false;
+            RectTransform rect = overtimeLabel.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(320f, 50f);
+            rect.anchoredPosition = new Vector2(0f, -70f);
+        }
+        overtimeLabel.gameObject.SetActive(on);
+        if (on)
+            overtimeLabel.text = Loc.Get("hud.overtime");
+    }
+
     private void Update()
     {
+        ShowOvertime(OrderManager.Instance != null && OrderManager.Instance.GameStarted && !OrderManager.Instance.FinalOrderActive
+            && ModeMatch.Current != null && ModeMatch.Current.Overtime);
+
         if (OrderManager.Instance != null)
         {
             if (OrderManager.Instance.GameStarted)

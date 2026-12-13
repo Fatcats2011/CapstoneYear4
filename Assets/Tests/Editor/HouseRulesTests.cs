@@ -12,44 +12,22 @@ namespace DoA.Tests
         public void TearDown()
         {
             HouseRules.Current = HouseRules.Normal;
-            HouseRules.ResetForPlay();
         }
 
+        // Playtest, 2026-12-12: "clears modifiers after game, that should stay unless changed"
         [Test]
-        public void Modifiers_LastOneGame_TheModeAndBotsStay()
+        public void Picks_Persist_ThroughTheMatchTheLobbyAndTheNextLoad()
         {
-            HouseRules.ResetForPlay();
-            HouseRules picked = new HouseRules(MatchLength.Long, false, false, false, GameMode.HotPotato, 5, 150, true, 5);
-            HouseRules.Current = picked;
-
-            Assert.IsFalse(HouseRules.ResetAfterMatch(), "no match yet: the picks stay");
-            Assert.AreEqual(picked, HouseRules.Current);
-
-            HouseRules.MatchBegan();
-            Assert.IsTrue(HouseRules.ResetAfterMatch());
-            Assert.AreEqual(new HouseRules(MatchLength.Normal, true, true, false, GameMode.HotPotato), HouseRules.Current);
-            Assert.IsFalse(HouseRules.ResetAfterMatch(), "only once per match");
-        }
-
-        [Test]
-        public void Saved_Modifiers_DontComeBack_ButTheNextGamesPicksDo()
-        {
-            HouseRules.ResetForPlay();
             GameSettings settings = new GameSettings(5, 5, 1);
-            new HouseRules(MatchLength.Long, true, true, true, GameMode.Infection, 3, 150).Into(settings);
+            HouseRules picked = new HouseRules(MatchLength.Long, false, false, false, GameMode.KingsCrown, 5, 150, false, 5,
+                highGravity: true, bounce: BounceLevel.High);
+            picked.Into(settings);
 
-            HouseRules.LoadSaved(settings);
-            Assert.AreEqual(GameMode.Infection, HouseRules.Current.Mode);
-            Assert.AreEqual(100, HouseRules.Current.SpeedPercent);
+            // The menus load again after a match (the lobby, a rematch, the next game): nothing is put back to normal
+            HouseRules.LoadSaved(GameSettings.Parse(settings.ToText(), new GameSettings(5, 5, 1)));
 
-            HouseRules.PicksSaved();
-            HouseRules.LoadSaved(settings);
-            Assert.AreEqual(150, HouseRules.Current.SpeedPercent, "picked since: the menus loading again keep them");
-
-            HouseRules.MatchBegan();
-            HouseRules.ResetAfterMatch();
-            HouseRules.LoadSaved(settings);
-            Assert.AreEqual(100, HouseRules.Current.SpeedPercent, "that game's over: they don't come back");
+            Assert.AreEqual(picked, HouseRules.Current);
+            Assert.AreEqual(picked, HouseRules.Current.ForMatch(false), "and the next match plays them");
         }
 
         [Test]
@@ -157,6 +135,8 @@ namespace DoA.Tests
             Assert.IsFalse(normal.IsExperimental);
             Assert.AreEqual(1f, normal.SpeedScale);
             Assert.AreEqual(1f, normal.GravityScale);
+            Assert.IsFalse(normal.HighGravity);
+            Assert.AreEqual(BounceLevel.Normal, normal.Bounce);
             Assert.AreEqual(3, normal.WavesPlayed);
         }
 
@@ -284,6 +264,60 @@ namespace DoA.Tests
             Assert.AreEqual(150, rules.SpeedPercent, "nearest speed choice");
             Assert.IsTrue(rules.LowGravity);
             Assert.AreEqual(3, rules.RoundMinutes, "nearest round choice (ties go down)");
+        }
+
+        // Playtest, 2026-12-12: "a high gravity modifier to go with low gravity", "a high and low Bounce"
+        [Test]
+        public void Gravity_LowNormalHigh_AreExclusive()
+        {
+            Assert.AreEqual(0.5f, With(lowGravity: true).GravityScale);
+            Assert.AreEqual(1f, With().GravityScale);
+            HouseRules high = new HouseRules(MatchLength.Normal, true, true, true, GameMode.Standard, 3, 100, false, 3, highGravity: true);
+            Assert.AreEqual(HouseRules.HIGH_GRAVITY, high.GravityScale);
+            Assert.AreEqual(1.6f, high.GravityScale);
+
+            HouseRules both = new HouseRules(MatchLength.Normal, true, true, true, GameMode.Standard, 3, 100, true, 3, highGravity: true);
+            Assert.IsTrue(both.LowGravity);
+            Assert.IsFalse(both.HighGravity, "never both on");
+        }
+
+        [Test]
+        public void HighGravityAndBounce_AreExperimental_AndNamedInTheSummary()
+        {
+            HouseRules rules = new HouseRules(MatchLength.Normal, true, true, true, GameMode.Standard, 3, 100, false, 3,
+                highGravity: true, bounce: BounceLevel.Low);
+
+            Assert.IsTrue(rules.IsExperimental);
+            Assert.AreEqual("HIGH GRAVITY · LOW BOUNCE", rules.Summary);
+            Assert.AreEqual("HIGH BOUNCE", new HouseRules(MatchLength.Normal, true, true, bounce: BounceLevel.High).Summary);
+        }
+
+        [TestCase(false, false, BounceLevel.Normal)]
+        [TestCase(true, false, BounceLevel.Low)]
+        [TestCase(false, true, BounceLevel.High)]
+        public void GravityAndBounce_SurviveTheNetworkAndTheSettingsFile(bool low, bool high, BounceLevel bounce)
+        {
+            HouseRules rules = new HouseRules(MatchLength.Short, true, false, true, GameMode.KingsCrown, 3, 200, low, 5, high, bounce);
+
+            Assert.AreEqual(rules, HouseRules.Unpack(rules.Pack()));
+            GameSettings saved = new GameSettings(3, 4, 1);
+            rules.Into(saved);
+            Assert.AreEqual(rules, HouseRules.From(GameSettings.Parse(saved.ToText(), new GameSettings(5, 6, 1))));
+        }
+
+        [Test]
+        public void Unpack_AnImpossibleBounce_IsNormal()
+        {
+            int packed = HouseRules.Normal.Pack() | 3 << 25;
+            Assert.AreEqual(BounceLevel.Normal, HouseRules.Unpack(packed).Bounce);
+        }
+
+        [Test]
+        public void Settings_GravityAndBounceAreClamped()
+        {
+            HouseRules rules = HouseRules.From(GameSettings.Parse("highgravity=9\nbounce=7", new GameSettings(5, 6, 1)));
+            Assert.IsTrue(rules.HighGravity);
+            Assert.AreEqual(BounceLevel.High, rules.Bounce);
         }
 
         [Test]

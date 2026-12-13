@@ -21,7 +21,7 @@ public static class AwardRules
     };
 
     /// <summary>Each playing seat's award</summary>
-    public static Dictionary<int, Award> Pick(MatchStats stats, IEnumerable<int> seats)
+    public static Dictionary<int, Award> Pick(MatchStats stats, IEnumerable<int> seats, GameMode mode = GameMode.Standard)
     {
         int[] playing = seats.Distinct().OrderBy(seat => seat).ToArray();
         Dictionary<int, Award> awards = new Dictionary<int, Award>();
@@ -31,7 +31,7 @@ public static class AwardRules
         {
             foreach (Award award in PRIORITY)
             {
-                if (TopsAlone(stats, playing, seat, award))
+                if (Fits(mode, award) && TopsAlone(stats, playing, seat, award))
                 {
                     awards[seat] = award;
                     taken.Add(award);
@@ -42,7 +42,7 @@ public static class AwardRules
 
         foreach (Award award in PRIORITY)
         {
-            if (taken.Contains(award))
+            if (taken.Contains(award) || !Fits(mode, award))
                 continue;
             int best = -1;
             foreach (int seat in playing)
@@ -64,6 +64,23 @@ public static class AwardRules
                 awards[seat] = Award.Tourist;
         }
         return awards;
+    }
+
+    /// <summary>
+    /// Whether a mode gives an award: the delivery awards only where there are deliveries (the golden grip only where the
+    /// match ends in the golden round), the steal awards only where players steal
+    /// </summary>
+    public static bool Fits(GameMode mode, Award award)
+    {
+        switch (award)
+        {
+            case Award.GoldenGrip: return mode == GameMode.Standard;
+            case Award.BusyBee:
+            case Award.HighRoller: return ModeRules.HasDeliveries(mode);
+            case Award.Kleptoghost:
+            case Award.Butterfingers: return ModeRules.For(mode, Rule.Steals) != RuleShow.Hidden;
+            default: return true;
+        }
     }
 
     /// <summary>The card's title</summary>

@@ -216,6 +216,12 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
         }
         else if(!finalOrderActive && waveTimer <= 0)
         {
+            // Kings Crown plays on while its holder isn't leading (overtime): the clock waits at 0:00
+            if (ModeReferee.HoldsForOvertime(Time.time))
+            {
+                waveTimer = gameTimer = 0f;
+                return;
+            }
             ResetWave();
             InitWave();
         }
@@ -304,9 +310,6 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
 
         // This match's rules: the host's, or normal in a public lobby (HouseRules)
         HouseRules.Playing = HouseRules.Current.ForMatch(PublicLobby());
-        // A public lobby plays normal: the host's own picks weren't played, so they stay
-        if (!PublicLobby())
-            HouseRules.MatchBegan();
         MatchPhysics.Apply(HouseRules.Playing);
         ModeReferee.Begin(HouseRules.Playing.Mode);
 

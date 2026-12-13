@@ -106,12 +106,16 @@ namespace DoA.Tests
             panel.Step(true);
             Select(panel.RowOf(Rule.Speed) - panel.RowOf(Rule.Waves));
             panel.Step(true);
-            panel.Move(true);
+            panel.Move(true); // Gravity: low is to the left of normal
+            panel.Step(false);
+            panel.Move(true); // Bounce: high is to the right
             panel.Step(true);
 
             Assert.AreEqual(4, HouseRules.Current.Waves);
             Assert.AreEqual(125, HouseRules.Current.SpeedPercent);
             Assert.IsTrue(HouseRules.Current.LowGravity);
+            Assert.IsFalse(HouseRules.Current.HighGravity);
+            Assert.AreEqual(BounceLevel.High, HouseRules.Current.Bounce);
         }
 
         [Test]
@@ -225,10 +229,12 @@ namespace DoA.Tests
 
             panel.Step(true); // to Infection
             Assert.AreEqual("INFECTION", panel.ValueOf(panel.ModeRow));
-            panel.Move(false); // round to the last row: Low Gravity
+            panel.Move(false); // round to the last row: Bounce
+            panel.Move(false); // Gravity
             panel.Step(true);
 
-            Assert.IsTrue(HouseRules.Current.LowGravity);
+            Assert.IsTrue(HouseRules.Current.HighGravity);
+            Assert.IsFalse(HouseRules.Current.LowGravity, "low and high gravity are one row: one at a time");
             Assert.AreEqual(-1, panel.RowOf(Rule.Steals), "Infection has no steals");
         }
 
@@ -263,7 +269,7 @@ namespace DoA.Tests
             Select(2);
 
             Assert.AreEqual(2, panel.PickedRow);
-            for (int row = 0; row <= panel.RowOf(Rule.LowGravity); row++)
+            for (int row = 0; row <= panel.RowOf(Rule.Bounce); row++)
                 Assert.AreEqual(row == 2, panel.Marked(row), "row " + row);
         }
 

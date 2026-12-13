@@ -48,16 +48,5 @@ namespace DoA.Tests
             Assert.AreEqual("<  1920 x 1080  >", ResolutionRules.Label(FULL_HD, false));
             Assert.AreEqual("<  1280 x 720  >   A: apply", ResolutionRules.Label(HD, true));
         }
-
-        [Test]
-        public void Rows_TheScenesRowsInOrder_ThenResolution()
-        {
-            CollectionAssert.AreEqual(
-                new[] { OptionsMenu.OptionSelected.BGM, OptionsMenu.OptionSelected.SFX, OptionsMenu.OptionSelected.FULLSCREEN, OptionsMenu.OptionSelected.RESOLUTION },
-                OptionsMenu.RowsFor(3));
-            CollectionAssert.AreEqual(
-                new[] { OptionsMenu.OptionSelected.BGM, OptionsMenu.OptionSelected.SFX, OptionsMenu.OptionSelected.FULLSCREEN, OptionsMenu.OptionSelected.QUALITY, OptionsMenu.OptionSelected.RESOLUTION },
-                OptionsMenu.RowsFor(4));
-        }
     }
 }

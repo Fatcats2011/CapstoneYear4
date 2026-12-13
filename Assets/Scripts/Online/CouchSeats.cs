@@ -57,6 +57,20 @@ public static class CouchSeats
         return targets;
     }
 
+    /// <summary>
+    /// Whether offline players (the menu player first) are out of place: Local Play seats the first to join as P1, the next
+    /// as P2…, so a player still in the slot an online session gave them (P2 after sitting in seat 2) has to move down
+    /// </summary>
+    public static bool NeedsCompacting(IReadOnlyList<int> localSlots)
+    {
+        for (int i = 0; i < localSlots.Count; i++)
+        {
+            if (localSlots[i] != i)
+                return true;
+        }
+        return false;
+    }
+
     // Whether a player other than the menu player stands in a slot
     static bool Stands(IReadOnlyList<int> localSlots, int slot)
     {

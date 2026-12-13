@@ -19,26 +19,21 @@ namespace DoA.Tests
         }
 
         [Test]
-        public void IntroVolume_FollowsTheSavedMasterAndEffects()
+        public void IntroVolume_FollowsTheSavedEffects_AndIgnoresAMasterFromAnOlderBuild()
         {
             int top = GameSettings.MAX_VOLUME_POSITION;
             GameSettings saved = new GameSettings(top, top, 0, 0);
-            Assert.AreEqual(SplashScreen.FULL_VOLUME, SplashScreen.IntroVolume(saved.ToText()), 0.0001f, "both at the top");
+            Assert.AreEqual(SplashScreen.FULL_VOLUME, SplashScreen.IntroVolume(saved.ToText()), 0.0001f, "Effects at the top");
 
             saved.sfxPosition = top - 1;
             Assert.Less(SplashScreen.IntroVolume(saved.ToText()), SplashScreen.FULL_VOLUME, "90% Effects is quieter than 100%");
             saved.sfxPosition = top;
 
-            saved.masterPosition = 0;
-            Assert.AreEqual(0f, SplashScreen.IntroVolume(saved.ToText()), 0.0001f, "Master at nothing");
+            saved.masterPosition = 0; // there is no Master row any more: the game plays at full
+            Assert.AreEqual(SplashScreen.FULL_VOLUME, SplashScreen.IntroVolume(saved.ToText()), 0.0001f, "Master isn't heard");
 
-            saved.masterPosition = GameSettings.MAX_MASTER_POSITION;
             saved.sfxPosition = 0;
             Assert.AreEqual(0f, SplashScreen.IntroVolume(saved.ToText()), 0.0001f, "Effects at nothing");
-
-            saved.masterPosition = GameSettings.MAX_MASTER_POSITION / 2;
-            saved.sfxPosition = top;
-            Assert.AreEqual(SplashScreen.FULL_VOLUME * 0.5f, SplashScreen.IntroVolume(saved.ToText()), 0.0001f, "Master at half");
         }
 
         [Test]

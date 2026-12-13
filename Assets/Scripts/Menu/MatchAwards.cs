@@ -169,7 +169,7 @@ public class MatchAwards : MonoBehaviour
     internal void Results(IEnumerable<int> seats)
     {
         if (GameAuthority.IsAuthority)
-            AwardSync.Decide(AwardBoard.From(stats, seats, money));
+            AwardSync.Decide(AwardBoard.From(stats, seats, money, HouseRules.Playing.Mode));
     }
 
     /// <summary>A new match: nothing counted, no awards</summary>

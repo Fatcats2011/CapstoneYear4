@@ -9,9 +9,10 @@ using UnityEngine.TestTools;
 namespace DoA.Tests
 {
     /// <summary>
-    /// The Options pages in the real menu scene: the shoulders turn from the drawn GENERAL page to DISPLAY, AUDIO and
-    /// ACCESSIBILITY and round again, each page shows only its own rows, a row's change applies at once (VSync off
-    /// un-dims Frame cap), and leaving goes back to GENERAL. Enters Play Mode (about 10 s)
+    /// The Options pages in the real menu scene: the shoulders turn from GENERAL (Language, Units) to DISPLAY (Fullscreen
+    /// and Resolution first), AUDIO (Music, Effects) and ACCESSIBILITY and round again, each page shows only its own
+    /// rows, a row's change applies at once (VSync off un-dims Frame cap), and leaving goes back to GENERAL. Enters Play
+    /// Mode (about 10 s)
     /// </summary>
     public class OptionsPagesMenuTests
     {
@@ -61,14 +62,15 @@ namespace DoA.Tests
 
             OptionsMenu options = OptionsMenu.Instance;
             Assert.AreEqual("en", Loc.Language);
-            Assert.IsNotNull(options.LanguageRow, "the row was built");
-            options.ScrollMenuUpDown(false); // up from the top: LANGUAGE, the last row
-            Assert.AreEqual(OptionsMenu.OptionSelected.LANGUAGE, options.optionSelected);
+            Assert.AreEqual(0, options.Book.Page, "Options opens on GENERAL");
+            OptionRow languageRow = options.RowsOn(0)[0];
+            Assert.AreEqual("LANGUAGE", languageRow.LabelText, "the top row");
+            Assert.AreSame(languageRow.Setting, options.Book.Selected);
 
             options.ScrollMenuLeftRight(true);
 
             Assert.AreEqual("fr", Loc.Language);
-            Assert.AreEqual("FRANÇAIS", options.LanguageRow.Value.text);
+            Assert.AreEqual("FRANÇAIS", languageRow.Value.text);
             StringAssert.Contains("language=fr", File.ReadAllText(SettingsFile), "saved at once");
             bool frenchWord = false;
             foreach (DrawnWord word in Object.FindObjectsOfType<DrawnWord>(true))
@@ -82,9 +84,58 @@ namespace DoA.Tests
         }
 
         [UnityTest]
+        public IEnumerator Pages_GeneralHoldsLanguageAndUnits_DisplayHoldsFullscreenAndResolution()
+        {
+            File.WriteAllText(SettingsFile, "fullscreen=0\n");
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            float deadline = Time.realtimeSinceStartup + 60;
+            while ((GameManager.Instance == null || GameManager.Instance.MainState != GameState.Menu) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            yield return null;
+
+            OptionsMenu options = OptionsMenu.Instance;
+            CollectionAssert.AreEqual(new[] { "LANGUAGE", "UNITS" }, System.Linq.Enumerable.Select(options.RowsOn(0), row => row.LabelText));
+            CollectionAssert.AreEqual(new[] { "FULLSCREEN", "RESOLUTION", "FULLSCREEN STYLE" },
+                System.Linq.Enumerable.Take(System.Linq.Enumerable.Select(options.RowsOn(1), row => row.LabelText), 3));
+            Assert.AreEqual("OFF", options.RowsOn(1)[0].Value.text);
+
+            // Local positions: the canvas is at scale 0 until it draws. Rows run down the page at one spacing
+            for (int page = 0; page < 2; page++)
+            {
+                for (int i = 1; i < options.RowsOn(page).Count; i++)
+                {
+                    float gap = ((RectTransform)options.RowsOn(page)[i - 1].transform).anchoredPosition.y - ((RectTransform)options.RowsOn(page)[i].transform).anchoredPosition.y;
+                    Assert.AreEqual(ResolutionRow.ROW_SPACING, gap, 0.01f, "page " + page + " row " + i);
+                }
+            }
+            Assert.AreEqual(((RectTransform)options.RowsOn(0)[0].transform).anchoredPosition, ((RectTransform)options.RowsOn(1)[0].transform).anchoredPosition, "every page starts at the same spot");
+
+            // The scene's own rows stay hidden: only the built pages show
+            Assert.IsTrue(options.RowsOn(0)[0].gameObject.activeInHierarchy);
+            Assert.IsFalse(options.RowsOn(1)[0].gameObject.activeInHierarchy, "DISPLAY shows once turned to");
+            Assert.IsFalse(options.RowsOn(0)[0].transform.parent.parent.Find("Positions").gameObject.activeSelf, "the drawn rows are hidden");
+
+            // Up and down wrap on GENERAL: two rows
+            options.ScrollMenuUpDown(true);
+            Assert.AreEqual("UNITS", options.Book.Selected.Label);
+            options.ScrollMenuUpDown(true);
+            Assert.AreEqual("LANGUAGE", options.Book.Selected.Label);
+
+            // Units: GENERAL's, changed at once
+            options.ScrollMenuUpDown(true);
+            options.ScrollMenuLeftRight(true);
+            Assert.IsTrue(Units.Imperial);
+            StringAssert.Contains("units=1", File.ReadAllText(SettingsFile));
+            options.ScrollMenuLeftRight(false);
+            Assert.IsFalse(Units.Imperial);
+        }
+
+        [UnityTest]
         public IEnumerator Options_ThePagesTurn_AndTheirRowsWork()
         {
-            File.WriteAllText(SettingsFile, "vsync=1\nframecap=0\nreducemotion=0\n");
+            File.WriteAllText(SettingsFile, "vsync=1\nframecap=0\nreducemotion=0\nmaster=2\n");
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
             LogAssert.ignoreFailingMessages = true;
@@ -97,32 +148,34 @@ namespace DoA.Tests
             OptionsMenu options = OptionsMenu.Instance;
             Assert.IsNotNull(options.Book, "the pages were built");
             Assert.AreEqual(5, options.Book.Pages.Count);
-            GameObject drawnRow = options.ResolutionRow.gameObject;
+            GameObject generalRow = options.RowsOn(0)[0].gameObject;
 
-            // Music and Effects are on AUDIO, not GENERAL (playtest, 2026-10-24): GENERAL starts at Fullscreen
-            Assert.AreEqual(OptionsMenu.OptionSelected.FULLSCREEN, options.optionSelected);
+            // Music and Effects are on AUDIO, not GENERAL (playtest, 2026-10-24), and there's no Master row (2026-12-12):
+            // a low master saved by an older build leaves the game at full volume
+            Assert.AreEqual(0, options.Book.Page);
             Assert.AreEqual("AUDIO", options.Book.Pages[2].Name);
-            CollectionAssert.AreEqual(new[] { "MASTER", "MUSIC", "EFFECTS", "IN THE BACKGROUND" },
+            CollectionAssert.AreEqual(new[] { "MUSIC", "EFFECTS", "IN THE BACKGROUND" },
                 System.Linq.Enumerable.Select(options.RowsOn(2), row => row.LabelText));
+            Assert.AreEqual(1f, AudioListener.volume, 0.0001f, "master=2 in the file is ignored");
 
             options.TurnPage(true);
             Assert.AreEqual("DISPLAY", options.Book.Current.Name);
-            Assert.AreEqual(6, options.RowsOn(1).Count); // ... Split screen, Units
+            Assert.AreEqual(7, options.RowsOn(1).Count); // Fullscreen, Resolution, ... Split screen
             Assert.IsTrue(options.RowsOn(1)[0].gameObject.activeInHierarchy, "DISPLAY's rows show");
-            Assert.IsFalse(drawnRow.activeInHierarchy, "GENERAL's rows hide");
+            Assert.IsFalse(generalRow.activeInHierarchy, "GENERAL's rows hide");
 
             // VSync is on, so Frame cap is dimmed and doesn't change
-            OptionRow frameCap = options.RowsOn(1)[2];
+            OptionRow frameCap = options.RowsOn(1)[4];
             Assert.AreEqual("FRAME CAP", frameCap.LabelText);
-            options.ScrollMenuUpDown(true);
-            options.ScrollMenuUpDown(true);
+            for (int i = 0; i < 4; i++)
+                options.ScrollMenuUpDown(true);
             options.ScrollMenuLeftRight(true);
             Assert.AreEqual("OFF", frameCap.Value.text, "dimmed while VSync is on");
 
             // VSync off: Frame cap works
             options.ScrollMenuUpDown(false);
             options.ScrollMenuLeftRight(false);
-            Assert.AreEqual("OFF", options.RowsOn(1)[1].Value.text, "VSync off");
+            Assert.AreEqual("OFF", options.RowsOn(1)[3].Value.text, "VSync off");
             options.ScrollMenuUpDown(true);
             options.ScrollMenuLeftRight(true);
             Assert.AreEqual("30", frameCap.Value.text);
@@ -139,7 +192,7 @@ namespace DoA.Tests
 
             options.ExitMenu();
             Assert.AreEqual(0, options.Book.Page, "back to GENERAL");
-            Assert.IsTrue(drawnRow.activeInHierarchy);
+            Assert.IsTrue(generalRow.activeInHierarchy);
             StringAssert.Contains("framecap=30", File.ReadAllText(SettingsFile));
             StringAssert.Contains("reducemotion=1", File.ReadAllText(SettingsFile));
 

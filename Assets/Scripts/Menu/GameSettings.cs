@@ -72,6 +72,10 @@ public class GameSettings
     public int speed = HouseRules.DEFAULT_SPEED;
     /// <summary>1: half gravity</summary>
     public int lowGravity = 0;
+    /// <summary>1: 1.6 times gravity (never with lowGravity)</summary>
+    public int highGravity = 0;
+    /// <summary>BounceLevel: 0 low, 1 normal, 2 high: how hard players bounce off walls</summary>
+    public int bounce = (int)BounceLevel.Normal;
     /// <summary>Minutes of a match without waves (HouseRules.RoundChoices)</summary>
     public int roundMinutes = HouseRules.DEFAULT_ROUND;
 
@@ -103,6 +107,7 @@ public class GameSettings
             + $"rumble={rumble}\nrumblestrength={rumbleStrength}\ncolourblind={colourblind}\ntextsize={textSize}\n"
             + $"length={matchLength}\nsteals={steals}\ngolden={goldenOrder}\nbots={bots}\n"
             + $"mode={mode}\nwaves={waves}\nspeed={speed}\nlowgravity={lowGravity}\nround={roundMinutes}\n"
+            + $"highgravity={highGravity}\nbounce={bounce}\n"
             + $"language={language}\n" + $"hints={hintsSeen}\n" + $"onlineMatches={onlineMatches}\n";
     }
 
@@ -166,6 +171,8 @@ public class GameSettings
         copy.waves = waves;
         copy.speed = speed;
         copy.lowGravity = lowGravity;
+        copy.highGravity = highGravity;
+        copy.bounce = bounce;
         copy.roundMinutes = roundMinutes;
         copy.language = language;
         copy.hintsSeen = hintsSeen;
@@ -284,6 +291,12 @@ public class GameSettings
                     break;
                 case "lowgravity":
                     settings.lowGravity = Mathf.Clamp(value, 0, 1);
+                    break;
+                case "highgravity":
+                    settings.highGravity = Mathf.Clamp(value, 0, 1);
+                    break;
+                case "bounce":
+                    settings.bounce = Mathf.Clamp(value, (int)BounceLevel.Low, (int)BounceLevel.High);
                     break;
                 case "round":
                     settings.roundMinutes = HouseRules.Nearest(HouseRules.RoundChoices, value);

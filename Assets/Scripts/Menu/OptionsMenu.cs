@@ -15,73 +15,70 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
 
     [Header("BGM Info")]
     [SerializeField] GameObject bgmSelector;
-    [SerializeField] GameObject[] bgmSelectorPositions;
     [SerializeField] float bgmValue;
     [SerializeField] int bgmPosition;
 
     [Header("SFX Info")]
     [SerializeField] GameObject sfxSelector;
-    [SerializeField] GameObject[] sfxSelectorPositions;
     [SerializeField] float sfxValue;
     [SerializeField] int sfxPosition;
 
     [Header("Fullscreen Info")]
-    [SerializeField] GameObject fullscreenSelector;
-    [SerializeField] GameObject[] fullscreenSelectorPositions;
     [SerializeField] int fullscreenPosition;
 
-    [Header("Graphics Quality Info")]
-    [Tooltip("Optional row: until the options screen has a Quality row, quality stays at its saved or default level")]
-    [SerializeField] GameObject qualitySelector;
-    [SerializeField] GameObject[] qualitySelectorPositions = new GameObject[0];
     int qualityPosition;
-
-    bool QualityRowExists => qualitySelector != null && qualitySelectorPositions != null && qualitySelectorPositions.Length >= GraphicsQuality.LEVEL_COUNT;
-
-    public enum OptionSelected
-    {
-        BGM = 0,
-        SFX = 1,
-        FULLSCREEN = 2,
-        QUALITY = 3,
-        RESOLUTION = 4,
-        LANGUAGE = 5
-    }
-    public OptionSelected optionSelected;
-
-    // What each selector spot is: the scene's rows in OptionSelected's order, then the Resolution row code adds (RowsFor)
-    List<OptionSelected> rows;
-    OptionSelected firstRow = OptionSelected.BGM; // GENERAL's first drawn row: Fullscreen once Music and Effects move to AUDIO
-    ResolutionRow resolutionRow;
-
-    /// <summary>The Resolution row code added (null until Start)</summary>
-    internal ResolutionRow ResolutionRow => resolutionRow;
 
     [Header("Selector Objects")]
     [SerializeField] GameObject selector;
+    [Tooltip("The drawn rows: only their spot is used now (every page is built by code, and the drawn rows stay hidden)")]
     [SerializeField] GameObject[] selectorObjects;
-    int selectorPos;
     [SerializeField] MainMenu menu;
 
     SoundManager soundManager;
     GameSettings current; // the settings loaded or saved last, display keys included
 
-    // The pages after GENERAL (the drawn screen), built by code, turned with the shoulders. See
+    // Every page, GENERAL first, is built by code and turned with the shoulders. See
     // docs/superpowers/specs/2026-10-24-options-pages-design.md
     const float HEADER_BELOW_TOP = 72f;
     const float HEADER_RIGHT = 150f; // clear of the logo in the top left
+    const float FLAG_X = 1045f; // the language flag, right of the value and clear of the longest name
+    const float FLAG_HEIGHT = 44f;
     static readonly int[] FRAME_CAPS = { 0, 30, 60, 120, 144, 165, 240 };
     OptionsBook book;
-    readonly List<List<OptionRow>> pageRows = new List<List<OptionRow>>();
+    readonly List<List<OptionRow>> pageRows = new List<List<OptionRow>>(); // by page, GENERAL first
     readonly List<GameObject> pageObjects = new List<GameObject>();
     OptionsPageHeader header;
-    readonly List<GameObject> drawnPage = new List<GameObject>(); // GENERAL's rows, their selectors and Resolution
 
     /// <summary>The pages (null until Start)</summary>
     internal OptionsBook Book => book;
 
     OptionSetting controlsRow;
     ControlsPanel controls;
+
+    // The display rows wait for A: stepping only changes what they show, A applies it and asks to keep it
+    OptionSetting fullscreenSetting;
+    OptionSetting resolutionSetting;
+    List<ScreenSize> sizes;
+    int appliedFullscreen;
+    int appliedSize;
+    DisplayKeepPrompt prompt;
+    float lastDisplayApply = float.NegativeInfinity;
+    int undoFullscreen, undoSize, undoWidth, undoHeight;
+
+    /// <summary>The FULLSCREEN row (null until Start)</summary>
+    internal OptionSetting FullscreenRowSetting => fullscreenSetting;
+
+    /// <summary>The RESOLUTION row (null until Start)</summary>
+    internal OptionSetting ResolutionRowSetting => resolutionSetting;
+
+    /// <summary>The sizes the Resolution row steps through, by its values</summary>
+    internal IReadOnlyList<ScreenSize> Sizes => sizes;
+
+    /// <summary>The "Keep these settings?" prompt (null until Start)</summary>
+    internal DisplayKeepPrompt KeepPrompt => prompt;
+
+    /// <summary>Whether the keep prompt is up: it takes the menu's buttons</summary>
+    bool PromptUp => prompt != null && prompt.IsOpen;
 
     /// <summary>Whoever works the Options menu now (MenuInteractions), whose controls the Controls page changes</summary>
     internal PlayerInput Owner;
@@ -90,7 +87,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
     internal ControlsPanel Controls => controls != null && controls.IsOpen ? controls : null;
 
     /// <summary>Whether the selector is on the row that opens the Controls panel</summary>
-    internal bool OnControlsRow => OnCodePage && book.Selected == controlsRow;
+    internal bool OnControlsRow => book != null && book.Selected == controlsRow;
 
     // The Controls panel, as a pause menu opens it, for whoever works this menu. The page behind it hides while it's up
     void OpenControls()
@@ -100,7 +97,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         if (controls == null)
             controls = ControlsPanel.Build((RectTransform)pageObjects[0].transform.parent, null);
         PauseMenu.OpenControlsFor(controls, Owner);
-        pageObjects[book.Page - 1].SetActive(false);
+        pageObjects[book.Page].SetActive(false);
         if (selector != null)
             selector.SetActive(false);
     }
@@ -112,36 +109,37 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         ShowPage();
     }
 
-    /// <summary>The code-built rows on a page (none on GENERAL)</summary>
-    internal IReadOnlyList<OptionRow> RowsOn(int page) => page > 0 && page <= pageRows.Count ? pageRows[page - 1] : new List<OptionRow>();
+    /// <summary>The code-built rows on a page, GENERAL being 0</summary>
+    internal IReadOnlyList<OptionRow> RowsOn(int page) => page >= 0 && page < pageRows.Count ? pageRows[page] : new List<OptionRow>();
 
     private void Start()
     {
         soundManager = SoundManager.Instance;
         LoadOptions();
-        MoveVolumesOffGeneral();
-        AddResolutionRow();
-        AddLanguageRow();
         BuildPages();
     }
 
-    // DISPLAY, AUDIO and ACCESSIBILITY: rows at the drawn rows' spacing, in the screen's font, hidden until turned to
+    // GENERAL, DISPLAY, AUDIO, ACCESSIBILITY and CONTROLS: rows at the drawn rows' spacing, in the screen's font. The
+    // scene's drawn rows (Music and Effects sliders, Fullscreen) stay hidden: their rows are built here, GENERAL's too
     void BuildPages()
     {
         if (selectorObjects == null || selectorObjects.Length == 0 || !(selectorObjects[0].transform is RectTransform firstRow)
+            || !(selectorObjects[selectorObjects.Length - 1].transform is RectTransform lastRow)
             || !(firstRow.parent is RectTransform positions) || !(positions.parent is RectTransform screen))
             return;
 
+        OptionSetting language = LanguageSetting();
         book = new OptionsBook(
-            OptionsPage.Keyed("options.page.general"),
-            OptionsPage.Keyed("options.page.display", FullscreenStyleSetting(), VSyncSetting(), FrameCapSetting(), QualitySetting(), SplitScreenSetting(), UnitsSetting()),
-            OptionsPage.Keyed("options.page.audio", MasterSetting(), MusicSetting(), EffectsSetting(), BackgroundSetting()),
+            OptionsPage.Keyed("options.page.general", language, UnitsSetting()),
+            OptionsPage.Keyed("options.page.display", FullscreenSetting(), ResolutionSetting(), FullscreenStyleSetting(), VSyncSetting(), FrameCapSetting(), QualitySetting(), SplitScreenSetting()),
+            OptionsPage.Keyed("options.page.audio", MusicSetting(), EffectsSetting(), BackgroundSetting()),
             OptionsPage.Keyed("options.page.accessibility", ReduceMotionSetting(), RumbleSetting(), ColourblindSetting(), TextSizeSetting()),
             OptionsPage.Keyed("pause.controls", controlsRow = new OptionSetting("options.controls.open", new[] { 0 }, choice => ">", 0) { LabelKey = "options.controls.open" }));
 
         TMP_Text style = positions.GetComponentInChildren<TMP_Text>(true);
-        float rowX = resolutionRow != null ? ((RectTransform)resolutionRow.transform).anchoredPosition.x : firstRow.anchoredPosition.x;
-        for (int page = 1; page < book.Pages.Count; page++)
+        float rowX = lastRow.anchoredPosition.x;
+        float topY = firstRow.anchoredPosition.y;
+        for (int page = 0; page < book.Pages.Count; page++)
         {
             GameObject holder = new GameObject("Page " + book.Pages[page].Name, typeof(RectTransform));
             RectTransform rect = holder.GetComponent<RectTransform>();
@@ -155,22 +153,43 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
             List<OptionRow> rowsHere = new List<OptionRow>();
             IReadOnlyList<OptionSetting> settings = book.Pages[page].Settings;
             for (int i = 0; i < settings.Count; i++)
-                rowsHere.Add(OptionRow.Create(rect, style, settings[i], new Vector2(rowX, firstRow.anchoredPosition.y - i * ResolutionRow.ROW_SPACING)));
+            {
+                OptionRow row = OptionRow.Create(rect, style, settings[i], new Vector2(rowX, topY - i * ResolutionRow.ROW_SPACING));
+                if (settings[i] == language)
+                    LanguageFlag.Create((RectTransform)row.transform, new Vector2(0.5f, 0.5f), new Vector2(FLAG_X, 0f), FLAG_HEIGHT);
+                rowsHere.Add(row);
+            }
             OptionRow.AlignColumn(rowsHere);
             pageRows.Add(rowsHere);
             pageObjects.Add(holder);
-            holder.SetActive(false);
+            holder.SetActive(page == 0);
         }
 
-        drawnPage.Add(positions.gameObject);
-        if (bgmSelector != null && bgmSelector.transform.parent != null && bgmSelector.transform.parent != screen)
-            drawnPage.Add(bgmSelector.transform.parent.gameObject);
+        HideDrawnRows(positions, screen);
+        prompt = DisplayKeepPrompt.Create(screen, style);
+        prompt.Kept += OnDisplayKept;
+        prompt.Reverted += OnDisplayReverted;
 
         string[] names = new string[book.Pages.Count];
         for (int i = 0; i < names.Length; i++)
             names[i] = book.Pages[i].Name;
         header = OptionsPageHeader.Create(screen, style, names, HEADER_BELOW_TOP, HEADER_RIGHT);
         Loc.Changed += OnLanguage;
+    }
+
+    // The scene's drawn rows and sliders: the built pages replace them
+    void HideDrawnRows(RectTransform positions, RectTransform screen)
+    {
+        positions.gameObject.SetActive(false);
+        foreach (GameObject slider in new[] { bgmSelector, sfxSelector })
+        {
+            if (slider == null)
+                continue;
+            slider.SetActive(false);
+            Transform holder = slider.transform.parent;
+            if (holder != null && holder != screen && holder != positions)
+                holder.gameObject.SetActive(false);
+        }
     }
 
     // The language changed: the page names and every built row show it
@@ -189,13 +208,62 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
                 row.Refresh();
             OptionRow.AlignColumn(rowsHere); // a translation's labels can be far longer
         }
-        if (languageRow != null)
-            languageRow.Refresh();
     }
 
     void OnDestroy()
     {
         Loc.Changed -= OnLanguage;
+    }
+
+    // GENERAL's LANGUAGE row, with the flag of the language spoken: left and right change the game's language at once,
+    // saved at once (docs/superpowers/specs/2026-10-24-localization-design.md)
+    OptionSetting LanguageSetting()
+    {
+        int[] languages = new int[LocaleCodes.All.Length];
+        for (int i = 0; i < languages.Length; i++)
+            languages[i] = i;
+        OptionSetting setting = new OptionSetting("LANGUAGE", languages, i => LanguageRules.Name(LocaleCodes.All[i]),
+            Mathf.Max(0, System.Array.IndexOf(LocaleCodes.All, Loc.Language))) { LabelKey = "options.language" };
+        setting.Changed += i =>
+        {
+            current.language = LocaleCodes.All[i];
+            Loc.SetLanguage(current.language);
+        };
+        return setting;
+    }
+
+    // DISPLAY's FULLSCREEN and RESOLUTION: stepping only changes what they show, with A to apply it. A change that
+    // applied on every step could be spammed into breaking the window (playtest, 2026-12-12)
+    string WaitingForA(bool waiting)
+    {
+        return waiting ? "   " + Loc.Get("options.resolution.apply", GlyphRules.HintName("south")) : "";
+    }
+
+    OptionSetting FullscreenSetting()
+    {
+        appliedFullscreen = current.fullscreenPosition;
+        fullscreenSetting = new OptionSetting("FULLSCREEN", new[] { 0, 1 },
+            choice => Loc.Get(choice == 1 ? "word.on" : "word.off") + WaitingForA(choice != appliedFullscreen), appliedFullscreen) { LabelKey = "word.fullscreen" };
+        return fullscreenSetting;
+    }
+
+    OptionSetting ResolutionSetting()
+    {
+        List<ScreenSize> listed = new List<ScreenSize>();
+        foreach (Resolution resolution in Screen.resolutions)
+            listed.Add(new ScreenSize(resolution.width, resolution.height));
+        ScreenSize now = new ScreenSize(Screen.width, Screen.height);
+        sizes = ResolutionRules.Choices(listed);
+        if (sizes.Count == 0)
+            sizes.Add(now);
+        appliedSize = ResolutionRules.StartIndex(sizes, new ScreenSize(current.width, current.height), now);
+
+        int[] indexes = new int[sizes.Count];
+        for (int i = 0; i < indexes.Length; i++)
+            indexes[i] = i;
+        resolutionSetting = new OptionSetting("RESOLUTION", indexes, index => ResolutionRules.Label(sizes[index], index != appliedSize), appliedSize)
+        { LabelKey = "options.resolution" };
+        return resolutionSetting;
     }
 
     OptionSetting FullscreenStyleSetting()
@@ -242,16 +310,6 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
             if (PlayerInstantiate.Instance != null)
                 PlayerInstantiate.Instance.RefreshCameraRects();
         };
-        return setting;
-    }
-
-    OptionSetting MasterSetting()
-    {
-        int[] steps = new int[GameSettings.MAX_MASTER_POSITION + 1];
-        for (int i = 0; i < steps.Length; i++)
-            steps[i] = i;
-        OptionSetting setting = new OptionSetting("MASTER", steps, step => step * 10 + "%", current.masterPosition) { LabelKey = "options.master" };
-        setting.Changed += value => { current.masterPosition = value; ApplyVolume(); };
         return setting;
     }
 
@@ -313,50 +371,6 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         return VolumePercent(position, volumeValues.Length);
     }
 
-    // Music and Effects live on AUDIO (playtest, 2026-10-24: audio settings weren't under Audio). GENERAL's drawn sliders
-    // hide, and Fullscreen (with Resolution and Language, built under it) moves up into their place
-    void MoveVolumesOffGeneral()
-    {
-        if (selectorObjects == null || selectorObjects.Length < 3 || bgmSelector == null || sfxSelector == null)
-            return;
-
-        Transform music = selectorObjects[0].transform, effects = selectorObjects[1].transform;
-        // In local units: the canvas is saved at scale 0 and only scaled once it draws, so world distances are 0 at Start.
-        // The rows' holder (Positions) and the sliders' (Audio Sliders) share the canvas at scale 1
-        Vector3 up = Vector3.up * (music.localPosition.y - selectorObjects[2].transform.localPosition.y);
-
-        music.gameObject.SetActive(false);
-        effects.gameObject.SetActive(false);
-        bgmSelector.SetActive(false);
-        sfxSelector.SetActive(false);
-        if (bgmSelectorPositions.Length > 0)
-            bgmSelectorPositions[0].transform.parent.gameObject.SetActive(false);
-        if (sfxSelectorPositions.Length > 0)
-            sfxSelectorPositions[0].transform.parent.gameObject.SetActive(false);
-
-        // The rest of the drawn rows: their labels and Off / On, the Fullscreen selector and its points
-        foreach (Transform label in music.parent)
-        {
-            if (label != music && label != effects)
-                label.localPosition += up;
-        }
-        if (fullscreenSelector != null)
-            fullscreenSelector.transform.localPosition += up;
-        if (fullscreenSelectorPositions.Length > 0)
-            fullscreenSelectorPositions[0].transform.parent.localPosition += up;
-        if (QualityRowExists)
-        {
-            qualitySelector.transform.localPosition += up;
-            qualitySelectorPositions[0].transform.parent.localPosition += up;
-        }
-
-        GameObject[] spots = new GameObject[selectorObjects.Length - 2];
-        System.Array.Copy(selectorObjects, 2, spots, 0, spots.Length);
-        selectorObjects = spots;
-        firstRow = OptionSelected.FULLSCREEN;
-        optionSelected = firstRow; // the ghost selector stays put: Fullscreen moved up to the row it's on
-    }
-
     OptionSetting BackgroundSetting()
     {
         OptionSetting setting = OptionSetting.Keyed("options.background", new[] { 1, 0 }, mute => mute == 1 ? "options.background.mute" : "options.background.keep", current.backgroundMute);
@@ -408,10 +422,10 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
 
     OptionSetting TextSizeSetting()
     {
-        int[] sizes = new int[TextSize.SCALES.Length];
-        for (int i = 0; i < sizes.Length; i++)
-            sizes[i] = i;
-        OptionSetting setting = new OptionSetting("TEXT SIZE", sizes, TextSize.Label, current.textSize) { LabelKey = "options.textsize" };
+        int[] scales = new int[TextSize.SCALES.Length];
+        for (int i = 0; i < scales.Length; i++)
+            scales[i] = i;
+        OptionSetting setting = new OptionSetting("TEXT SIZE", scales, TextSize.Label, current.textSize) { LabelKey = "options.textsize" };
         setting.Changed += value =>
         {
             current.textSize = value;
@@ -422,9 +436,11 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         return setting;
     }
 
+    // There is no Master row any more (playtest, 2026-12-12: just Music and Effects): the listener stays at full, and a
+    // master saved by an older build is ignored
     void ApplyVolume()
     {
-        AudioVolume.Set(current.masterPosition, current.backgroundMute == 1);
+        AudioVolume.Set(GameSettings.MAX_MASTER_POSITION, current.backgroundMute == 1);
     }
 
     ///<summary>
@@ -432,7 +448,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
     ///</summary>
     public void TurnPage(bool right)
     {
-        if (book == null || Controls != null)
+        if (book == null || Controls != null || PromptUp)
             return;
         book.TurnPage(right);
         ShowPage();
@@ -441,39 +457,28 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
     // The page turned to: its rows shown, the others hidden, the selector on its top row
     void ShowPage()
     {
-        bool general = book.Page == 0;
-        foreach (GameObject drawn in drawnPage)
-            drawn.SetActive(general);
         for (int i = 0; i < pageObjects.Count; i++)
-            pageObjects[i].SetActive(book.Page == i + 1);
+            pageObjects[i].SetActive(book.Page == i);
         if (header != null)
             header.Show(book.Page);
 
-        if (general)
-        {
-            selectorPos = 0;
-            optionSelected = rows != null ? rows[0] : 0;
-            MoveSelectorTo(selectorObjects[0].transform);
-        }
-        else
-        {
-            RefreshRows();
-            MoveSelectorTo(pageRows[book.Page - 1][book.Row].transform);
-        }
+        RefreshRows();
+        MoveSelectorTo(pageRows[book.Page][book.Row].transform);
     }
 
-    // A row on a code page changed: every row shows its value (one can dim another, as VSync does Frame cap)
+    // A row changed: every row on the page shows its value (one can dim another, as VSync does Frame cap)
     void RefreshRows()
     {
-        if (book == null || book.Page == 0)
+        if (book == null)
             return;
-        foreach (OptionRow row in pageRows[book.Page - 1])
+        foreach (OptionRow row in pageRows[book.Page])
             row.Refresh();
-        OptionRow.AlignColumn(pageRows[book.Page - 1]);
+        OptionRow.AlignColumn(pageRows[book.Page]);
     }
 
     // The mouse (MouseMenus): the page's rows, the width of the screen each (the values sit far right of the labels). A
-    // click on a row steps its value towards the click; on the Resolution row's size it applies it, as A does
+    // click on a row steps its value towards the click; on the Fullscreen or Resolution value it applies it, as A does.
+    // With the keep prompt up, its two buttons are the rows
     IReadOnlyList<RectTransform> IMouseMenu.MouseRows
     {
         get
@@ -481,69 +486,57 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
             List<RectTransform> list = new List<RectTransform>();
             if (Controls != null)
                 return list; // as in a pause menu: the panel's for the pad and keyboard
-            if (OnCodePage)
-                foreach (OptionRow row in pageRows[book.Page - 1])
+            if (PromptUp)
+            {
+                list.Add(prompt.KeepRect);
+                list.Add(prompt.RevertRect);
+            }
+            else if (book != null)
+                foreach (OptionRow row in pageRows[book.Page])
                     list.Add((RectTransform)row.transform);
-            else if (selectorObjects != null)
-                foreach (GameObject row in selectorObjects)
-                    list.Add(row != null ? row.transform as RectTransform : null);
             return list;
         }
     }
 
-    int IMouseMenu.MouseSelected => OnCodePage ? book.Row : selectorPos;
-    bool IMouseMenu.MouseRowsSpanTheScreen => true;
+    int IMouseMenu.MouseSelected => PromptUp ? prompt.Choice : book != null ? book.Row : 0;
+    bool IMouseMenu.MouseRowsSpanTheScreen => !PromptUp;
     Camera IMouseMenu.MouseCamera => null;
 
     void IMouseMenu.MouseSelect(int row)
     {
-        if (OnCodePage)
+        if (PromptUp)
         {
-            book.Select(row);
-            MoveSelectorTo(pageRows[book.Page - 1][book.Row].transform);
+            prompt.Pick(row);
             return;
         }
-        selectorPos = row;
-        optionSelected = rows != null ? rows[selectorPos] : (OptionSelected)selectorPos;
-        MoveSelectorTo(selectorObjects[selectorPos].transform);
+        if (book == null)
+            return;
+        book.Select(row);
+        MoveSelectorTo(pageRows[book.Page][book.Row].transform);
     }
 
     void IMouseMenu.MouseClick(int row, Vector2 point, Camera camera)
     {
+        if (PromptUp)
+        {
+            prompt.Pick(row);
+            prompt.Confirm();
+            return;
+        }
+        if (book == null)
+            return;
         if (OnControlsRow)
         {
             OpenControls();
             return;
         }
 
-        // A drawn row: straight to its point nearest the click (Off / On, a volume), one step at a time as the pad does
-        GameObject[] points = OnCodePage ? null
-            : optionSelected == OptionSelected.BGM ? bgmSelectorPositions
-            : optionSelected == OptionSelected.SFX ? sfxSelectorPositions
-            : optionSelected == OptionSelected.FULLSCREEN ? fullscreenSelectorPositions : null;
-        if (points != null)
-        {
-            float[] xs = new float[points.Length];
-            for (int i = 0; i < points.Length; i++)
-                xs[i] = RectTransformUtility.WorldToScreenPoint(camera, points[i].transform.position).x;
-            int target = MouseMenuRules.Nearest(xs, point.x);
-            for (int guard = 0; guard < points.Length && target >= 0 && DrawnPosition() != target; guard++)
-                ScrollMenuLeftRight(target > DrawnPosition());
-            return;
-        }
+        float valueX = RectTransformUtility.WorldToScreenPoint(camera, pageRows[book.Page][book.Row].Value.transform.position).x;
 
-        // The language: a step towards the click
-        if (!OnCodePage && optionSelected == OptionSelected.LANGUAGE && languageRow != null)
+        // The Fullscreen and Resolution values: a click on it applies it, either side of it steps
+        if (book.Selected == fullscreenSetting || book.Selected == resolutionSetting)
         {
-            float languageX = RectTransformUtility.WorldToScreenPoint(camera, languageRow.Value.transform.position).x;
-            ScrollMenuLeftRight(MouseMenuRules.StepsRight(point.x, languageX));
-            return;
-        }
-
-        // The Resolution size: a click on it applies it, either side of it steps
-        if (!OnCodePage && optionSelected == OptionSelected.RESOLUTION && resolutionRow != null)
-        {
-            int zone = MouseMenuRules.Zone(point.x, RectTransformUtility.WorldToScreenPoint(camera, resolutionRow.Value.transform.position).x);
+            int zone = MouseMenuRules.Zone(point.x, valueX);
             if (zone == 0)
                 Confirm();
             else
@@ -552,19 +545,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         }
 
         // A built row: a step towards the click
-        if (OnCodePage)
-        {
-            float valueX = RectTransformUtility.WorldToScreenPoint(camera, pageRows[book.Page - 1][book.Row].Value.transform.position).x;
-            ScrollMenuLeftRight(MouseMenuRules.StepsRight(point.x, valueX));
-        }
-    }
-
-    // Where the selected drawn row's selector is
-    int DrawnPosition()
-    {
-        return optionSelected == OptionSelected.BGM ? bgmPosition
-            : optionSelected == OptionSelected.SFX ? sfxPosition
-            : fullscreenPosition;
+        ScrollMenuLeftRight(MouseMenuRules.StepsRight(point.x, valueX));
     }
 
     void IMouseMenu.MouseBack()
@@ -577,90 +558,17 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         selector.transform.position = new Vector3(selector.transform.position.x, row.position.y, selector.transform.position.z);
     }
 
-    /// <summary>
-    /// What each selector spot is: the scene's rows (in OptionSelected's order: Music, SFX, Fullscreen, then Quality once
-    /// the screen has one), then Resolution
-    /// </summary>
-    public static List<OptionSelected> RowsFor(int sceneRows, OptionSelected first = OptionSelected.BGM)
-    {
-        List<OptionSelected> list = new List<OptionSelected>();
-        for (int i = (int)first; i < (int)first + sceneRows && i <= (int)OptionSelected.QUALITY; i++)
-            list.Add((OptionSelected)i);
-        list.Add(OptionSelected.RESOLUTION);
-        return list;
-    }
-
-    // The Resolution row, built under the screen's last row and joined to the up/down selector
-    void AddResolutionRow()
-    {
-        if (selectorObjects == null || selectorObjects.Length == 0 || !(selectorObjects[selectorObjects.Length - 1].transform is RectTransform rowAbove))
-            return;
-
-        List<ScreenSize> listed = new List<ScreenSize>();
-        foreach (Resolution resolution in Screen.resolutions)
-            listed.Add(new ScreenSize(resolution.width, resolution.height));
-
-        // The screen's own text (Fullscreen's Off and On) gives the row its font and colour
-        TMP_Text style = rowAbove.parent != null ? rowAbove.parent.GetComponentInChildren<TMP_Text>(true) : null;
-        resolutionRow = ResolutionRow.Create(rowAbove, style, listed, new ScreenSize(current.width, current.height),
-            new ScreenSize(Screen.width, Screen.height));
-
-        rows = RowsFor(selectorObjects.Length, firstRow);
-        GameObject[] spots = new GameObject[selectorObjects.Length + 1];
-        selectorObjects.CopyTo(spots, 0);
-        spots[spots.Length - 1] = resolutionRow.gameObject;
-        selectorObjects = spots;
-    }
-
-    // GENERAL's LANGUAGE row, under Resolution, with the flag of the language spoken: left and right change the game's
-    // language at once, saved at once (docs/superpowers/specs/2026-10-24-localization-design.md)
-    OptionRow languageRow;
-    OptionSetting languageSetting;
-    const float FLAG_X = 1045f; // right of the value, clear of the longest name
-    const float FLAG_HEIGHT = 44f;
-
-    /// <summary>The LANGUAGE row (null until Start)</summary>
-    internal OptionRow LanguageRow => languageRow;
-
-    void AddLanguageRow()
-    {
-        if (resolutionRow == null || rows == null)
-            return;
-        RectTransform above = (RectTransform)resolutionRow.transform;
-        TMP_Text style = above.parent != null ? above.parent.GetComponentInChildren<TMP_Text>(true) : null;
-
-        int[] languages = new int[LocaleCodes.All.Length];
-        for (int i = 0; i < languages.Length; i++)
-            languages[i] = i;
-        languageSetting = new OptionSetting("LANGUAGE", languages, i => LanguageRules.Name(LocaleCodes.All[i]),
-            Mathf.Max(0, System.Array.IndexOf(LocaleCodes.All, Loc.Language))) { LabelKey = "options.language" };
-        languageSetting.Changed += i =>
-        {
-            current.language = LocaleCodes.All[i];
-            Loc.SetLanguage(current.language);
-            SaveOptions();
-        };
-
-        languageRow = OptionRow.Create((RectTransform)above.parent, style, languageSetting,
-            above.anchoredPosition - new Vector2(0f, ResolutionRow.ROW_SPACING));
-        RectTransform rect = (RectTransform)languageRow.transform;
-        rect.anchorMin = above.anchorMin;
-        rect.anchorMax = above.anchorMax;
-        rect.anchoredPosition = above.anchoredPosition - new Vector2(0f, ResolutionRow.ROW_SPACING);
-        LanguageFlag.Create(rect, new Vector2(0.5f, 0.5f), new Vector2(FLAG_X, 0f), FLAG_HEIGHT);
-
-        rows.Add(OptionSelected.LANGUAGE);
-        GameObject[] spots = new GameObject[selectorObjects.Length + 1];
-        selectorObjects.CopyTo(spots, 0);
-        spots[spots.Length - 1] = languageRow.gameObject;
-        selectorObjects = spots;
-    }
-
     ///<summary>
-    /// A in Options: on the Resolution row, applies the size it shows and saves it
+    /// A in Options: on the Fullscreen or Resolution row, applies what they show and asks to keep it; with the prompt up,
+    /// does what its button says
     ///</summary>
     public void Confirm()
     {
+        if (PromptUp)
+        {
+            prompt.Confirm();
+            return;
+        }
         if (Controls != null)
         {
             controls.Confirm();
@@ -672,14 +580,80 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
             return;
         }
 
-        if (OnCodePage || optionSelected != OptionSelected.RESOLUTION || resolutionRow == null)
-            return;
+        if (book != null && (book.Selected == fullscreenSetting || book.Selected == resolutionSetting))
+            ApplyDisplayChange();
+    }
 
-        ScreenSize size = resolutionRow.Apply();
-        current.width = size.Width;
-        current.height = size.Height;
+    /// <summary>
+    /// Applies the Fullscreen and Resolution rows' picks, then asks "Keep these settings?" (back to the old ones if not
+    /// answered in ten seconds). Does nothing if neither row shows a new pick, the prompt is already up, or a change was
+    /// made in the last half second (the window is still settling)
+    /// </summary>
+    internal bool ApplyDisplayChange()
+    {
+        if (prompt == null || PromptUp || fullscreenSetting == null || resolutionSetting == null)
+            return false;
+        if (!DisplayKeepRules.Settled(Time.unscaledTime, lastDisplayApply))
+            return false;
+        if (fullscreenSetting.Value == appliedFullscreen && resolutionSetting.Value == appliedSize)
+            return false;
+
+        undoFullscreen = appliedFullscreen;
+        undoSize = appliedSize;
+        undoWidth = current.width;
+        undoHeight = current.height;
+
+        appliedFullscreen = fullscreenSetting.Value;
+        appliedSize = resolutionSetting.Value;
+        fullscreenPosition = appliedFullscreen;
+        current.fullscreenPosition = appliedFullscreen;
+        current.width = sizes[appliedSize].Width;
+        current.height = sizes[appliedSize].Height;
         DisplaySettings.Apply(current);
+        lastDisplayApply = Time.unscaledTime;
+
+        if (selector != null)
+            selector.SetActive(false);
+        RefreshRows();
+        prompt.Open();
+        return true;
+    }
+
+    // KEEP: the new settings are saved
+    void OnDisplayKept()
+    {
+        if (selector != null)
+            selector.SetActive(true);
+        lastDisplayApply = Time.unscaledTime;
         SaveOptions();
+        RefreshRows();
+    }
+
+    // REVERT, B, or the countdown ran out: the old size and mode come back
+    void OnDisplayReverted()
+    {
+        if (selector != null)
+            selector.SetActive(true);
+        appliedFullscreen = undoFullscreen;
+        appliedSize = undoSize;
+        fullscreenPosition = appliedFullscreen;
+        current.fullscreenPosition = appliedFullscreen;
+        current.width = undoWidth;
+        current.height = undoHeight;
+        fullscreenSetting.SetValue(appliedFullscreen);
+        resolutionSetting.SetValue(appliedSize);
+        DisplaySettings.Apply(current);
+        lastDisplayApply = Time.unscaledTime;
+        RefreshRows();
+    }
+
+    // Picks that were never applied with A aren't kept: the rows show what's applied again
+    void DropUnappliedPicks()
+    {
+        if (fullscreenSetting == null || resolutionSetting == null)
+            return;
+        fullscreenSetting.SetValue(appliedFullscreen);
+        resolutionSetting.SetValue(appliedSize);
     }
 
     string SettingsFilePath => Path.Combine(Application.persistentDataPath, SETTINGS_FILE_NAME);
@@ -725,6 +699,9 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
             Debug.LogWarning($"Could not load settings from {SettingsFilePath}: {e.Message}");
         }
 
+        // No Master row any more: a low master saved by an older build must not leave the game quiet
+        settings.masterPosition = GameSettings.MAX_MASTER_POSITION;
+
         current = settings;
         bgmPosition = settings.bgmPosition;
         sfxPosition = settings.sfxPosition;
@@ -744,7 +721,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
 
         // The Options pages' settings
         SplitScreenLayout.TwoPlayers = (SplitLayout)settings.splitLayout;
-        AudioVolume.Set(settings.masterPosition, settings.backgroundMute == 1);
+        AudioVolume.Set(GameSettings.MAX_MASTER_POSITION, settings.backgroundMute == 1);
         Comfort.ReduceMotion = settings.reduceMotion == 1;
         Comfort.Level = HapticRules.LevelFromSaved(settings.rumble, settings.rumbleStrength);
         Colourblind.On = settings.colourblind == 1;
@@ -767,27 +744,15 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
             current = new GameSettings(bgmPosition, sfxPosition, fullscreenPosition, qualityPosition);
         rules.Into(current);
         SaveOptions();
-        HouseRules.PicksSaved();
     }
 
-    // On DISPLAY, AUDIO or ACCESSIBILITY: the book's rows, not the drawn ones
-    bool OnCodePage => book != null && book.Page > 0;
-
-
     ///<summary>
-    /// Updates the selector graphics for the options
+    /// Options is opening: the rows show what's set now
     ///</summary>
     public void UpdateSelectors()
     {
-        bgmSelector.transform.position = new Vector3(bgmSelectorPositions[bgmPosition].transform.position.x, bgmSelector.transform.position.y, bgmSelector.transform.position.z);
-        sfxSelector.transform.position = new Vector3(sfxSelectorPositions[sfxPosition].transform.position.x, sfxSelector.transform.position.y, sfxSelector.transform.position.z);
-
-        fullscreenSelector.transform.position = new Vector3(fullscreenSelectorPositions[fullscreenPosition].transform.position.x,
-            fullscreenSelector.transform.position.y, fullscreenSelector.transform.position.z);
-
-        if (QualityRowExists)
-            qualitySelector.transform.position = new Vector3(qualitySelectorPositions[qualityPosition].transform.position.x,
-                qualitySelector.transform.position.y, qualitySelector.transform.position.z);
+        DropUnappliedPicks();
+        RefreshRows();
     }
 
     ///<summary>
@@ -795,193 +760,42 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
     ///</summary>
     public void ScrollMenuUpDown(bool direction)
     {
+        if (PromptUp)
+        {
+            prompt.Move();
+            return;
+        }
         if (Controls != null)
         {
             controls.Move(direction);
             return;
         }
 
-        if (OnCodePage)
-        {
-            book.Move(direction);
-            MoveSelectorTo(pageRows[book.Page - 1][book.Row].transform);
+        if (book == null)
             return;
-        }
-
-        // Positive Scroll
-        if (direction)
-        {
-            if (selectorPos == selectorObjects.Length - 1)
-            {
-                selectorPos = 0;
-            }
-            else
-            {
-                selectorPos = selectorPos + 1;
-            }
-        }
-        // Negative Scroll
-        else
-        {
-            if (selectorPos == 0)
-            {
-                selectorPos = selectorObjects.Length - 1;
-            }
-            else
-            {
-                selectorPos = selectorPos - 1;
-            }
-        }
-
-        optionSelected = rows != null ? rows[selectorPos] : (OptionSelected)selectorPos;
-
-        // Updates selector for current slider selected
-        selector.transform.position = new Vector3(selector.transform.position.x, selectorObjects[selectorPos].transform.position.y, selector.transform.position.z);
+        book.Move(direction);
+        MoveSelectorTo(pageRows[book.Page][book.Row].transform);
     }
 
     ///<summary>
-    /// Main method which allows users to scroll 
+    /// Main method which allows users to scroll
     ///</summary>
     public void ScrollMenuLeftRight(bool direction)
     {
-        if (Controls != null)
-            return;
-
-        if (OnCodePage)
+        if (PromptUp)
         {
-            // Saved at once: Options can be left other ways than B (an invite accepted), or the game quit from it
-            if (book.Step(direction))
-            {
-                RefreshRows();
-                SaveOptions();
-            }
+            prompt.Move();
             return;
         }
+        if (Controls != null || book == null)
+            return;
 
-        if(optionSelected == OptionSelected.BGM)
+        // Saved at once: Options can be left other ways than B (an invite accepted), or the game quit from it. The
+        // Fullscreen and Resolution rows only change what they show: A applies it
+        if (book.Step(direction))
         {
-            // Positive Scroll
-            if (direction)
-            {
-                if (bgmPosition == bgmSelectorPositions.Length - 1)
-                {
-                    //bgmPosition = 0;
-                }
-                else
-                {
-                    bgmPosition = bgmPosition + 1;
-                }
-            }
-            // Negative Scroll
-            else
-            {
-                if (bgmPosition == 0)
-                {
-                    //bgmPosition = bgmSelectorPositions.Length - 1;
-                }
-                else
-                {
-                    bgmPosition = bgmPosition - 1;
-                }
-            }
-
-            bgmSelector.transform.position = new Vector3(bgmSelectorPositions[bgmPosition].transform.position.x, bgmSelector.transform.position.y, bgmSelector.transform.position.z);
-            bgmValue = volumeValues[bgmPosition];
-            soundManager.SetMusic(bgmValue);
-        }
-        else if (optionSelected == OptionSelected.SFX)
-        {
-            // Positive Scroll
-            if (direction)
-            {
-                if (sfxPosition == sfxSelectorPositions.Length - 1)
-                {
-                    //sfxPosition = 0;
-                }
-                else
-                {
-                    sfxPosition = sfxPosition + 1;
-                }
-            }
-            // Negative Scroll
-            else
-            {
-                if (sfxPosition == 0)
-                {
-                    //sfxPosition = sfxSelectorPositions.Length - 1;
-                }
-                else
-                {
-                    sfxPosition = sfxPosition - 1;
-                }
-            }
-
-            sfxSelector.transform.position = new Vector3(sfxSelectorPositions[sfxPosition].transform.position.x, sfxSelector.transform.position.y, sfxSelector.transform.position.z);
-            sfxValue = volumeValues[sfxPosition];
-            soundManager.SetSFX(sfxValue);
-        }
-        else if(optionSelected == OptionSelected.FULLSCREEN)
-        {
-            // Positive Scroll
-            if (direction)
-            {
-                if (fullscreenPosition == fullscreenSelectorPositions.Length - 1)
-                {
-                    //fullscreenPosition = 0;
-                }
-                else
-                {
-                    fullscreenPosition = fullscreenPosition + 1;
-                }
-            }
-            // Negative Scroll
-            else
-            {
-                if (fullscreenPosition == 0)
-                {
-                    //fullscreenPosition = fullscreenSelectorPositions.Length - 1;
-                }
-                else
-                {
-                    fullscreenPosition = fullscreenPosition - 1;
-                }
-            }
-
-            fullscreenSelector.transform.position = new Vector3(fullscreenSelectorPositions[fullscreenPosition].transform.position.x,
-                fullscreenSelector.transform.position.y, fullscreenSelector.transform.position.z);
-
-            UpdateFullscreen(fullscreenPosition);
-            SaveOptions(); // at once, as the code pages save: Options can be left other ways than B, or the game quit
-        }
-        else if (optionSelected == OptionSelected.RESOLUTION && resolutionRow != null)
-        {
-            resolutionRow.Step(direction);
-        }
-        else if (optionSelected == OptionSelected.LANGUAGE && languageRow != null)
-        {
-            if (languageSetting.Step(direction))
-                languageRow.Refresh();
-        }
-        else if (optionSelected == OptionSelected.QUALITY && QualityRowExists)
-        {
-            // Positive Scroll
-            if (direction)
-            {
-                if (qualityPosition < GraphicsQuality.LEVEL_COUNT - 1)
-                    qualityPosition = qualityPosition + 1;
-            }
-            // Negative Scroll
-            else
-            {
-                if (qualityPosition > 0)
-                    qualityPosition = qualityPosition - 1;
-            }
-
-            qualitySelector.transform.position = new Vector3(qualitySelectorPositions[qualityPosition].transform.position.x,
-                qualitySelector.transform.position.y, qualitySelector.transform.position.z);
-
-            GraphicsQuality.Apply(qualityPosition);
-            SaveOptions(); // at once, as the code pages save
+            RefreshRows();
+            SaveOptions();
         }
     }
 
@@ -990,6 +804,13 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
     ///</summary>
     public void ExitMenu()
     {
+        // B with the keep prompt up goes back to the old screen settings, and stays in Options
+        if (PromptUp)
+        {
+            prompt.Cancel();
+            return;
+        }
+
         // B with the Controls panel up is its own Back; once it closes, the page shows again
         if (Controls != null)
         {
@@ -999,9 +820,8 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
             return;
         }
 
-        // A size picked without A isn't kept
-        if (resolutionRow != null)
-            resolutionRow.Revert();
+        // A size or mode picked without A isn't kept
+        DropUnappliedPicks();
         SaveOptions();
 
         // Options opens on GENERAL next time
@@ -1012,9 +832,6 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         }
 
         menu.SwapToMainMenu();
-        selectorPos = 0;
-        optionSelected = rows != null ? rows[0] : firstRow;
-        selector.transform.position = new Vector3(selector.transform.position.x, selectorObjects[selectorPos].transform.position.y, selector.transform.position.z);
     }
 
     /// <summary>

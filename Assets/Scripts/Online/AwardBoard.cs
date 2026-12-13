@@ -24,10 +24,10 @@ public struct AwardBoard : INetworkSerializable, IEquatable<AwardBoard>
     public ushort Money30, Money31, Money32, Money33;
 
     /// <summary>The awards AwardRules picks for these seats, with their counts, and the money each seat earned if it is counted</summary>
-    public static AwardBoard From(MatchStats stats, IEnumerable<int> seats, MoneyTally money = null)
+    public static AwardBoard From(MatchStats stats, IEnumerable<int> seats, MoneyTally money = null, GameMode mode = GameMode.Standard)
     {
         AwardBoard board = new AwardBoard();
-        foreach (KeyValuePair<int, Award> seatAward in AwardRules.Pick(stats, seats))
+        foreach (KeyValuePair<int, Award> seatAward in AwardRules.Pick(stats, seats, mode))
         {
             int count = Math.Min(stats.Count(seatAward.Key, seatAward.Value), MAX_COUNT);
             board.Set(seatAward.Key, seatAward.Value, (ushort)count);

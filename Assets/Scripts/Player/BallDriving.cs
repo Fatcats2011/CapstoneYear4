@@ -488,6 +488,7 @@ public class BallDriving : MonoBehaviour
         respawn = sphere.GetComponent<Respawn>(); // get respawn component
         soundPool = GetComponent<SoundPool>();
         HapticImpacts.AddTo(this, rumble); // hits and landings in the pad
+        WallBounce.AddTo(this); // the Bounce mutator: harder or softer wall hits
 
         FindSparks();
 

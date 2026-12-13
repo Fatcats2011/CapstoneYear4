@@ -167793,7 +167793,7 @@ MonoBehaviour:
   m_RenderPostProcessing: 0
   m_Antialiasing: 0
   m_AntialiasingQuality: 2
-  m_StopNaN: 0
+  m_StopNaN: 1
   m_Dithering: 0
   m_ClearDepth: 1
   m_AllowXRRendering: 1
@@ -173919,7 +173919,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2684313359358425752, guid: 4233904546ead884fb73276dbe72f66c, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 28.01
+      value: 39.01
       objectReference: {fileID: 0}
     - target: {fileID: 2684313359358425752, guid: 4233904546ead884fb73276dbe72f66c, type: 3}
       propertyPath: m_LocalPosition.y
@@ -173927,7 +173927,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2684313359358425752, guid: 4233904546ead884fb73276dbe72f66c, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 101.07
+      value: 106.02
       objectReference: {fileID: 0}
     - target: {fileID: 2684313359358425752, guid: 4233904546ead884fb73276dbe72f66c, type: 3}
       propertyPath: m_LocalRotation.w
@@ -214996,7 +214996,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 574886110238670563, guid: 577c8002ac6d9434a9d64f2586761f97, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 21.93
+      value: 15.93
       objectReference: {fileID: 0}
     - target: {fileID: 574886110238670563, guid: 577c8002ac6d9434a9d64f2586761f97, type: 3}
       propertyPath: m_LocalPosition.y
@@ -215004,7 +215004,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 574886110238670563, guid: 577c8002ac6d9434a9d64f2586761f97, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 93.41
+      value: 79.81
       objectReference: {fileID: 0}
     - target: {fileID: 574886110238670563, guid: 577c8002ac6d9434a9d64f2586761f97, type: 3}
       propertyPath: m_LocalRotation.w
@@ -236776,7 +236776,7 @@ MonoBehaviour:
   m_RenderPostProcessing: 0
   m_Antialiasing: 0
   m_AntialiasingQuality: 2
-  m_StopNaN: 0
+  m_StopNaN: 1
   m_Dithering: 0
   m_ClearDepth: 1
   m_AllowXRRendering: 0

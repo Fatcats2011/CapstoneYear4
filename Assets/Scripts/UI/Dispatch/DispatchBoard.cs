@@ -45,7 +45,7 @@ public class DispatchBoard : MonoBehaviour
     public const float SEAT_FIND_KEY = 0.72f;
 
     /// <summary>The size of the words FIND PLAYERS under it</summary>
-    public const float SEAT_FIND_WORD = 44f;
+    public const float SEAT_FIND_WORD = 30f;
 
     /// <summary>The name of each seat's FIND (then its seat number)</summary>
     public const string SEAT_FIND = "Seat Find";
@@ -90,6 +90,10 @@ public class DispatchBoard : MonoBehaviour
     TMP_Text clockInLabel; // the A / Space prompt's word, found in the prompt row
     bool clockInLookedUp; // clockInLabel has been looked for (once)
     const string CLOCK_IN_LABEL = "Prompts/" + CLOCK_IN_PROMPT + "/Label";
+    TMP_Text leaveLabel; // the B prompt's word, found in the prompt row
+    bool leaveLookedUp;  // leaveLabel has been looked for (once)
+    int leaveState = -1; // the B prompt as last set: 0 LEAVE, 1 UNREADY (-1: not yet)
+    const string LEAVE_LABEL = "Prompts/" + LEAVE_PROMPT + "/Label";
     bool clockInKeyed, clockInQueue, clockInVoted; // the inputs it was last set from
     int clockInVotes, clockInSeats;
     bool shownInQueue; // the ready counter as last set counted votes
@@ -124,6 +128,7 @@ public class DispatchBoard : MonoBehaviour
     void Relabel()
     {
         findPromptState = -1;
+        leaveState = -1;
         clockInKeyed = false;
         statusKeyed = false;
         if (seatFinds == null)
@@ -311,6 +316,7 @@ public class DispatchBoard : MonoBehaviour
             bool voting = game != null && game.Voting; // CLOCK IN again once the queue's start has passed
             bool voted = voting && LocalVoted();
             ShowClockIn(voting, voted, game == null ? 0 : game.Votes, game == null ? 0 : game.SeatsTaken);
+            ShowLeave(LocalReadyOrVoted());
             // HOLD before what's held: FIND PLAYERS (not STOP LOOKING), CLOCK IN and VOTE START (not UNVOTE, a tap)
             if (findPrompt != null && findPrompt.activeSelf)
                 ShowHoldWord(findPrompt.transform, !looking);
@@ -352,9 +358,51 @@ public class DispatchBoard : MonoBehaviour
     /// <summary>The backdrop covers what's behind the board until the room's scene (and its camera) is up</summary>
     public void ShowBackdrop(bool roomUp)
     {
-        if (backdrop != null && backdrop.activeSelf == roomUp)
-            backdrop.SetActive(!roomUp);
+        if (backdrop == null)
+            return;
+
+        Image cover = backdrop.GetComponent<Image>();
+        if (!roomUp)
+        {
+            // Covering again: whatever fade was running stops
+            if (cover != null && backdropFading)
+            {
+                cover.DOKill();
+                Color c = cover.color;
+                c.a = 1f;
+                cover.color = c;
+                backdropFading = false;
+            }
+            if (!backdrop.activeSelf)
+                backdrop.SetActive(true);
+            return;
+        }
+
+        if (!backdrop.activeSelf || backdropFading)
+            return;
+        if (cover == null || !Application.isPlaying)
+        {
+            backdrop.SetActive(false);
+            return;
+        }
+        // The room comes up through the backdrop in one calm fade, not a cut (playtest, 2026-12-12: the lobby flashed)
+        backdropFading = true;
+        cover.DOFade(0f, BACKDROP_FADE).SetUpdate(true).SetLink(backdrop).OnComplete(() =>
+        {
+            backdropFading = false;
+            if (backdrop != null)
+            {
+                backdrop.SetActive(false);
+                Color c = cover.color;
+                c.a = 1f;
+                cover.color = c;
+            }
+        });
     }
+
+    /// <summary>How long the backdrop takes to fade away once the room is up (seconds)</summary>
+    public const float BACKDROP_FADE = 0.3f;
+    bool backdropFading;
 
     /// <summary>
     /// The Find prompt (F / LB): what pressing it does (MatchRules.FindPrompt), shown on the host only, friends-only
@@ -593,6 +641,49 @@ public class DispatchBoard : MonoBehaviour
         clockInVotes = votes;
         clockInSeats = seats;
         clockInLabel.text = inQueue ? MatchRules.VotePrompt(voted, votes, seats) : Loc.Get("dispatch.clockin");
+    }
+
+    /// <summary>
+    /// The B prompt's word: UNREADY while this machine's player is clocked in or has voted to start (B takes it back
+    /// rather than leaving), LEAVE otherwise. Set only when it changes
+    /// </summary>
+    internal void ShowLeave(bool unready)
+    {
+        int state = unready ? 1 : 0;
+        if (state == leaveState)
+            return;
+
+        if (leaveLabel == null)
+        {
+            if (leaveLookedUp)
+                return;
+            leaveLookedUp = true;
+            Transform word = root != null ? root.transform.Find(LEAVE_LABEL) : null;
+            leaveLabel = word != null ? word.GetComponent<TMP_Text>() : null;
+            if (leaveLabel == null)
+                return;
+        }
+
+        leaveState = state;
+        leaveLabel.text = Loc.Get(unready ? "dispatch.unready" : "dispatch.leave");
+    }
+
+    // Whether this machine's first local player is ready or has voted to start (the slots by index, no iterator)
+    static bool LocalReadyOrVoted()
+    {
+        PlayerInstantiate players = PlayerInstantiate.Instance;
+        if (players == null)
+            return false;
+        for (int i = 0; i < Constants.MAX_PLAYERS; i++)
+        {
+            PlayerSlot slot = players.Roster[i];
+            if (slot == null || !slot.IsLocal)
+                continue;
+            PlayerUIHandler handler = slot.Input == null ? null : slot.Input.GetComponent<PlayerUIHandler>();
+            MenuInteractions menu = handler == null ? null : handler.menuInteractions;
+            return menu != null && (menu.Voted || menu.ReadiedUp);
+        }
+        return false;
     }
 
     // Whether this machine's player has voted to start. With two or more at one screen, the prompt shows the first's.

@@ -51,6 +51,25 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void ShowParcelLook_WithoutAnOrder_IsACubeInThePipelinesOwnMaterial_NotAPrimitivesPinkDefault()
+        {
+            GameObject package = new GameObject("Package", typeof(MeshFilter), typeof(MeshRenderer));
+            try
+            {
+                HighlightReel.ShowParcelLook(package.transform, package.GetComponent<MeshFilter>(), package.GetComponent<MeshRenderer>(), 2, null);
+
+                Assert.IsNotNull(package.GetComponent<MeshFilter>().sharedMesh);
+                var pipeline = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+                if (pipeline != null)
+                    Assert.AreSame(pipeline.defaultMaterial, package.GetComponent<MeshRenderer>().sharedMaterial);
+            }
+            finally
+            {
+                Object.DestroyImmediate(package);
+            }
+        }
+
+        [Test]
         public void StartClock_BeforeTheStart_IsTheFirstClipsStart()
         {
             Assert.AreEqual(10.0, HighlightReel.StartClock(SlowThenPlain(), 99.0), 1e-6);

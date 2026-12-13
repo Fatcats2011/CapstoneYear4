@@ -228,5 +228,26 @@ namespace DoA.Tests
 
             CollectionAssert.AreEqual(new[] { 0, -1, -1 }, starts);
         }
+
+        [Test]
+        public void CityStarts_ASeatWithNoLane_StillGetsItsOwnPoint()
+        {
+            Vector3?[] lanes = { MAP_LANES[0], null, MAP_LANES[2], null };
+
+            int[] starts = SpawnManager.CityStarts(lanes, MAP_POINTS, SpawnManager.START_APART);
+
+            CollectionAssert.DoesNotContain(starts, -1);
+            CollectionAssert.AllItemsAreUnique(starts);
+        }
+
+        [Test]
+        public void CityStarts_FourSeatsOnAnyMachine_NeverShareAPoint()
+        {
+            // Every machine works the whole table out: each seat's point is the same wherever it is placed from
+            int[] table = SpawnManager.CityStarts(MAP_LANES, MAP_POINTS, SpawnManager.START_APART);
+            for (int seat = 0; seat < table.Length; seat++)
+                for (int other = seat + 1; other < table.Length; other++)
+                    Assert.AreNotEqual(table[seat], table[other], "seats " + seat + " and " + other);
+        }
     }
 }

@@ -98,11 +98,13 @@ public class SpawnManager : SingletonMonobehaviour<SpawnManager>
             if (index < 0)
             {
                 PlacePlayer(player, lane);
+                Debug.Log("Spawn: seat " + player.Index + " at its lane" + (lane == null ? " (none: not placed)" : ""));
                 continue;
             }
             RespawnPoint start = points[index];
             start.HoldFor(1f); // nobody rising from a fall takes it at once
             PlacePlayer(player, start.PlayerSpawn, start.PlayerFacing);
+            Debug.Log("Spawn: seat " + player.Index + " at start " + index + " (" + (player.IsBot ? "CPU" : "player") + ", " + start.PlayerSpawn + ")");
         }
     }
 
@@ -131,7 +133,8 @@ public class SpawnManager : SingletonMonobehaviour<SpawnManager>
     /// Each seat's starting point in the city (an index into points, -1 for a seat with no lane or no point left). Seats
     /// claim in seat order, every seat whether taken or not, so every machine works out the same: each takes the free
     /// point nearest its lane that is at least apart from those already taken, else the nearest free one. A point with
-    /// a NaN position (missing) is never taken
+    /// a NaN position (missing) is never taken. A seat with no lane takes the point nearest the first point, so each of
+    /// the seats gets one
     /// </summary>
     public static int[] CityStarts(Vector3?[] lanes, Vector3[] points, float apart)
     {
@@ -141,10 +144,9 @@ public class SpawnManager : SingletonMonobehaviour<SpawnManager>
         for (int seat = 0; seat < lanes.Length; seat++)
         {
             starts[seat] = -1;
-            if (lanes[seat] == null)
-                continue;
-
-            Vector3 lane = lanes[seat].Value;
+            // A seat with no lane still gets its own point (it would otherwise never be placed, and sit where it was, on
+            // top of whoever else is there): it takes the first free one, in seat order
+            Vector3 lane = lanes[seat] ?? (points.Length > 0 && !float.IsNaN(points[0].x) ? points[0] : Vector3.zero);
             int spaced = -1, any = -1;
             float spacedDist = float.MaxValue, anyDist = float.MaxValue;
             for (int i = 0; i < points.Length; i++)

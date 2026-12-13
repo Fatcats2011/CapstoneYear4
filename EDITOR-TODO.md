@@ -106,6 +106,7 @@ Nothing here has been played yet.
 - **Hold to find:** in the online lobby, tap F / LB: a ring starts round the button and drains, no search. Hold it: the ring fills white to gold over half a second, the button swells and shakes, then pops and the search starts. Check it on the bottom prompt and on the big F over an empty podium, with a pad and a keyboard. Same for A / Space on CLOCK IN and VOTE START (a tap does nothing; UNVOTE is still a tap). Press B, X, Y and Start: each prompt jumps. The prompts read HOLD [LB] FIND PLAYERS and HOLD [A] CLOCK IN / VOTE START (no HOLD on STOP LOOKING or UNVOTE); the podium buttons read HOLD FIND PLAYERS. During a lone host's search A does nothing and CLOCK IN doesn't jump. In a cutscene and the highlight reel, holding A fills the same ring round the skip prompt's A. F2 now holds A on test pads, so it readies online too.
 - **Audit fixes (2026-12-12):** press boost while it charges, keep holding, let go once ready: no late boost. Bots boost less often (only when ready) and their falls give you no FELL IN WATER. Get robbed: same push as before. Finish the tutorial empty-handed: the ring recharges at normal speed. Kings Crown: nobody holds the crown before GO. Hot Potato alone with Bots off: it ends when you blow up. Online, a guest leaves while carrying an order: it respawns and can be picked up. Offline pause: hold d-pad down, it repeats. Results online as a guest: B reads LEAVE. Keyboard on the old player select or the resolution row: hints name Tab / Backspace / Space. Set French, open an online lobby: FIND PLAYERS, VOTE START and the status line are in French. Click menus with the mouse: they make the same sounds as the pad. Toggle Fullscreen then quit from Options: it's kept. The scoreboard no longer shows over the opening cutscene.
 - **Polish pass (2026-12-12):** the scoreboard is now purple with gold money in the comic font: check it reads over every map spot, in 1–4 players. With 4 players it appears just after GO!. Options, Credits and player select fade in; Options' LB ... RB tabs sit right of the logo. Results: the vote countdown and prompts sit on a dark card.
+- **Podium and GENERAL (2026-12-12):** results with 2, 3 and 4 players: the two black trees stand at the screen's sides, not across the podium, and each card sits under its own ghost (with 4, last place's card is right beside 3rd's). Options → GENERAL: FULLSCREEN looks like the rows on the other pages (one OFF / ON value, no diamonds); change it with the pad, the keyboard and a mouse click, quit and reopen: kept.
 - **Joining from your own lobby:** sit alone in your Dispatch lobby and accept a friend's invite (or Join Game from the Steam friends list). You should move into theirs. With someone already in your lobby, you should get "Players are in your lobby. Leave it before joining another."
 - **Starts online:** nobody spawns on top of anyone at the start of a match.
 - **Results:** host picks Rematch while the client presses B (lobby). The client goes back to the title screen and the host's rematch carries on. Back in the lobby, the menu music plays, not the results music.
@@ -123,6 +124,27 @@ Nothing here has been played yet.
 - **Highlights:** every ghost shows in the reel.
 - **Match Rules:** the new D-pad and arrow-key icons read clearly; mode descriptions are short with no numbers.
 - **Animations:** emotes ease back to rest instead of snapping; the ghost's lean and speed look smooth in game and in the lobby.
+
+## 16x. Playtest fixes, 2026-12-12 night (40 minutes; a Linux friend for the last two)
+
+Nothing here has been played yet.
+
+- **Options:** GENERAL has Language and Units. DISPLAY starts with Fullscreen and Resolution: left / right only changes the shown value; A applies it and a "Keep these settings? 10" box appears. Let it run out: it goes back. Choose KEEP: kept after a restart. Mash A right after applying: nothing breaks. AUDIO has Music, Effects and In the background, no Master; an old save that had Master low is now full volume.
+- **Lobby:** Main menu ↔ online lobby is one calm fade, no flash. The HOLD FIND PLAYERS text on empty podiums is smaller. The READY stamp has no inner ring. Vote to start, then press B / Circle: your vote comes off, you stay. Ready up: the LEAVE prompt reads UNREADY.
+- **Spin:** in both lobbies and the Customize pop-up, the right stick or Q / E spins your scooter. Online, A / D and the left stick spin it too while the colour/hat pickers are closed (offline they still move the pickers; say if you want that changed). Check the spin direction.
+- **Loading:** going into a match you never see the local lobby before the loading screen; the wipe is faster.
+- **Ultrawide:** local lobby at 21:9 / 32:9: the four quarters reach the screen edges.
+- **Seats:** go online as player 2, leave, then Local Play: the first pad to join is P1.
+- **Boost:** when someone else boosts you see sparks fly off their scooter; your own boost doesn't show them to you. Say if they're too big or small.
+- **Steal:** the reach is an oval: easy from the side, shorter from in front and behind. Nobody should rob you unseen.
+- **Spawns online:** nobody on top of anyone. If they still stack, send both `Player.log` files: the `Spawn: seat N at start K` lines show where each seat went.
+- **Big deliveries:** when another player delivers a package stolen twice or more, you hear a deeper echoing cash-in plus a chime. Check it isn't louder than normal deliveries.
+- **Modifiers:** set some, play, go back to the lobby: they're still set. Gravity is LOW / NORMAL / HIGH, and Bounce LOW / NORMAL / HIGH: hit walls on each.
+- **Off the map:** 200% speed + low gravity, fly off the map: you respawn. Say if the edge is too far or close.
+- **Kings Crown:** fall off with the crown: it drops on the road nearby, and you can't grab it again for 10 s. Let the clock run out with the crown on someone who isn't leading: a red OVERTIME shows under 0:00 until they lose it, take the lead, or 30 s pass. Check where OVERTIME sits.
+- **Results:** Kings Crown cards show crown time, Infection shows points, Hot Potato shows time; the mode name is under the title; no money breakdown outside Standard and Gold Rush. In the highlight reel packages look like real packages, not pink cubes.
+- **Linux, joined player:** no white blob flashing over the screen.
+- **Linux, cutscenes:** the opening and golden cutscenes show, not black.
 
 ## 16s. Matchmaking queue: rebuild the Dispatch board (2 minutes, main editor)
 

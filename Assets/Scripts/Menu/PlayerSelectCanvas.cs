@@ -48,8 +48,15 @@ public class PlayerSelectCanvas : SingletonMonobehaviour<PlayerSelectCanvas>
         place.anchoredPosition = new Vector2(0, 36);
     }
 
+    readonly LobbyWidth lobbyWidth = new LobbyWidth();
+
     void Update()
     {
+        // The lobby's quarters reach the screen's edges on an ultrawide (WideScreens makes its canvas wider than 1920)
+        RectTransform canvasRect = transform as RectTransform;
+        if (canvasRect != null && canvasRect.rect.width > 0f)
+            lobbyWidth.Apply(transform, canvasRect.rect.width);
+
         bool shown = !GameAuthority.IsOnline && !dispatchHidden;
         if (rulesPrompt != null && rulesPrompt.activeSelf != shown)
             rulesPrompt.SetActive(shown);

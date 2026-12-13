@@ -12,7 +12,7 @@ public enum DispatchAction { None, OpenSliders, CloseSliders, Scroll, Ready, Clo
 /// Dispatch's button rules: X opens the customization sliders, which stay closed until then. While they are open, the d-pad
 /// scrolls them and B closes them before it does anything else. In an open lobby (the matchmaking queue) A votes to start
 /// or takes the vote back, leaving the sliders as they are, until the queue's start has passed: then A readies again, so a
-/// player who backed out of the all-ready countdown can clock back in. A lone host's search (no queue yet) has nothing for
+/// player who backed out of the all-ready countdown can clock back in. B takes a vote back (it never leaves while voted). A lone host's search (no queue yet) has nothing for
 /// A to do. The left shoulder stops the looking for players, unless the player is ready; a friends only lobby readies on A.
 /// The right shoulder does nothing. Pure logic: MenuInteractions does what Press returns
 /// </summary>
@@ -50,6 +50,10 @@ public class DispatchMenu
                 return Open ? DispatchAction.Scroll : DispatchAction.None;
 
             case DispatchButton.East:
+                // A vote to start is taken back before B does anything else, a search included (playtest, 2026-12-12: B
+                // during a vote sent the player to the menu). Open sliders still close first
+                if (queue && !started && voted && !readied && !Open)
+                    return DispatchAction.Unvote;
                 if (searching)
                     return DispatchAction.CancelFind;
                 if (Open)

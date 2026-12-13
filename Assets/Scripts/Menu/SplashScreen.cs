@@ -40,8 +40,8 @@ public class SplashScreen : MonoBehaviour
     }
 
     /// <summary>
-    /// How loud the intro's engine is (0 to 1) for the saved settings' text: Master times Effects, as the Options screen
-    /// has them. The menu scene applies the saved volumes, and it hasn't loaded yet. Null (nothing saved): a modest level
+    /// How loud the intro's engine is (0 to 1) for the saved settings' text: the Effects row (there is no Master row any more).
+    /// The menu scene applies the saved volumes, and it hasn't loaded yet. Null (nothing saved): a modest level
     /// </summary>
     internal static float IntroVolume(string settingsText)
     {
@@ -52,9 +52,8 @@ public class SplashScreen : MonoBehaviour
         int top = GameSettings.MAX_VOLUME_POSITION;
         GameSettings defaults = new GameSettings(top, top, 0, 0);
         GameSettings settings = GameSettings.Parse(settingsText, defaults);
-        float master = Mathf.Clamp01(settings.masterPosition / (float)GameSettings.MAX_MASTER_POSITION);
         float effects = Mathf.Clamp01(settings.sfxPosition / (float)top);
-        return master * effects * FULL_VOLUME;
+        return effects * FULL_VOLUME;
     }
 
     void StartEngine(string settingsPath)

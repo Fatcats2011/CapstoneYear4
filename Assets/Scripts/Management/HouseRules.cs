@@ -4,10 +4,13 @@ using System.Collections.Generic;
 /// <summary>How a match's waves last (MATCH RULES)</summary>
 public enum MatchLength { Short, Normal, Long }
 
+/// <summary>How hard players bounce off walls and other hard objects (the Bounce mutator): Normal is today's game</summary>
+public enum BounceLevel { Low, Normal, High }
+
 /// <summary>
 /// The match rules the host sets in player select or Dispatch (Start opens MATCH RULES): the mode, the waves' length
 /// and count, whether boosting into a rival steals, whether the match ends with the golden round, whether empty online
-/// seats fill with bots, and the mutators (speed, low gravity, round timer). Normal is today's game. Which rules a
+/// seats fill with bots, and the mutators (speed, gravity, bounce, round timer). Normal is today's game. Which rules a
 /// mode uses is ModeRules' table; the game reads the effective values (StealsOn, GoldenOn, WavesPlayed...). Online,
 /// the host shares the packed rules with clients (OnlineMatch.rules) so every machine plays the same mode and physics.
 /// A public lobby always plays normal. See docs/superpowers/specs/2026-10-24-match-rules-design.md and
@@ -21,6 +24,8 @@ public readonly struct HouseRules : IEquatable<HouseRules>
     public const int DEFAULT_WAVES = 3;
     public const int DEFAULT_SPEED = 100;
     public const int DEFAULT_ROUND = 3;
+    /// <summary>Gravity's multiples of the project's: the Low and High gravity mutators</summary>
+    public const float LOW_GRAVITY = 0.5f, HIGH_GRAVITY = 1.6f;
 
     public readonly MatchLength Length;
     public readonly bool Steals;
@@ -32,7 +37,11 @@ public readonly struct HouseRules : IEquatable<HouseRules>
     public readonly int Waves;
     /// <summary>Everyone's driving force, in percent</summary>
     public readonly int SpeedPercent;
+    /// <summary>Gravity: low and high are exclusive (the panel's one Gravity row); neither is normal</summary>
     public readonly bool LowGravity;
+    public readonly bool HighGravity;
+    /// <summary>How hard players bounce off walls and hard objects</summary>
+    public readonly BounceLevel Bounce;
     /// <summary>How long a match without waves lasts, in minutes</summary>
     public readonly int RoundMinutes;
 
@@ -45,7 +54,8 @@ public readonly struct HouseRules : IEquatable<HouseRules>
     public static HouseRules Playing = Normal;
 
     public HouseRules(MatchLength length, bool steals, bool goldenOrder, bool bots = true, GameMode mode = GameMode.Standard,
-        int waves = DEFAULT_WAVES, int speedPercent = DEFAULT_SPEED, bool lowGravity = false, int roundMinutes = DEFAULT_ROUND)
+        int waves = DEFAULT_WAVES, int speedPercent = DEFAULT_SPEED, bool lowGravity = false, int roundMinutes = DEFAULT_ROUND,
+        bool highGravity = false, BounceLevel bounce = BounceLevel.Normal)
     {
         Length = length;
         Steals = steals;
@@ -55,7 +65,9 @@ public readonly struct HouseRules : IEquatable<HouseRules>
         Waves = waves;
         SpeedPercent = speedPercent;
         LowGravity = lowGravity;
+        HighGravity = highGravity && !lowGravity; // one or the other
         RoundMinutes = roundMinutes;
+        Bounce = bounce;
     }
 
     /// <summary>How much longer than normal each wave lasts</summary>
@@ -68,42 +80,15 @@ public readonly struct HouseRules : IEquatable<HouseRules>
     /// <summary>How many waves are played: a mode without deliveries plays one, as long as its Round Timer (OrderManager.WaveLength)</summary>
     public int WavesPlayed => ModeRules.HasDeliveries(Mode) ? Waves : 1;
     public float SpeedScale => SpeedPercent / 100f;
-    public float GravityScale => LowGravity ? 0.5f : 1f;
+    public float GravityScale => LowGravity ? LOW_GRAVITY : HighGravity ? HIGH_GRAVITY : 1f;
 
     /// <summary>Not the game as designed: another mode, or a mutator changed (the panel says so)</summary>
-    public bool IsExperimental => Mode != GameMode.Standard || Waves != DEFAULT_WAVES || SpeedPercent != DEFAULT_SPEED || LowGravity;
+    public bool IsExperimental => Mode != GameMode.Standard || Waves != DEFAULT_WAVES || SpeedPercent != DEFAULT_SPEED || LowGravity || HighGravity || Bounce != BounceLevel.Normal;
 
     bool Effective(Rule rule, bool picked)
     {
         RuleShow show = ModeRules.For(Mode, rule);
         return show == RuleShow.LockedOn || (show == RuleShow.Shown && picked);
-    }
-
-    /// <summary>The same mode and bots, with every other rule back to normal</summary>
-    public HouseRules WithoutModifiers()
-    {
-        return new HouseRules(MatchLength.Normal, true, true, Bots, Mode);
-    }
-
-    // A match has started since the modifiers were last put back (a rematch or restart plays on the same way until then)
-    static bool matchPlayed;
-
-    /// <summary>A match began on this machine: its modifiers go back once it's over</summary>
-    public static void MatchBegan() { matchPlayed = true; }
-
-    /// <summary>
-    /// A match is over and the players are back at the menus or player select (GameManager; the results and a rematch keep
-    /// them): modifiers last one game, so the next starts from normal.
-    /// True when anything was reset, so the caller can keep it. The mode stays picked, and bots stay as they were
-    /// </summary>
-    public static bool ResetAfterMatch()
-    {
-        if (!matchPlayed)
-            return false;
-        matchPlayed = false;
-        savedModifiersStale = true;
-        Current = Current.WithoutModifiers();
-        return true;
     }
 
     /// <summary>The modifier names that differ from normal, for the lobby's card ("SHORT", "SPEED 150%"), without the mode</summary>
@@ -124,6 +109,10 @@ public readonly struct HouseRules : IEquatable<HouseRules>
                 parts.Add(Loc.Get("rules.summary.speed", SpeedPercent));
             if (LowGravity)
                 parts.Add(Loc.Get("rules.lowgravity"));
+            if (HighGravity)
+                parts.Add(Loc.Get("rules.highgravity"));
+            if (Bounce != BounceLevel.Normal)
+                parts.Add(Loc.Get(Bounce == BounceLevel.Low ? "rules.summary.lowbounce" : "rules.summary.highbounce"));
             if (Shows(Rule.Waves) && Waves != DEFAULT_WAVES)
                 parts.Add(Loc.Get("rules.summary.waves", Waves));
             if (Shows(Rule.RoundTimer) && RoundMinutes != DEFAULT_ROUND)
@@ -152,34 +141,21 @@ public readonly struct HouseRules : IEquatable<HouseRules>
 
     bool Shows(Rule rule) => ModeRules.For(Mode, rule) == RuleShow.Shown;
 
-    // What's saved may be a finished game's modifiers: true from launch and from each game's end, until the next picks are saved
-    static bool savedModifiersStale = true;
-
     /// <summary>
-    /// The saved rules, as the menus load: without their modifiers if those are from a game already played (or quit midway)
+    /// The saved rules, as the menus load. Every pick lasts until the player changes it (playtest, 2026-12-12: they were
+    /// cleared after each match): through the results, the lobby, a rematch and the next match
     /// </summary>
     public static void LoadSaved(GameSettings settings)
     {
         Current = From(settings);
-        if (savedModifiersStale)
-            Current = Current.WithoutModifiers();
-    }
-
-    /// <summary>The host's picks were just saved: they're this game's, and load as they are</summary>
-    public static void PicksSaved() { savedModifiersStale = false; }
-
-    /// <summary>A fresh Play in the editor (statics can outlive one)</summary>
-    internal static void ResetForPlay()
-    {
-        savedModifiersStale = true;
-        matchPlayed = false;
     }
 
     /// <summary>The rules saved in settings.cfg</summary>
     public static HouseRules From(GameSettings settings)
     {
         return new HouseRules((MatchLength)settings.matchLength, settings.steals == 1, settings.goldenOrder == 1, settings.bots == 1,
-            (GameMode)settings.mode, settings.waves, settings.speed, settings.lowGravity == 1, settings.roundMinutes);
+            (GameMode)settings.mode, settings.waves, settings.speed, settings.lowGravity == 1, settings.roundMinutes,
+            settings.highGravity == 1, (BounceLevel)settings.bounce);
     }
 
     /// <summary>Puts the rules in the settings, to be saved</summary>
@@ -193,6 +169,8 @@ public readonly struct HouseRules : IEquatable<HouseRules>
         settings.waves = Waves;
         settings.speed = SpeedPercent;
         settings.lowGravity = LowGravity ? 1 : 0;
+        settings.highGravity = HighGravity ? 1 : 0;
+        settings.bounce = (int)Bounce;
         settings.roundMinutes = RoundMinutes;
     }
 
@@ -200,7 +178,8 @@ public readonly struct HouseRules : IEquatable<HouseRules>
     public int Pack()
     {
         return (int)Mode | (int)Length << 3 | (Steals ? 1 : 0) << 5 | (GoldenOrder ? 1 : 0) << 6 | (Bots ? 1 : 0) << 7
-            | (Waves & 7) << 8 | (SpeedPercent & 0xFF) << 11 | (LowGravity ? 1 : 0) << 19 | (RoundMinutes & 0xF) << 20;
+            | (Waves & 7) << 8 | (SpeedPercent & 0xFF) << 11 | (LowGravity ? 1 : 0) << 19 | (RoundMinutes & 0xF) << 20
+            | (HighGravity ? 1 : 0) << 24 | ((int)Bounce & 3) << 25;
     }
 
     /// <summary>The rules from Pack. Another machine could send anything, so values outside the choices become the nearest one</summary>
@@ -212,8 +191,11 @@ public readonly struct HouseRules : IEquatable<HouseRules>
             (packed >> 5 & 1) == 1, (packed >> 6 & 1) == 1, (packed >> 7 & 1) == 1,
             mode > (int)GameMode.HotPotato ? GameMode.Standard : (GameMode)mode,
             Nearest(WaveChoices, packed >> 8 & 7), Nearest(SpeedChoices, packed >> 11 & 0xFF), (packed >> 19 & 1) == 1,
-            Nearest(RoundChoices, packed >> 20 & 0xF));
+            Nearest(RoundChoices, packed >> 20 & 0xF), (packed >> 24 & 1) == 1, BounceFrom(packed >> 25 & 3));
     }
+
+    // Anything outside the choices (another machine could send 3) is normal
+    static BounceLevel BounceFrom(int value) => value >= 0 && value <= (int)BounceLevel.High ? (BounceLevel)value : BounceLevel.Normal;
 
     /// <summary>An online client, as the host's match begins: plays the host's rules, physics included</summary>
     public static void FollowHost(int packed)
@@ -238,7 +220,7 @@ public readonly struct HouseRules : IEquatable<HouseRules>
     {
         return Length == other.Length && Steals == other.Steals && GoldenOrder == other.GoldenOrder && Bots == other.Bots
             && Mode == other.Mode && Waves == other.Waves && SpeedPercent == other.SpeedPercent && LowGravity == other.LowGravity
-            && RoundMinutes == other.RoundMinutes;
+            && RoundMinutes == other.RoundMinutes && HighGravity == other.HighGravity && Bounce == other.Bounce;
     }
 
     public override bool Equals(object obj) { return obj is HouseRules other && Equals(other); }

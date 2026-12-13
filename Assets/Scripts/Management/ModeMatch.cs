@@ -33,7 +33,18 @@ public class ModeMatch
     public float FuseLit { get; private set; }
     public float FuseEnd { get; private set; }
 
+    /// <summary>Kings Crown: the clock ran out with a holder who wasn't leading, and the match plays on until they lose the crown (Overtime rules: TimedModeRules)</summary>
+    public bool Overtime { get; private set; }
+    /// <summary>Authority: overtime has been played (it never starts twice)</summary>
+    public bool OvertimeSpent { get; private set; }
+    /// <summary>Authority: who held the crown as overtime began</summary>
+    public int OvertimeHolder { get; private set; } = NONE;
+    /// <summary>Authority: when (Time.time) overtime began</summary>
+    public float OvertimeStart { get; private set; }
+
     readonly System.Random random;
+    int refuseSeat = NONE; // Kings Crown: a holder who fell off the map can't pick the crown up where it dropped, until refuseUntil
+    float refuseUntil;
     float safeUntil;
     int safeSeat = NONE;
     float nextPotatoAt;
@@ -160,6 +171,41 @@ public class ModeMatch
         return true;
     }
 
+    /// <summary>
+    /// Authority, Kings Crown: the holder fell off the map and respawns. The crown drops at spot (a place on the road) and
+    /// lies there for anyone to take but them, for a while. False when they weren't holding it
+    /// </summary>
+    public bool DropCrown(int seat, Vector3 spot, float now)
+    {
+        if (Mode != GameMode.KingsCrown || seat < 0 || CrownSeat != seat)
+            return false;
+        CrownSeat = NONE;
+        CrownSpot = spot;
+        safeSeat = NONE;
+        refuseSeat = seat;
+        refuseUntil = now + TimedModeRules.CROWN_DROP_REFUSE;
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Authority, Kings Crown: the clock ran out and the match plays on in overtime, from the crown's holder</summary>
+    public void BeginOvertime(float now)
+    {
+        Overtime = OvertimeSpent = true;
+        OvertimeHolder = CrownSeat;
+        OvertimeStart = now;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Authority: overtime is over (the match ends)</summary>
+    public void EndOvertime()
+    {
+        if (!Overtime)
+            return;
+        Overtime = false;
+        Changed?.Invoke();
+    }
+
     void Give(int seat, float now, ModeMomentKind kind, int from)
     {
         if (Mode == GameMode.KingsCrown)
@@ -215,7 +261,7 @@ public class ModeMatch
         foreach (int seat in TimedModeRules.Seats(Players))
         {
             Vector3? ball = ballOf(seat);
-            if (ball == null)
+            if (ball == null || (seat == refuseSeat && now < refuseUntil))
                 continue;
             float distance = Vector3.Distance(ball.Value, CrownSpot);
             if (distance <= best)
@@ -281,7 +327,7 @@ public class ModeMatch
     public ModeSnapshot Snapshot(float now)
     {
         return new ModeSnapshot(Mode, Players, CrownSeat, PotatoSeat, FirstHunter, Infected, Out, CrownSpot,
-            PotatoSeat == NONE ? 0f : FuseEnd - now, PotatoSeat == NONE ? 0f : FuseEnd - FuseLit);
+            PotatoSeat == NONE ? 0f : FuseEnd - now, PotatoSeat == NONE ? 0f : FuseEnd - FuseLit, Overtime);
     }
 
     /// <summary>Another machine: shows the host's snapshot (this machine's clock for the fuse)</summary>
@@ -300,6 +346,7 @@ public class ModeMatch
         match.Infected = snapshot.Infected;
         match.Out = snapshot.Out;
         match.CrownSpot = snapshot.CrownSpot;
+        match.Overtime = snapshot.Overtime;
         match.FuseEnd = now + snapshot.FuseLeft;
         match.FuseLit = match.FuseEnd - snapshot.FuseLength;
         Current = match;

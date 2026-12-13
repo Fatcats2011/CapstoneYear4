@@ -1,5 +1,5 @@
 /// <summary>A row of MATCH RULES</summary>
-public enum Rule { Speed, LowGravity, Waves, WaveLength, RoundTimer, Steals, GoldenOrder, Bots }
+public enum Rule { Speed, Gravity, Bounce, Waves, WaveLength, RoundTimer, Steals, GoldenOrder, Bots }
 
 /// <summary>How a mode treats a rule: shown, hidden (off / not used), or locked on (the mode needs it)</summary>
 public enum RuleShow { Shown, Hidden, LockedOn }
@@ -15,7 +15,8 @@ public static class ModeRules
         switch (rule)
         {
             case Rule.Speed:
-            case Rule.LowGravity:
+            case Rule.Gravity:
+            case Rule.Bounce:
             case Rule.Bots:
                 return RuleShow.Shown;
             case Rule.Waves:

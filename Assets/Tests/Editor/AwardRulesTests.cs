@@ -26,6 +26,30 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void Pick_KingsCrown_NeverGivesDeliveryAwards()
+        {
+            MatchStats stats = Stats();
+            Deliveries(stats, 0, 5);
+            Deliveries(stats, 1, 2, Constants.OrderValue.Hard);
+
+            Dictionary<int, Award> awards = AwardRules.Pick(stats, TWO, GameMode.KingsCrown);
+
+            Assert.AreEqual(Award.Tourist, awards[0]);
+            Assert.AreEqual(Award.Tourist, awards[1]);
+        }
+
+        [Test]
+        public void Fits_DeliveryAwardsOnlyWhereThereAreDeliveries()
+        {
+            Assert.IsTrue(AwardRules.Fits(GameMode.Standard, Award.GoldenGrip));
+            Assert.IsFalse(AwardRules.Fits(GameMode.GoldRush, Award.GoldenGrip));
+            Assert.IsTrue(AwardRules.Fits(GameMode.GoldRush, Award.BusyBee));
+            Assert.IsFalse(AwardRules.Fits(GameMode.HotPotato, Award.HighRoller));
+            Assert.IsFalse(AwardRules.Fits(GameMode.Infection, Award.Kleptoghost));
+            Assert.IsTrue(AwardRules.Fits(GameMode.Infection, Award.RoadTrip));
+        }
+
+        [Test]
         public void Pick_EachTopsOne_GetsTheirOwn()
         {
             MatchStats stats = Stats();

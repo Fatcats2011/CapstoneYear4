@@ -36,7 +36,9 @@ public class ResultsAwardsView : MonoBehaviour
     const float APPEAR = 0.35f;        // seconds a card takes to arrive
     const float STAGGER = 0.16f;       // ...and how long after the card before it
     const float TITLE_TOP = 26f;
+    internal const float CARD_GAP = 22f; // between two cards side by side
     static readonly Vector2 TITLE_SIZE = new Vector2(820f, 72f); // clear of the rematch prompts in the top-left corner
+    static readonly Vector2 HEADLINE_SIZE = new Vector2(500f, 40f);
 
     static readonly Color PANEL = new Color(0.07f, 0.05f, 0.11f, 0.86f);
     static readonly Color WINNER_PANEL = new Color(0.1f, 0.07f, 0.16f, 1f);
@@ -56,6 +58,8 @@ public class ResultsAwardsView : MonoBehaviour
     readonly List<MoneySource> shown = new List<MoneySource>();
     TMP_Text[] scores;
     TMP_Text title;     // the scene's big title, moved to the top (null without one)
+    TMP_Text headline;  // the mode's name, small, under the title
+    GameMode mode = GameMode.Standard;
     int[] following;    // the seats Follow shows, while it listens
     bool listening;
     float clock;        // seconds since the cards were first shown
@@ -93,6 +97,9 @@ public class ResultsAwardsView : MonoBehaviour
         view.scores = scores;
         view.cards = new Card[scores.Length];
         view.title = TitleBeside(parent, scores);
+        view.headline = Text(root.transform, "Mode", font, 34f, GOLD, TextAlignmentOptions.Center);
+        view.headline.rectTransform.sizeDelta = HEADLINE_SIZE;
+        view.headline.gameObject.SetActive(false);
         for (int i = 0; i < scores.Length; i++)
         {
             if (scores[i] == null)
@@ -238,6 +245,18 @@ public class ResultsAwardsView : MonoBehaviour
     internal string BreakdownText(int score) { return cards[score].Breakdown; }
     internal float CardHeight(int score) { return cards[score].Rect.sizeDelta.y; }
     internal TMP_Text Title => title;
+    internal string Headline => headline.gameObject.activeSelf ? headline.text : "";
+
+    /// <summary>
+    /// The mode the cards are of: its name shows under the title, and the money breakdown only in a mode won on money
+    /// (the awards the mode gives are picked with it: AwardRules.Fits)
+    /// </summary>
+    public void SetMode(GameMode played)
+    {
+        mode = played;
+        headline.text = Loc.Get(ResultsScoreRules.HeadlineKey(played));
+        headline.gameObject.SetActive(true);
+    }
 
     /// <summary>
     /// A score's player: the card comes up with their picture (asked each frame until there is one: null shows the
@@ -300,6 +319,8 @@ public class ResultsAwardsView : MonoBehaviour
     void ShowBreakdown(Card card, AwardBoard board, int seat)
     {
         BreakdownRules.Shown(board, seat, shown);
+        if (!ResultsScoreRules.MoneyWon(mode))
+            shown.Clear(); // where money came from says nothing in a mode that isn't won on it
         card.Extra = BreakdownRules.ExtraHeight(shown.Count);
         card.Rect.sizeDelta = new Vector2(WIDTH, HEIGHT + card.Extra);
         card.AwardRect.anchoredPosition = new Vector2(PAD, AwardTop(card.Extra));
@@ -382,6 +403,7 @@ public class ResultsAwardsView : MonoBehaviour
         }
         if (title != null)
             title.enabled = false;
+        headline.gameObject.SetActive(false);
     }
 
     /// <summary>Every card at rest, as if it had finished arriving (tests)</summary>
@@ -438,16 +460,25 @@ public class ResultsAwardsView : MonoBehaviour
         Flatten(whole);
         Vector2 origin = CanvasPoint(transform, Vector2.zero, whole);
         Rect screen = whole != null ? whole.rect : new Rect(-960f, -540f, 1920f, 1080f);
+        float[] xs = new float[cards.Length];
+        float[] halves = new float[cards.Length];
         for (int i = 0; i < cards.Length; i++)
         {
             if (cards[i] == null)
                 continue;
-            float half = WIDTH * cards[i].Rect.localScale.x / 2f;
-            float x = CanvasPoint(scores[i].rectTransform, MarkOf(scores[i]), whole).x;
-            if (screen.width > 2f * (half + EDGE))
-                x = Mathf.Clamp(x, screen.xMin + half + EDGE, screen.xMax - half - EDGE);
-            cards[i].Home = new Vector2(x, screen.yMin + BOTTOM) - origin;
+            halves[i] = WIDTH * cards[i].Rect.localScale.x / 2f;
+            xs[i] = CanvasPoint(scores[i].rectTransform, MarkOf(scores[i]), whole).x;
         }
+        Pack(xs, halves, i => cards[i] != null, screen.xMin + EDGE, screen.xMax - EDGE);
+        for (int i = 0; i < cards.Length; i++)
+        {
+            if (cards[i] != null)
+                cards[i].Home = new Vector2(xs[i], screen.yMin + BOTTOM) - origin;
+        }
+
+        RectTransform line = headline.rectTransform;
+        line.anchorMin = line.anchorMax = new Vector2(0.5f, 0.5f);
+        line.localPosition = new Vector3(screen.center.x - origin.x, screen.yMax - TITLE_TOP - TITLE_SIZE.y - HEADLINE_SIZE.y / 2f + 6f - origin.y, 0f);
 
         if (title != null && title.enabled)
         {
@@ -465,6 +496,35 @@ public class ResultsAwardsView : MonoBehaviour
             Vector2 flat = at - parentAt + pivot;
             rect.localPosition = new Vector3(flat.x, flat.y, rect.localPosition.z);
         }
+    }
+
+    /// <summary>
+    /// The cards in one row, side by side: the winner's (0) stays over its score, the rest close up to it in the order
+    /// their scores sit, CARD_GAP apart (audit 2026-12-12: last place stood off the podium with a gap before its card, so
+    /// it read as nobody's). Then the row moves to stay between left and right
+    /// </summary>
+    internal static void Pack(float[] xs, float[] halves, System.Func<int, bool> shown, float left, float right)
+    {
+        List<int> order = new List<int>();
+        for (int i = 0; i < xs.Length; i++)
+        {
+            if (shown(i))
+                order.Add(i);
+        }
+        if (order.Count == 0)
+            return;
+        order.Sort((a, b) => xs[a].CompareTo(xs[b]));
+        int anchor = order.Contains(0) ? order.IndexOf(0) : 0;
+        for (int k = anchor + 1; k < order.Count; k++)
+            xs[order[k]] = xs[order[k - 1]] + halves[order[k - 1]] + CARD_GAP + halves[order[k]];
+        for (int k = anchor - 1; k >= 0; k--)
+            xs[order[k]] = xs[order[k + 1]] - halves[order[k + 1]] - CARD_GAP - halves[order[k]];
+
+        float first = xs[order[0]] - halves[order[0]], last = xs[order[order.Count - 1]] + halves[order[order.Count - 1]];
+        float shift = last - first > right - left ? (left + right) / 2f - (first + last) / 2f
+            : first < left ? left - first : last > right ? right - last : 0f;
+        foreach (int i in order)
+            xs[i] += shift;
     }
 
     // The cards slide up into place and fade in, each after its delay; a player who left the vote fades

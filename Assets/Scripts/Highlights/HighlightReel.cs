@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.VFX;
 
@@ -37,7 +38,9 @@ public class HighlightReel : MonoBehaviour
         public GameObject Body;
         public TrailRenderer Trail;
         public GameObject Parcel;
-        public Material ParcelMaterial;
+        public MeshFilter ParcelFilter;
+        public MeshRenderer ParcelRenderer;
+        public Transform ParcelMesh;
         public byte Carrying;
         public bool WasHidden = true;
     }
@@ -281,7 +284,7 @@ public class HighlightReel : MonoBehaviour
         if (sample.Carrying != standIn.Carrying)
         {
             standIn.Carrying = sample.Carrying;
-            standIn.ParcelMaterial.color = ParcelColour(sample.Carrying);
+            ShowParcelLook(standIn, sample.Carrying);
         }
         standIn.Parcel.transform.SetPositionAndRotation(body.position + body.rotation * PARCEL_OFFSET, body.rotation);
     }
@@ -377,17 +380,43 @@ public class HighlightReel : MonoBehaviour
         return count > 0;
     }
 
-    static Color ParcelColour(byte carrying)
+    // A stand-in's parcel looks like the game's package of that tier (Carrying is the order's value + 1): its mesh, its
+    // material and its size from a scene order, lying as a package does, its middle at the parcel's point. Without an
+    // order in the scene (a test), a plain cube in the render pipeline's own default material
+    internal static void ShowParcelLook(Transform package, MeshFilter filter, MeshRenderer renderer, byte carrying, Order order)
     {
-        switch ((Constants.OrderValue)(carrying - 1))
+        int tier = Mathf.Max(0, carrying - 1);
+        Mesh mesh = order != null ? order.MeshOf(tier) : null;
+        if (mesh != null)
         {
-            case Constants.OrderValue.Easy: return new Color(0.35f, 0.8f, 0.35f);
-            case Constants.OrderValue.Medium: return new Color(1f, 0.6f, 0.15f);
-            case Constants.OrderValue.Hard: return new Color(0.9f, 0.2f, 0.2f);
-            case Constants.OrderValue.Golden: return new Color(1f, 0.84f, 0f);
-            default: return Color.white;
+            float scale = order.meshScale != null && tier < order.meshScale.Length ? order.meshScale[tier] : 1f;
+            Quaternion rest = order.MeshRestRotation;
+            package.localRotation = rest;
+            package.localScale = Vector3.one * scale;
+            package.localPosition = -(rest * mesh.bounds.center) * scale;
+            filter.sharedMesh = mesh;
+            Material material = order.MaterialOf(tier);
+            if (material != null)
+                renderer.sharedMaterial = material;
+            return;
         }
+        package.localRotation = Quaternion.identity;
+        package.localScale = Vector3.one * PARCEL_SIZE;
+        package.localPosition = Vector3.zero;
+        filter.sharedMesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+        Material fallback = GraphicsSettings.currentRenderPipeline != null ? GraphicsSettings.currentRenderPipeline.defaultMaterial : null;
+        if (fallback != null)
+            renderer.sharedMaterial = fallback;
     }
+
+    void ShowParcelLook(Actor standIn, byte carrying)
+    {
+        if (parcelOrder == null)
+            parcelOrder = FindObjectOfType<Order>(true);
+        ShowParcelLook(standIn.ParcelMesh, standIn.ParcelFilter, standIn.ParcelRenderer, carrying, parcelOrder);
+    }
+
+    Order parcelOrder; // any order of the scene, for the packages' look
 
     // ---- Building and restoring ----
 
@@ -470,8 +499,6 @@ public class HighlightReel : MonoBehaviour
 
         foreach (Actor standIn in standIns)
         {
-            if (standIn != null && standIn.ParcelMaterial != null)
-                Destroy(standIn.ParcelMaterial);
         }
         foreach (Material material in madeMaterials)
         {
@@ -539,13 +566,15 @@ public class HighlightReel : MonoBehaviour
             standIn.Trail.emitting = false;
         }
 
-        standIn.Parcel = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        standIn.Parcel.name = "Parcel P" + (seat + 1);
-        DestroyImmediate(standIn.Parcel.GetComponent<Collider>());
+        // The parcel is drawn as the game's own package of its tier (the scene's orders hold the mesh and material, which
+        // are in the build; ShowParcelLook), not a primitive: a primitive's default material is pink under URP
+        standIn.Parcel = new GameObject("Parcel P" + (seat + 1));
         standIn.Parcel.transform.SetParent(transform, false);
-        standIn.Parcel.transform.localScale = Vector3.one * PARCEL_SIZE;
-        Renderer parcel = standIn.Parcel.GetComponent<Renderer>();
-        standIn.ParcelMaterial = parcel.material;
+        GameObject package = new GameObject("Package", typeof(MeshFilter), typeof(MeshRenderer));
+        package.transform.SetParent(standIn.Parcel.transform, false);
+        standIn.ParcelMesh = package.transform;
+        standIn.ParcelFilter = package.GetComponent<MeshFilter>();
+        standIn.ParcelRenderer = package.GetComponent<MeshRenderer>();
         standIn.Parcel.SetActive(false);
         return standIn;
     }

@@ -27,6 +27,53 @@ public class RespawnManager : SingletonMonobehaviour<RespawnManager>
     /// <summary>The scene's respawn points (all on the road), e.g. for where Kings Crown's crown lies</summary>
     internal RespawnPoint[] Points => respawnPoints;
 
+    private Bounds hull;
+    private bool hullKnown;
+
+    /// <summary>
+    /// Whether a place is off the map (a player flung past its edge): outside the box round this scene's respawn points
+    /// (OutOfBoundsRules). False when the scene has no points
+    /// </summary>
+    internal bool IsOutOfBounds(Vector3 place)
+    {
+        if (!hullKnown)
+        {
+            RespawnPoint[] all = respawnPoints;
+            if (all == null || all.Length == 0)
+                return false;
+            List<Vector3> places = new List<Vector3>(all.Length);
+            foreach (RespawnPoint point in all)
+                if (point != null)
+                    places.Add(point.PlayerSpawn);
+            hull = OutOfBoundsRules.Hull(places);
+            hullKnown = places.Count > 0;
+            if (!hullKnown)
+                return false;
+        }
+        return OutOfBoundsRules.Outside(hull, place);
+    }
+
+    /// <summary>The nearest respawn point to a place, taken or not (where a dropped crown lies); null when the scene has none</summary>
+    internal RespawnPoint NearestPoint(Vector3 place)
+    {
+        RespawnPoint nearest = null;
+        float best = float.MaxValue;
+        if (respawnPoints == null)
+            return null;
+        foreach (RespawnPoint point in respawnPoints)
+        {
+            if (point == null)
+                continue;
+            float distance = Vector3.Distance(place, point.PlayerSpawn);
+            if (distance < best)
+            {
+                nearest = point;
+                best = distance;
+            }
+        }
+        return nearest;
+    }
+
     private void Start()
     {
         if (gathered == null && RSPParent != null)

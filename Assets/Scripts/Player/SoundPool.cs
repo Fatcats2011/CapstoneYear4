@@ -25,6 +25,26 @@ public class SoundPool : MonoBehaviour
 
     private void Awake()
     {
+        BuildPool();
+    }
+
+    // The title screen's ghosts (TitleStage) have this before any sound manager exists: they get a pool the first time
+    // one is asked for, once the manager is there, and make no sound until then
+    // Whether the pool is there (it waits for the sound manager)
+    private bool Ready
+    {
+        get
+        {
+            BuildPool();
+            return sourcePool != null;
+        }
+    }
+
+    private void BuildPool()
+    {
+        if (sourcePool != null || SoundManager.Instance == null)
+            return;
+
         GameObject sourceGO;
         sourcePool = new AudioSource[SoundManager.Instance.PoolSize];
         GameObject audioSource = SoundManager.Instance.AudioSourcePrefab;
@@ -77,6 +97,9 @@ public class SoundPool : MonoBehaviour
     /// <returns></returns>
     public AudioSource GetAvailableSource()
     {
+        if (!Ready)
+            return null;
+
         foreach(AudioSource source in sourcePool)
         {
             if(!source.gameObject.activeInHierarchy)
@@ -204,6 +227,9 @@ public class SoundPool : MonoBehaviour
     // the order sounds play on every machine: each replays the host's order changes, on every scooter
     public void PlayOrderPickup()
     {
+        if (!Ready)
+            return;
+
         if (RemoteAvatar.IsRemote(this))
         {
             PlayAtDistance("pickup");
@@ -218,6 +244,9 @@ public class SoundPool : MonoBehaviour
     }
     public void PlayOrderDropoff(string dropoffType = "dropoff")
     {
+        if (!Ready)
+            return;
+
         if (RemoteAvatar.IsRemote(this))
         {
             PlayAtDistance(dropoffType);
@@ -232,6 +261,9 @@ public class SoundPool : MonoBehaviour
     }
     public void PlayOrderTheft()
     {
+        if (!Ready)
+            return;
+
         // The steal's own sound, or the old whoosh while the game has no file for it (FeedbackSounds)
         AudioClip steal = FeedbackSounds.Clip(FeedbackSounds.STEAL);
         if (RemoteAvatar.IsRemote(this))
@@ -282,12 +314,18 @@ public class SoundPool : MonoBehaviour
     // Another machine's scooter: a clip, as loud as its distance from this machine's player allows
     private void PlayClipAtDistance(AudioClip clip, float volume)
     {
+        if (!Ready)
+            return;
+
         float heard = RemoteSound.VolumeAt(transform.position);
         if (heard > 0f)
             PlayClip(GetAvailableSource(), clip, volume * heard);
     }
     public void PlayDeathSound()
     {
+        if (!Ready)
+            return;
+
         if (!shouldPlay)
             return;
 
@@ -305,6 +343,9 @@ public class SoundPool : MonoBehaviour
     /// </summary>
     public void PlayRemote(CueKind kind)
     {
+        if (!Ready)
+            return;
+
         int pad = ScooterCue.EmoteIndex(kind);
         if (pad >= 0)
         {
@@ -355,6 +396,9 @@ public class SoundPool : MonoBehaviour
     // takes no source and plays nothing
     private AudioSource PlayAtDistance(string key)
     {
+        if (!Ready)
+            return null;
+
         float volume = RemoteSound.VolumeAt(transform.position);
         if (volume <= 0f)
             return null;
@@ -377,24 +421,36 @@ public class SoundPool : MonoBehaviour
     // UI sounds
     public void PlayEnterUI()
     {
+        if (!Ready)
+            return;
+
         AudioSource source = GetAvailableSource();
         SoundManager.Instance.PlaySFX("confirm", source);
         StartCoroutine(KillSource(source));
     }
     public void PlayBackUI()
     {
+        if (!Ready)
+            return;
+
         AudioSource source = GetAvailableSource();
         SoundManager.Instance.PlaySFX("back", source);
         StartCoroutine(KillSource(source));
     }
     public void PlayScrollUI()
     {
+        if (!Ready)
+            return;
+
         AudioSource source = GetAvailableSource();
         SoundManager.Instance.PlaySFX("scroll", source);
         StartCoroutine(KillSource(source));
     }
     public void PlayPauseUI()
     {
+        if (!Ready)
+            return;
+
         AudioSource source = GetAvailableSource();
         SoundManager.Instance.PlaySFX("pause", source);
         StartCoroutine(KillSource(source));
@@ -424,6 +480,9 @@ public class SoundPool : MonoBehaviour
     // emote
     public void PlayEmote(int index)
     {
+        if (!Ready)
+            return;
+
         AudioSource source = GetAvailableSource();
         SoundManager.Instance.PlayEmoteSound(source, index);
         StartCoroutine (KillSource(source));
@@ -431,6 +490,9 @@ public class SoundPool : MonoBehaviour
 
     public void StopAudio()
     {
+        if (!Ready)
+            return;
+
         foreach(AudioSource source in sourcePool)
         {
             source.Stop();

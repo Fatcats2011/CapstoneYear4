@@ -88,9 +88,7 @@ public class GameManager : SingletonMonobehaviour<GameManager>
         if(mainState != GameState.Tutorial)
             Raise(OnSwapAnything);
 
-        // Modifiers last until the lobby: a rematch keeps the rules, and a new game starts from normal, the mode still picked
-        if (mainState == GameState.Menu || mainState == GameState.PlayerSelect)
-            HouseRules.ResetAfterMatch();
+        // The match rules (mode and mutators) stay as picked, through the lobby and a rematch, until the player changes them
 
         // A match started from the menus teaches again, whatever a rematch left set
         if (mainState == GameState.Menu || mainState == GameState.PlayerSelect)

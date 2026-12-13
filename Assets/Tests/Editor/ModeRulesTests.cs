@@ -19,7 +19,8 @@ namespace DoA.Tests
             RuleShow round, RuleShow steals, RuleShow golden, RuleShow bots)
         {
             Assert.AreEqual(speed, ModeRules.For(mode, Rule.Speed), "speed");
-            Assert.AreEqual(lowGravity, ModeRules.For(mode, Rule.LowGravity), "low gravity");
+            Assert.AreEqual(lowGravity, ModeRules.For(mode, Rule.Gravity), "gravity");
+            Assert.AreEqual(lowGravity, ModeRules.For(mode, Rule.Bounce), "bounce");
             Assert.AreEqual(waves, ModeRules.For(mode, Rule.Waves), "waves");
             Assert.AreEqual(waveLength, ModeRules.For(mode, Rule.WaveLength), "wave length");
             Assert.AreEqual(round, ModeRules.For(mode, Rule.RoundTimer), "round timer");

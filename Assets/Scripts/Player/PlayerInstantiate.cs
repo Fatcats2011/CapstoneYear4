@@ -1020,6 +1020,30 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
         ClearFinishPoses();
 
         SwapMenuTypeForAllPlayers(MenuType.MainMenu);
+        CompactLocalSeats();
+    }
+
+    /// <summary>
+    /// Offline, on the title screen: this machine's players move down to the lowest slots, the menu player first, so Local
+    /// Play starts fresh. A player left in the slot an online session gave them (seat 2 = P2) kept it into Local Play, the
+    /// first to join there becoming P1 after them (playtest, 2026-12-12). They leave and join again with the same device,
+    /// as a seat move does (MoveToSeat)
+    /// </summary>
+    internal void CompactLocalSeats()
+    {
+        if (online || roster.LocalCount == 0)
+            return;
+
+        List<PlayerSlot> locals = new List<PlayerSlot>(roster.LocalPlayers);
+        locals.Sort(MenuPlayerFirst);
+        List<int> slots = new List<int>();
+        foreach (PlayerSlot local in locals)
+            slots.Add(local.Index);
+        if (!CouchSeats.NeedsCompacting(slots))
+            return;
+
+        foreach (PlayerSlot local in locals)
+            StartCoroutine(MoveToSeat(local.Input, -1));
     }
 
     /// <summary>
@@ -1369,6 +1393,9 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
         online = false;
         onlineSeats.Clear();
         rejoinSeats.Clear();
+        // Left the session from the title screen's way back: the players' slots start fresh (see CompactLocalSeats)
+        if (gameManager != null && gameManager.MainState == GameState.Menu)
+            CompactLocalSeats();
     }
 
     ///<summary>

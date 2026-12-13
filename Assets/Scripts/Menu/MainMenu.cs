@@ -243,7 +243,9 @@ public class MainMenu : SingletonMonobehaviour<MainMenu>, IMouseMenu
         PlayerSelectCanvas.enabled = false;
         OptionsCanvas.enabled = false;
         CreditsCanvas.enabled = false;
-        if (fromAnother)
+        // Back from the online lobby the title screen is simply there (its room was a fade of its own already): fading it in
+        // from clear showed what's behind for a moment, the second flash of the trip (playtest, 2026-12-12)
+        if (fromAnother && !DispatchBoard.Showing)
             ScreenFade.In(GetComponentInParent<Canvas>());
     }
 

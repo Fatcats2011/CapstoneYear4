@@ -60,3 +60,7 @@ Ranked by how cheap the moment makes the game look. "Bigger" marks the items the
 - 4: the page tabs moved right of the logo. Making GENERAL match the other pages needs its scene-drawn rows rebuilt in
   code, so that goes with the options overhaul.
 - 7: Options, Credits, player select and the title screen fade in.
+- 3, later: the two results trees moved to the screen's sides, and the cards close up beside the winner's, so last place's card
+  sits under its ghost (`after-podium.jpg`).
+- 4, later: GENERAL's FULLSCREEN is a built row like the other pages' (`after-options-general.jpg`). Still open for the options
+  overhaul: the scooter-on-a-stand prop (the language flag sits on it).

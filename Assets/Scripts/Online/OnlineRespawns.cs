@@ -72,6 +72,7 @@ public class OnlineRespawns : MonoBehaviour
             || !NetChecks.InWorld(lastGrounded))
             return;
         FeatSync.Sink(seat); // their fall, for the awards: only their own machine can say so
+        ModeReferee.Fell(seat, lastGrounded); // Kings Crown: the crown they held drops
 
         RespawnPoint point = RespawnManager.Instance.GetRespawnPoint(lastGrounded);
         if (point == null)

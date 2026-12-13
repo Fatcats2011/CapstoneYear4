@@ -33,6 +33,7 @@ public class TrailHandler : MonoBehaviour
             boostTrails[i].gameObject.SetActive(false);
         }
         ball.OnBoostStart += GrowBoostTrail;
+        BoostFlare.AttachTo(ball); // sparks along a boost that the boosting player's own view doesn't draw
     }
 
     /// <summary>

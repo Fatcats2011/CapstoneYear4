@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -30,6 +31,64 @@ public static class ModeReferee
         if (points == null || points.Length == 0)
             return Vector3.zero;
         return points[Random.Range(0, points.Length)].transform.position + Vector3.up;
+    }
+
+    /// <summary>
+    /// Authority: a player fell off the map or into the water and respawns (Respawn; online a client's, through
+    /// OnlineRespawns). In Kings Crown the holder drops the crown, at the road's nearest respawn point to where they last
+    /// stood, so it lies somewhere reachable
+    /// </summary>
+    public static void Fell(int seat, Vector3 lastGrounded)
+    {
+        ModeMatch match = ModeMatch.Current;
+        if (match == null || match.Mode != GameMode.KingsCrown || match.CrownSeat != seat)
+            return;
+        RespawnPoint point = RespawnManager.Instance != null ? RespawnManager.Instance.NearestPoint(lastGrounded) : null;
+        match.DropCrown(seat, (point != null ? point.PlayerSpawn : lastGrounded) + Vector3.up, Time.time);
+    }
+
+    /// <summary>
+    /// Authority, as the clock hits 0:00: whether Kings Crown plays on in overtime (true: hold the clock). It starts when
+    /// the crown's holder isn't leading, and ends the match once they lose the crown, lead, or 30 seconds pass
+    /// (TimedModeRules). Everything else ends as usual (false)
+    /// </summary>
+    public static bool HoldsForOvertime(float now)
+    {
+        ModeMatch match = ModeMatch.Current;
+        if (match == null || match.Mode != GameMode.KingsCrown)
+            return false;
+        bool leads = HolderLeads(match);
+        if (!match.Overtime)
+        {
+            if (match.OvertimeSpent || !TimedModeRules.OvertimeStarts(match.Mode, match.CrownSeat, leads))
+                return false;
+            match.BeginOvertime(now);
+            return true;
+        }
+        if (TimedModeRules.OvertimeEnds(match.CrownSeat, match.OvertimeHolder, leads, now - match.OvertimeStart))
+        {
+            match.EndOvertime();
+            return false;
+        }
+        return true;
+    }
+
+    // The crown holder's points against everyone else's in the match
+    static bool HolderLeads(ModeMatch match)
+    {
+        if (match.CrownSeat == ModeMatch.NONE)
+            return false;
+        List<int> others = new List<int>();
+        foreach (int seat in TimedModeRules.Seats(match.Players))
+            if (seat != match.CrownSeat)
+                others.Add(ScoreOf(seat));
+        return TimedModeRules.HolderLeads(ScoreOf(match.CrownSeat), others);
+    }
+
+    static int ScoreOf(int seat)
+    {
+        OrderHandler handler = OrderSync.HandlerIn(seat);
+        return handler != null ? handler.Score : 0;
     }
 
     /// <summary>Authority: a boosting player hit another. True when the mode used the hit (no orders change hands)</summary>

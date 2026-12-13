@@ -114,6 +114,28 @@ public class Respawn : MonoBehaviour
         {
             StartRespawnCoroutine();
         }
+
+        WatchBounds();
+    }
+
+    /// <summary>
+    /// A player flung off the map (200% speed, low gravity) respawns as if they had fallen in the river: past the box round
+    /// the scene's respawn points (OutOfBoundsRules). Only in play, and never for another machine's scooter (this script is
+    /// off there: its owner's machine does it)
+    /// </summary>
+    private void WatchBounds()
+    {
+        if (isRespawning || RespawnManager.Instance == null || GameManager.Instance == null || RemoteAvatar.IsRemote(this))
+            return;
+        GameState state = GameManager.Instance.MainState;
+        if (state != GameState.Begin && state != GameState.MainLoop && state != GameState.Tutorial && state != GameState.FinalPackage)
+            return;
+        if (!RespawnManager.Instance.IsOutOfBounds(transform.position))
+            return;
+
+        StartRespawnCoroutine();
+        if (ballDriving == null || !ballDriving.DrivenByBot) // a bot's fall isn't this PC's player's
+            FeatSync.Fall();
     }
 
     private void Awake()
@@ -358,7 +380,10 @@ public class Respawn : MonoBehaviour
             RespawnFeedback.AnnounceFell(OrderSync.SeatOf(this)); // the callout: fell in the river
             // A new respawn: a fall, for the awards. Online a client's goes to the host when it asks where to rise
             if (GameAuthority.IsAuthority)
+            {
                 FeatSync.Sink(OrderSync.SeatOf(this));
+                ModeReferee.Fell(OrderSync.SeatOf(this), lastGroundedPos); // Kings Crown: the crown drops
+            }
         }
 
         modelParent.transform.parent.parent.DOComplete();

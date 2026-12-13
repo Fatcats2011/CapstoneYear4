@@ -94,8 +94,15 @@ namespace DoA.Tests
             var m = new DispatchMenu();
             m.Press(DispatchButton.West, false, false, true);
             Assert.AreEqual(DispatchAction.CloseSliders, m.Press(DispatchButton.East, false, false, true, true));
-            Assert.AreEqual(DispatchAction.Leave, m.Press(DispatchButton.East, false, false, true, true));
+            // Voted: B then takes the vote back, rather than leaving (playtest, 2026-12-12)
+            Assert.AreEqual(DispatchAction.Unvote, m.Press(DispatchButton.East, false, false, true, true));
+            Assert.AreEqual(DispatchAction.Leave, m.Press(DispatchButton.East, false, false, true, false), "no vote: leaves");
         }
+
+        [Test] public void East_Voted_InQueue_Unvotes() => Assert.AreEqual(DispatchAction.Unvote, new DispatchMenu().Press(DispatchButton.East, false, false, true, true));
+        [Test] public void East_Voted_WhileSearching_StillUnvotes() => Assert.AreEqual(DispatchAction.Unvote, new DispatchMenu().Press(DispatchButton.East, false, true, true, true));
+        [Test] public void East_Voted_StartPassed_DoesNotUnvote() => Assert.AreEqual(DispatchAction.Leave, new DispatchMenu().Press(DispatchButton.East, false, false, true, true, true));
+        [Test] public void East_Ready_Unreadies_NotUnvotes() => Assert.AreEqual(DispatchAction.Unready, new DispatchMenu().Press(DispatchButton.East, true, false, true, true));
 
         [Test]
         public void East_WhileSearching_Cancels()

@@ -64,6 +64,16 @@ public class OptionSetting
         return Keyed(labelKey, new[] { 0, 1 }, choice => keys[choice], value == 1 ? 1 : 0);
     }
 
+    /// <summary>Puts the row on a choice without telling Changed (a pick that waits for A, put back). False if it isn't a choice</summary>
+    public bool SetValue(int value)
+    {
+        int found = values.IndexOf(value);
+        if (found < 0)
+            return false;
+        index = found;
+        return true;
+    }
+
     /// <summary>Whether stepping past the last choice comes round to the first, and back (MATCH RULES' Mode row)</summary>
     public bool Wraps { get; set; }
 

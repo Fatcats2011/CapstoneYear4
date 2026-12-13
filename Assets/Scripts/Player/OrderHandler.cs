@@ -251,6 +251,8 @@ public class OrderHandler : MonoBehaviour
     /// </summary>
     private void AnnounceDelivery(Order order)
     {
+        // A big multiple's own sound, for the players here other than this one (BigDeposit)
+        BigDeposit.Play(order, OrderSync.SeatOf(this));
         ScoreFeedback.AnnounceGain(OrderSync.SeatOf(this), GainFeedbackRules.ReasonFor(order.Value, order.IsLode),
             DeliveryPay(order), StealFeedbackRules.StampText(order.Value, order.IsLode, order.Steals));
     }
@@ -711,7 +713,7 @@ public class OrderHandler : MonoBehaviour
         if (RemoteAvatar.IsRemote(this))
             return;
 
-        if (playerTouching == null)
+        if (playerTouching == null || !InReach(playerTouching))
         {
             return;
         }
@@ -795,13 +797,19 @@ public class OrderHandler : MonoBehaviour
 
         if (ball.Boosting)
         {
-            if (otherHandler != null) // I don't know why I have to do this but apparently I do
+            if (otherHandler != null && InReach(otherHandler)) // I don't know why I have to do this but apparently I do
             {
                 Hit(otherHandler);
                 playerTouching = null;
                 otherHandler.playerTouching = null;
             }
         }
+    }
+
+    // A steal needs the victim inside the ellipse around this thief (StealReach), not just touching its round trigger
+    private bool InReach(OrderHandler victim)
+    {
+        return StealReach.Inside(transform, victim.transform.position);
     }
 
     /// <summary>

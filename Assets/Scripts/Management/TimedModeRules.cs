@@ -13,6 +13,10 @@ public static class TimedModeRules
     public const float CROWN_PICKUP_REACH = 5f;
     /// <summary>Seconds a new holder can't lose the crown (no instant steal-backs)</summary>
     public const float CROWN_SAFE_SECONDS = 2f;
+    /// <summary>Seconds a holder who fell off the map can't take the crown back from where it dropped (their respawn takes about 7)</summary>
+    public const float CROWN_DROP_REFUSE = 10f;
+    /// <summary>Overtime (the clock ran out with a holder who isn't leading): the longest it lasts, in seconds</summary>
+    public const float OVERTIME_LIMIT = 30f;
 
     // Infection
     /// <summary>Points a second for every thief still free</summary>
@@ -50,6 +54,33 @@ public static class TimedModeRules
         if (holder == b)
             return a;
         return ModeMatch.NONE;
+    }
+
+    /// <summary>Whether the crown's holder leads, or ties for the lead: their points against everyone else's in the match</summary>
+    public static bool HolderLeads(int holderScore, IEnumerable<int> others)
+    {
+        foreach (int score in others)
+            if (score > holderScore)
+                return false;
+        return true;
+    }
+
+    /// <summary>
+    /// Kings Crown, as the clock runs out: whether the match plays on in overtime. Only with a holder who isn't already
+    /// leading; nobody holding the crown, or a leader holding it, ends it as usual
+    /// </summary>
+    public static bool OvertimeStarts(GameMode mode, int crownSeat, bool holderLeads)
+    {
+        return mode == GameMode.KingsCrown && crownSeat != ModeMatch.NONE && !holderLeads;
+    }
+
+    /// <summary>
+    /// Kings Crown, in overtime: whether it's over. The holder it began with lost the crown (to the leader or anyone, or it
+    /// dropped), or now leads, or OVERTIME_LIMIT seconds passed
+    /// </summary>
+    public static bool OvertimeEnds(int crownSeat, int overtimeHolder, bool holderLeads, float elapsed)
+    {
+        return crownSeat != overtimeHolder || holderLeads || elapsed >= OVERTIME_LIMIT;
     }
 
     /// <summary>Whether a mode is played on the round timer, with ModeMatch's objectives instead of deliveries</summary>

@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// The Speed and Low Gravity mutators (MATCH RULES) on this machine: BallDriving scales every scooter's force by
-/// SpeedScale, and gravity is the project's -13 or half that. Applied as the match begins (OrderManager.InitGame; an
+/// The Speed, Gravity and Bounce mutators (MATCH RULES) on this machine: BallDriving scales every scooter's force by
+/// SpeedScale, gravity is the project's -13 times the rules' scale (half, or 1.6 times), and WallBounce reads Bounce. Applied as the match begins (OrderManager.InitGame; an
 /// online client: OnlineGame, from the host's rules) and reset on the way to the menus, on a rematch and on quitting
 /// (in the editor a changed Physics.gravity would otherwise stay in the project settings)
 /// </summary>
@@ -12,6 +12,9 @@ public static class MatchPhysics
     public const float BASE_GRAVITY = -13f;
 
     public static float SpeedScale { get; private set; } = 1f;
+
+    /// <summary>How hard players bounce off walls and hard objects in this match (WallBounce)</summary>
+    public static BounceLevel Bounce { get; private set; } = BounceLevel.Normal;
 
     /// <summary>
     /// How much faster scooters turn at this Speed: turning by the same degrees a second at double the speed makes a circle
@@ -29,12 +32,14 @@ public static class MatchPhysics
     public static void Apply(HouseRules rules)
     {
         SpeedScale = rules.SpeedScale;
+        Bounce = rules.Bounce;
         Physics.gravity = new Vector3(0f, BASE_GRAVITY * rules.GravityScale, 0f);
     }
 
     public static void Reset()
     {
         SpeedScale = 1f;
+        Bounce = BounceLevel.Normal;
         Physics.gravity = new Vector3(0f, BASE_GRAVITY, 0f);
     }
 

@@ -143,6 +143,45 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void Breakdown_InAModeNotWonOnMoney_IsHidden()
+        {
+            TMP_Text[] scores = Scores(1, out RectTransform box);
+            ResultsAwardsView view = ResultsAwardsView.Build(box, scores);
+            view.SetMode(GameMode.KingsCrown);
+
+            view.Show(MoneyBoard(520, 21, 0, 0), new[] { 0 });
+
+            Assert.AreEqual("", view.BreakdownText(0));
+            Assert.AreEqual(ResultsAwardsView.HEIGHT, view.CardHeight(0));
+        }
+
+        [Test]
+        public void Breakdown_InGoldRush_StaysBecauseItIsWonOnMoney()
+        {
+            TMP_Text[] scores = Scores(1, out RectTransform box);
+            ResultsAwardsView view = ResultsAwardsView.Build(box, scores);
+            view.SetMode(GameMode.GoldRush);
+
+            view.Show(MoneyBoard(520, 21, 0, 0), new[] { 0 });
+
+            Assert.AreEqual("Deliveries $520 | Steals $21", view.BreakdownText(0));
+        }
+
+        [Test]
+        public void SetMode_ShowsTheModesNameAsTheHeadline_AndHideClearsIt()
+        {
+            TMP_Text[] scores = Scores(1, out RectTransform box);
+            ResultsAwardsView view = ResultsAwardsView.Build(box, scores);
+            Assert.AreEqual("", view.Headline);
+
+            view.SetMode(GameMode.Infection);
+            Assert.AreEqual(Loc.Get("rules.mode.infection"), view.Headline);
+
+            view.Hide();
+            Assert.AreEqual("", view.Headline);
+        }
+
+        [Test]
         public void Breakdown_FourSources_AreTwoRows()
         {
             TMP_Text[] scores = Scores(1, out RectTransform box);
@@ -233,11 +272,17 @@ namespace DoA.Tests
 
             view.Settle();
 
+            float[] xs = new float[2];
             for (int i = 0; i < 2; i++)
             {
                 RectTransform card = (RectTransform)view.CardOf(i).transform;
                 Vector2 at = ResultsAwardsView.CanvasPoint(card, Vector2.zero, (RectTransform)box.parent);
-                Assert.AreEqual(scores[i].rectTransform.anchoredPosition.x, at.x, 1f, "under its own score");
+                xs[i] = at.x;
+                if (i == 0)
+                    Assert.AreEqual(scores[0].rectTransform.anchoredPosition.x, at.x, 1f, "the winner's under its own score");
+                else // the others close up beside it, on their score's side (audit 2026-12-12)
+                    Assert.AreEqual(ResultsAwardsView.WIDTH * (view.CardOf(0).transform.localScale.x + card.localScale.x) / 2f + ResultsAwardsView.CARD_GAP,
+                        Mathf.Abs(at.x - xs[0]), 1f, "beside the winner's");
                 Assert.AreEqual(-540f + 20f, at.y, 1f, "its bottom edge just off the bottom of the screen");
                 Assert.AreEqual(1f, view.CardOf(i).GetComponent<CanvasGroup>().alpha, 1e-3f, "arrived");
             }

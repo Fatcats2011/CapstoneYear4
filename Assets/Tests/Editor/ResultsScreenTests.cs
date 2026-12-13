@@ -127,7 +127,50 @@ namespace DoA.Tests
                     yield return null;
                 yield return Shoot(Path.Combine(folder, "results-" + shot + ".png"));
             }
+            File.WriteAllText(Path.Combine(folder, "podium.txt"), PodiumProbe());
             yield return Seconds(0.2f);
+        }
+
+        // Where the camera, the spots the players stand on, and every renderer between the camera and them are
+        static string PodiumProbe()
+        {
+            System.Text.StringBuilder text = new System.Text.StringBuilder();
+            Camera cam = ResultsMenu.Instance.ResultsCamera;
+            text.AppendLine($"camera {cam.transform.position:F2} euler {cam.transform.eulerAngles:F1} fov {cam.fieldOfView} path {NameOf(cam.transform)}");
+            ResultsMovementController moves = Object.FindObjectOfType<ResultsMovementController>(true);
+            Transform[] spots = (Transform[])typeof(ResultsMovementController).GetField("playerSpawns", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(moves);
+            Vector3 centre = Vector3.zero;
+            foreach (Transform spot in spots)
+            {
+                text.AppendLine($"spot {NameOf(spot)} {spot.position:F2} viewport {cam.WorldToViewportPoint(spot.position):F3}");
+                centre += spot.position / spots.Length;
+            }
+            for (int i = 0; i < PlayerInstantiate.Instance.PlayerCount; i++)
+            {
+                OrderHandler h = ScoreManager.Instance.GetHandlerOfIndex(i);
+                Rigidbody ball = h.transform.parent.GetComponentInChildren<Rigidbody>();
+                Transform model = h.transform.parent.Find(ScooterLook.MODEL);
+                text.AppendLine($"place {i} ball {ball.position:F2} vp {cam.WorldToViewportPoint(ball.position):F3} model {(model != null ? model.position.ToString("F2") + " vp " + cam.WorldToViewportPoint(model.position).ToString("F3") : "none")} handler {h.transform.position:F2} vp {cam.WorldToViewportPoint(h.transform.position):F3}");
+            }
+            foreach (Renderer r in Object.FindObjectsOfType<Renderer>())
+            {
+                if (!r.enabled || !r.gameObject.activeInHierarchy)
+                    continue;
+                Bounds b = r.bounds;
+                if (Vector3.Distance(b.center, centre) > 60f)
+                    continue;
+                Vector3 v = cam.WorldToViewportPoint(b.center);
+                text.AppendLine($"renderer {NameOf(r.transform)} centre {b.center:F1} size {b.size:F1} viewport {v:F2} depth {v.z:F1}");
+            }
+            return text.ToString();
+        }
+
+        static string NameOf(Transform t)
+        {
+            string path = t.name;
+            for (Transform p = t.parent; p != null; p = p.parent)
+                path = p.name + "/" + path;
+            return t.gameObject.scene.name + ":" + path;
         }
 
         // The podium through the results camera, then every overlay canvas over it through a camera far from the world

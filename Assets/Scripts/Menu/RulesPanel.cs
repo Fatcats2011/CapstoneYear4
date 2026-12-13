@@ -233,13 +233,14 @@ public class RulesPanel : MonoBehaviour
     }
 
     /// <summary>The rows in the order they show, when the mode shows them (the Mode row comes first)</summary>
-    static readonly Rule[] ORDER = { Rule.WaveLength, Rule.Waves, Rule.RoundTimer, Rule.Steals, Rule.GoldenOrder, Rule.Bots, Rule.Speed, Rule.LowGravity };
+    static readonly Rule[] ORDER = { Rule.WaveLength, Rule.Waves, Rule.RoundTimer, Rule.Steals, Rule.GoldenOrder, Rule.Bots, Rule.Speed, Rule.Gravity, Rule.Bounce };
 
     // The rules as picked so far: a row the mode hides keeps its value for when another mode shows it
     GameMode mode;
     MatchLength length;
     int waves, speed, round;
-    bool steals, golden, bots, lowGravity;
+    bool steals, golden, bots, lowGravity, highGravity;
+    BounceLevel bounce;
     readonly List<Rule?> rowRules = new List<Rule?>(); // null: the Mode row
 
     /// <summary>Opens on the rules picked. In a public lobby they're kept for later: the match plays normal</summary>
@@ -255,6 +256,8 @@ public class RulesPanel : MonoBehaviour
         golden = rules.GoldenOrder;
         bots = rules.Bots;
         lowGravity = rules.LowGravity;
+        highGravity = rules.HighGravity;
+        bounce = rules.Bounce;
         Rebuild(0);
 
         IsOpen = true;
@@ -324,10 +327,16 @@ public class RulesPanel : MonoBehaviour
                 return OptionSetting.KeyedToggle("rules.golden", "word.off", "word.on", golden ? 1 : 0);
             case Rule.Bots:
                 return OptionSetting.KeyedToggle("rules.bots", "word.off", "word.on", bots ? 1 : 0);
+            case Rule.Gravity:
+                // One row for both: low is 0, normal 1, high 2 (they can't be on together)
+                return OptionSetting.Keyed("rules.gravity", new[] { 0, 1, 2 }, choice => LEVELS[choice], lowGravity ? 0 : highGravity ? 2 : 1);
             default:
-                return OptionSetting.KeyedToggle("rules.lowgravity", "word.off", "word.on", lowGravity ? 1 : 0);
+                return OptionSetting.Keyed("rules.bounce", new[] { 0, 1, 2 }, choice => LEVELS[choice], (int)bounce);
         }
     }
+
+    // Low, normal and high, as the Gravity and Bounce rows show them
+    static readonly string[] LEVELS = { "rules.value.low", "rules.value.normal", "rules.value.high" };
 
     static OptionSetting Labelled(string labelKey, IEnumerable<int> choices, Func<int, string> labelOf, int value)
     {
@@ -354,7 +363,8 @@ public class RulesPanel : MonoBehaviour
             case Rule.GoldenOrder: return "rules.hint.golden";
             case Rule.Bots: return "rules.hint.bots";
             case Rule.Speed: return "rules.hint.speed";
-            default: return "rules.hint.lowgravity";
+            case Rule.Gravity: return "rules.hint.gravity";
+            default: return "rules.hint.bounce";
         }
     }
 
@@ -369,7 +379,8 @@ public class RulesPanel : MonoBehaviour
             case Rule.Steals: steals = value == 1; break;
             case Rule.GoldenOrder: golden = value == 1; break;
             case Rule.Bots: bots = value == 1; break;
-            case Rule.LowGravity: lowGravity = value == 1; break;
+            case Rule.Gravity: lowGravity = value == 0; highGravity = value == 2; break;
+            case Rule.Bounce: bounce = (BounceLevel)value; break;
         }
     }
 
@@ -398,7 +409,7 @@ public class RulesPanel : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    HouseRules PickedRules => new HouseRules(length, steals, golden, bots, mode, waves, speed, lowGravity, round);
+    HouseRules PickedRules => new HouseRules(length, steals, golden, bots, mode, waves, speed, lowGravity, round, highGravity, bounce);
 
     void Changed()
     {

@@ -7,6 +7,9 @@ public class PeterSparker : SingletonMonobehaviour<PeterSparker>
     [Tooltip("Reference to the prefab")]
     [SerializeField] private GameObject impactParticle;
 
+    /// <summary>The spark burst prefab, for other effects to reuse (BoostFlare)</summary>
+    internal GameObject ImpactTemplate { get { return impactParticle; } }
+
     /// <summary>
     /// Creates sparks on the surface of a collider
     /// </summary>

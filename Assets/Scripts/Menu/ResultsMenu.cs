@@ -95,6 +95,7 @@ public class ResultsMenu : SingletonMonobehaviour<ResultsMenu>
 
         if (awards == null)
             awards = ResultsAwardsView.Build(canvasElements.transform, displayText);
+        awards.SetMode(HouseRules.Playing.Mode);
 
         int players = PlayerInstantiate.Instance.PlayerCount;
         Transform winner = players > 0 ? ScooterOf(ScoreManager.Instance.GetHandlerOfIndex(0)) : null;
@@ -170,11 +171,10 @@ public class ResultsMenu : SingletonMonobehaviour<ResultsMenu>
         ClearPortraits();
     }
 
-    // A score as its card shows it: money, or in Kings Crown the time the crown was held
+    // A score as its card shows it: the stat the mode is won on (ResultsScoreRules)
     private static string ScoreText(int score)
     {
-        string text = Scoreboard.ScoreText(HouseRules.Playing.Mode, score);
-        return text.Length > 0 ? text : "$" + score;
+        return ResultsScoreRules.ScoreText(HouseRules.Playing.Mode, score);
     }
 
     // The scooter's model, which the podium acts move: under the avatar the handler's Control sits in

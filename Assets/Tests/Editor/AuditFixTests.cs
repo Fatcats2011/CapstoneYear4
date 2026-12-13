@@ -45,6 +45,24 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void ResultCards_CloseUpBesideTheWinners()
+        {
+            // As the podium has them: 2nd left of the winner, 3rd right, 4th far off to the right
+            float[] xs = { -23f, -360f, 312f, 765f };
+            float[] halves = { 160f, 150f, 150f, 150f };
+            ResultsAwardsView.Pack(xs, halves, i => true, -948f, 948f);
+            Assert.AreEqual(-23f, xs[0], 0.01f, "the winner's card stays");
+            Assert.AreEqual(-23f - 160f - ResultsAwardsView.CARD_GAP - 150f, xs[1], 0.01f);
+            Assert.AreEqual(xs[2] + 300f + ResultsAwardsView.CARD_GAP, xs[3], 0.01f, "last place right beside 3rd");
+
+            // A row that would run off the right moves back in
+            float[] off = { 850f, 400f };
+            ResultsAwardsView.Pack(off, new[] { 150f, 150f }, i => true, -948f, 948f);
+            Assert.AreEqual(798f, off[0], 0.01f);
+            Assert.AreEqual(798f - 322f, off[1], 0.01f);
+        }
+
+        [Test]
         public void PlaceEndings_AreLocalized()
         {
             Assert.AreEqual("hud.ordinal.1", NumberHandler.OrdinalKey(1));

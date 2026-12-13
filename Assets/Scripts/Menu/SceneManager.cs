@@ -316,6 +316,15 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
         if (sceneLoad == null)
             return;
 
+        // The loading screen covers the lobby first: a fast load used to switch scenes under the screen's wipe, so the
+        // lobby showed before the loading screen did (playtest, 2026-12-12)
+        if (!screenCovered)
+        {
+            if (!waitingToActivate)
+                StartCoroutine(ActivateWhenCovered());
+            return;
+        }
+
         sceneLoad.allowSceneActivation = true;
 
         if (spawnMenuBool)
@@ -326,6 +335,18 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
 
         // Resets button objects after scene swaps
         StartCoroutine(LoadingScreenManager.Instance.DisableButtonGameobjects());
+    }
+
+    bool screenCovered = true; // the loading screen has finished covering what's behind it (true while none is showing)
+    bool waitingToActivate;
+
+    IEnumerator ActivateWhenCovered()
+    {
+        waitingToActivate = true;
+        while (!screenCovered)
+            yield return null;
+        waitingToActivate = false;
+        SwapToSceneAfterConfirm();
     }
 
     const string KEYBOARD_SCREEN = "Loading/DOA_LoadingScreen_Keyboard"; // tools/loading-keyboard-art.py
@@ -413,8 +434,10 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
         loadingScreenAnimation.SetTrigger("LoadOut");
     }
 
-    void LoadIn() { StartCoroutine(AnimateMaterial(false)); }
-    void LoadOut() { StartCoroutine(AnimateMaterial(true)); }
+    void LoadIn() { screenCovered = false; StartCoroutine(AnimateMaterial(false)); } // nothing switches scenes until it's covered (SwapToSceneAfterConfirm)
+    void LoadOut() { screenCovered = true; StartCoroutine(AnimateMaterial(true)); }
+    const float WIPE_SPEED = 2.5f; // the loading screen's wipe covers in 0.4 s
+
     private IEnumerator AnimateMaterial(bool type)
     {
         yield return null;
@@ -439,9 +462,10 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
             while (value > 0)
             {
                 yield return null;
-                value -= Time.deltaTime;
-                UIRenderMaterial.SetFloat("_Value", value);
+                value -= Time.unscaledDeltaTime * WIPE_SPEED;
+                UIRenderMaterial.SetFloat("_Value", Mathf.Max(value, 0f));
             }
+            screenCovered = true;
         }
     }
 }
