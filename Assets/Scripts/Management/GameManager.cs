@@ -28,6 +28,9 @@ public class GameManager : SingletonMonobehaviour<GameManager>
 
     public GameState MainState { get { return mainState; } }
 
+    /// <summary>The state before the current one (Default before the first), set as a state is switched to</summary>
+    public GameState PreviousState { get; private set; } = GameState.Default;
+
     // game state events
     public event Action OnSwapMenu;
     public event Action OnSwapOptions;
@@ -82,6 +85,7 @@ public class GameManager : SingletonMonobehaviour<GameManager>
     {
         GameAuthority.SetTimeScale(1f);
 
+        PreviousState = mainState;
         mainState = state;
         Raise(StateApplied, state);
 

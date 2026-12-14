@@ -46,10 +46,9 @@ namespace DoA.Tests
             File.Delete(Backup);
         }
 
+        // Entering play mode must be yielded by the test itself (EditMode), so each test does that and then waits here
         IEnumerator Open()
         {
-            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
-            yield return new EnterPlayMode();
             LogAssert.ignoreFailingMessages = true;
             float deadline = Time.realtimeSinceStartup + 60;
             while ((GameManager.Instance == null || GameManager.Instance.MainState != GameState.Menu) && Time.realtimeSinceStartup < deadline)
@@ -61,6 +60,8 @@ namespace DoA.Tests
         public IEnumerator Display_FullscreenAndResolution_WaitForA_ThenAskToKeep()
         {
             File.WriteAllText(SettingsFile, "fullscreen=0\n");
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
             yield return Open();
 
             OptionsMenu options = OptionsMenu.Instance;
@@ -117,6 +118,8 @@ namespace DoA.Tests
         public IEnumerator Display_ResolutionPick_IsDroppedOnLeavingWithoutA_AndBRevertsThePrompt()
         {
             File.WriteAllText(SettingsFile, "fullscreen=0\n");
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
             yield return Open();
 
             OptionsMenu options = OptionsMenu.Instance;

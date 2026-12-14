@@ -64,7 +64,7 @@ namespace DoA.Tests
             GameModes.Playable = new[] { GameMode.Standard };
             panel.Open(HouseRules.Normal);
 
-            string[] names = { "WAVE LENGTH", "WAVES", "STEALS", "GOLDEN ORDER", "BOTS", "SPEED", "LOW GRAVITY" };
+            string[] names = { "WAVE LENGTH", "WAVES", "STEALS", "GOLDEN ORDER", "BOTS", "SPEED", "GRAVITY", "BOUNCE" };
             for (int i = 0; i < names.Length; i++)
                 Assert.AreEqual(names[i], panel.NameOf(i));
             Assert.AreEqual(-1, panel.ModeRow, "no Mode row with one mode to play");

@@ -135,9 +135,9 @@ public class SteamIcon : MonoBehaviour
     /// Whether the picture shows for a camera: there's one, the scooter's there, it's not the minimap, and it's not the
     /// results podium (the cards show each player's picture; over the ghosts' heads it was clutter: playtest, 2026-12-11)
     /// </summary>
-    internal static bool ShowsFor(bool hasPicture, bool scooterShown, bool drawsToTexture, bool onPodium = false)
+    internal static bool ShowsFor(bool hasPicture, bool scooterShown, bool drawsToTexture, bool onPodium = false, bool namesOn = true)
     {
-        return hasPicture && scooterShown && !drawsToTexture && !onPodium;
+        return hasPicture && scooterShown && !drawsToTexture && !onPodium && namesOn;
     }
 
     /// <summary>Whether the game is on the results podium</summary>
@@ -154,7 +154,7 @@ public class SteamIcon : MonoBehaviour
 
     void Face(Camera camera)
     {
-        bool on = ShowsFor(pictureOf != null, respawn == null || !respawn.RiderHidden, camera.targetTexture != null, OnPodium());
+        bool on = ShowsFor(pictureOf != null, respawn == null || !respawn.RiderHidden, camera.targetTexture != null, OnPodium(), PlayerNames.Floating);
         if (picture.activeSelf != on)
             picture.SetActive(on);
         if (on)

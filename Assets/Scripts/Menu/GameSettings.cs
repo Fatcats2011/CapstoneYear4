@@ -42,6 +42,12 @@ public class GameSettings
     public int backgroundMute = 0;
     /// <summary>How two players share the screen (SplitLayout)</summary>
     public int splitLayout = (int)SplitLayout.Boxed;
+    /// <summary>Button prompts' art: a PromptMode, 0 auto (the device in use), 1 Xbox, 2 PlayStation, 3 keyboard (GlyphRules)</summary>
+    public int promptMode = (int)PromptMode.Auto;
+    /// <summary>1: names (a remote player's Steam picture, the highlight reel's tags) float over ghosts (PlayerNames.Floating)</summary>
+    public int playerNames = 1;
+    /// <summary>1: an offline match pauses when the window loses focus (PauseOnFocusLoss)</summary>
+    public int pauseOnFocusLoss = 0;
     /// <summary>1: no boost FOV kick and no speed lines (Comfort)</summary>
     public int reduceMotion = 0;
     /// <summary>Distances: 0 metres, 1 feet (Units)</summary>
@@ -108,6 +114,7 @@ public class GameSettings
             + $"length={matchLength}\nsteals={steals}\ngolden={goldenOrder}\nbots={bots}\n"
             + $"mode={mode}\nwaves={waves}\nspeed={speed}\nlowgravity={lowGravity}\nround={roundMinutes}\n"
             + $"highgravity={highGravity}\nbounce={bounce}\n"
+            + $"prompts={promptMode}\nplayernames={playerNames}\npausefocus={pauseOnFocusLoss}\n"
             + $"language={language}\n" + $"hints={hintsSeen}\n" + $"onlineMatches={onlineMatches}\n";
     }
 
@@ -174,6 +181,9 @@ public class GameSettings
         copy.highGravity = highGravity;
         copy.bounce = bounce;
         copy.roundMinutes = roundMinutes;
+        copy.promptMode = promptMode;
+        copy.playerNames = playerNames;
+        copy.pauseOnFocusLoss = pauseOnFocusLoss;
         copy.language = language;
         copy.hintsSeen = hintsSeen;
         copy.onlineMatches = onlineMatches;
@@ -300,6 +310,15 @@ public class GameSettings
                     break;
                 case "round":
                     settings.roundMinutes = HouseRules.Nearest(HouseRules.RoundChoices, value);
+                    break;
+                case "prompts":
+                    settings.promptMode = Mathf.Clamp(value, (int)PromptMode.Auto, (int)PromptMode.Keyboard);
+                    break;
+                case "playernames":
+                    settings.playerNames = Mathf.Clamp(value, 0, 1);
+                    break;
+                case "pausefocus":
+                    settings.pauseOnFocusLoss = Mathf.Clamp(value, 0, 1);
                     break;
                 case "hints":
                     settings.hintsSeen = Mathf.Max(value, 0);

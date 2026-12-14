@@ -125,8 +125,8 @@ Options has four pages, turned with **LB / RB** (L1 / R1; **F / R** on the keybo
 
 | Page | Rows |
 |---|---|
-| GENERAL | The drawn screen: Fullscreen, Resolution (A applies it), Language |
-| DISPLAY | Fullscreen style (BORDERLESS / EXCLUSIVE; dimmed while windowed), VSync, Frame cap (dimmed while VSync is on), Quality, Split-screen (two players: BOXED / STACKED / SIDE BY SIDE), Units (METRIC / IMPERIAL) |
+| GENERAL | Language, Units (METRIC / IMPERIAL), Split-screen (two players: BOXED / STACKED / SIDE BY SIDE), Button prompts (AUTO / XBOX / PLAYSTATION / KEYBOARD: AUTO follows the device in use; XBOX or PLAYSTATION show that pad's art for every pad, a keyboard still shows keys; KEYBOARD shows keys for everything; prompts on screen change at once), Player names (ON / OFF: off hides the Steam picture over other players' ghosts and the highlight reel's name tags; the scoreboard, results and colourblind badges stay), Pause on focus loss (OFF / ON: on, an offline match opens the pause menu when the window loses focus; never online, in menus, cutscenes or the results) |
+| DISPLAY | Fullscreen, Resolution (A applies it), Fullscreen style (BORDERLESS / EXCLUSIVE; dimmed while windowed), VSync, Frame cap (dimmed while VSync is on), Quality |
 | AUDIO | Master (0–100%), Music, Effects, In the background (MUTE / KEEP PLAYING: muting never pauses the game) |
 | ACCESSIBILITY | Reduce motion (no boost FOV kick, no speed-up FOV, no speed lines), Rumble (OFF / LOW / NORMAL / STRONG; a change gives a short pulse on the pad that changed it), Colourblind mode (each player's shape badge and colourblind-safe player colours), Text size (100%, 125%, 150%) |
 
@@ -159,6 +159,9 @@ The file:
 | `master` | 0–10 | 10 | Overall volume in tenths |
 | `bgmute` | 0, 1 | 0 | 1: silent while the window isn't focused |
 | `units` | 0, 1 | 0 | Distances: 0 metres, 1 feet |
+| `prompts` | 0–3 | 0 | Button prompts: 0 auto (the device in use), 1 Xbox, 2 PlayStation, 3 keyboard |
+| `playernames` | 0, 1 | 1 | 0: no Steam picture over other players' ghosts and no name tags in the highlight reel |
+| `pausefocus` | 0, 1 | 0 | 1: an offline match pauses when the window loses focus |
 | `reducemotion` | 0, 1 | 0 | 1: Reduce motion |
 | `rumble` | 0, 1 | 1 | 0: pads never shake |
 | `rumblestrength` | 1–3 | 2 | How hard pads shake when `rumble` is 1: 1 LOW, 2 NORMAL, 3 STRONG. A file without it (an older build's) reads as NORMAL |

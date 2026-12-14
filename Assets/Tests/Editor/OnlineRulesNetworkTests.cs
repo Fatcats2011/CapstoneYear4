@@ -52,6 +52,7 @@ namespace DoA.Tests
             while (PlayerInstantiate.Instance.PlayerCount < 1 && Time.realtimeSinceStartup < deadline)
                 yield return null;
 
+            HouseRules.Current = HouseRules.Playing = HouseRules.Normal; // modifiers persist now: start from normal whatever a save held
             OnlineSession host = OnlineSession.Create(VERSION);
             OnlineGame.Attach(host);
             Assert.IsTrue(host.HostDirect(THIS_COMPUTER, PORT), "hosting");

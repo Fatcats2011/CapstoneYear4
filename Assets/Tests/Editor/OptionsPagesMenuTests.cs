@@ -9,8 +9,8 @@ using UnityEngine.TestTools;
 namespace DoA.Tests
 {
     /// <summary>
-    /// The Options pages in the real menu scene: the shoulders turn from GENERAL (Language, Units) to DISPLAY (Fullscreen
-    /// and Resolution first), AUDIO (Music, Effects) and ACCESSIBILITY and round again, each page shows only its own
+    /// The Options pages in the real menu scene: the shoulders turn from GENERAL (Language, Units, Split-screen, Button
+    /// prompts, Player names, Pause on focus loss) to DISPLAY (Fullscreen and Resolution first), AUDIO (Music, Effects) and ACCESSIBILITY and round again, each page shows only its own
     /// rows, a row's change applies at once (VSync off un-dims Frame cap), and leaving goes back to GENERAL. Enters Play
     /// Mode (about 10 s)
     /// </summary>
@@ -37,6 +37,9 @@ namespace DoA.Tests
             EditorSceneManager.playModeStartScene = null;
             Comfort.ReduceMotion = false;
             SplitScreenLayout.TwoPlayers = SplitLayout.Boxed;
+            GlyphRules.Mode = PromptMode.Auto;
+            PlayerNames.Floating = true;
+            PauseOnFocusLoss.Enabled = false;
 
             if (!File.Exists(Backup))
                 yield break;
@@ -96,7 +99,10 @@ namespace DoA.Tests
             yield return null;
 
             OptionsMenu options = OptionsMenu.Instance;
-            CollectionAssert.AreEqual(new[] { "LANGUAGE", "UNITS" }, System.Linq.Enumerable.Select(options.RowsOn(0), row => row.LabelText));
+            CollectionAssert.AreEqual(new[] { "LANGUAGE", "UNITS", "SPLIT-SCREEN", "BUTTON PROMPTS", "PLAYER NAMES", "PAUSE ON FOCUS LOSS" },
+                System.Linq.Enumerable.Select(options.RowsOn(0), row => row.LabelText));
+            CollectionAssert.AreEqual(new[] { "FULLSCREEN", "RESOLUTION", "FULLSCREEN STYLE", "VSYNC", "FRAME CAP", "QUALITY" },
+                System.Linq.Enumerable.Select(options.RowsOn(1), row => row.LabelText));
             CollectionAssert.AreEqual(new[] { "FULLSCREEN", "RESOLUTION", "FULLSCREEN STYLE" },
                 System.Linq.Enumerable.Take(System.Linq.Enumerable.Select(options.RowsOn(1), row => row.LabelText), 3));
             Assert.AreEqual("OFF", options.RowsOn(1)[0].Value.text);
@@ -107,19 +113,21 @@ namespace DoA.Tests
                 for (int i = 1; i < options.RowsOn(page).Count; i++)
                 {
                     float gap = ((RectTransform)options.RowsOn(page)[i - 1].transform).anchoredPosition.y - ((RectTransform)options.RowsOn(page)[i].transform).anchoredPosition.y;
-                    Assert.AreEqual(ResolutionRow.ROW_SPACING, gap, 0.01f, "page " + page + " row " + i);
+                    Assert.AreEqual(OptionsMenu.RowSpacing(options.RowsOn(page).Count), gap, 0.01f, "page " + page + " row " + i);
                 }
             }
             Assert.AreEqual(((RectTransform)options.RowsOn(0)[0].transform).anchoredPosition, ((RectTransform)options.RowsOn(1)[0].transform).anchoredPosition, "every page starts at the same spot");
+            float lastY = ((RectTransform)options.RowsOn(1)[options.RowsOn(1).Count - 1].transform).anchoredPosition.y;
+            Assert.AreEqual(((RectTransform)options.RowsOn(1)[0].transform).anchoredPosition.y - (options.RowsOn(1).Count - 1) * ResolutionRow.ROW_SPACING, lastY, 0.01f, "DISPLAY's six rows keep the drawn spacing");
 
             // The scene's own rows stay hidden: only the built pages show
             Assert.IsTrue(options.RowsOn(0)[0].gameObject.activeInHierarchy);
             Assert.IsFalse(options.RowsOn(1)[0].gameObject.activeInHierarchy, "DISPLAY shows once turned to");
             Assert.IsFalse(options.RowsOn(0)[0].transform.parent.parent.Find("Positions").gameObject.activeSelf, "the drawn rows are hidden");
 
-            // Up and down wrap on GENERAL: two rows
-            options.ScrollMenuUpDown(true);
-            Assert.AreEqual("UNITS", options.Book.Selected.Label);
+            // Up and down wrap on GENERAL: six rows
+            options.ScrollMenuUpDown(false);
+            Assert.AreEqual("PAUSE ON FOCUS LOSS", options.Book.Selected.Label);
             options.ScrollMenuUpDown(true);
             Assert.AreEqual("LANGUAGE", options.Book.Selected.Label);
 
@@ -160,7 +168,7 @@ namespace DoA.Tests
 
             options.TurnPage(true);
             Assert.AreEqual("DISPLAY", options.Book.Current.Name);
-            Assert.AreEqual(7, options.RowsOn(1).Count); // Fullscreen, Resolution, ... Split screen
+            Assert.AreEqual(6, options.RowsOn(1).Count); // Fullscreen, Resolution, ... Quality
             Assert.IsTrue(options.RowsOn(1)[0].gameObject.activeInHierarchy, "DISPLAY's rows show");
             Assert.IsFalse(generalRow.activeInHierarchy, "GENERAL's rows hide");
 
@@ -199,6 +207,69 @@ namespace DoA.Tests
             yield return null;
             log.Dispose();
             Assert.IsEmpty(log.Problems, "Errors:\n\n" + string.Join("\n\n", log.Problems));
+        }
+
+        [UnityTest]
+        public IEnumerator General_ButtonPromptsPlayerNamesAndPauseOnFocusLoss_ChangeAndSave()
+        {
+            File.WriteAllText(SettingsFile, "fullscreen=0\n");
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            float deadline = Time.realtimeSinceStartup + 60;
+            while ((GameManager.Instance == null || GameManager.Instance.MainState != GameState.Menu) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            yield return null;
+
+            OptionsMenu options = OptionsMenu.Instance;
+            OptionRow split = options.RowsOn(0)[2];
+            OptionRow prompts = options.RowsOn(0)[3];
+            OptionRow names = options.RowsOn(0)[4];
+            OptionRow pause = options.RowsOn(0)[5];
+            Assert.AreEqual("AUTO", prompts.Value.text);
+            Assert.AreEqual("ON", names.Value.text, "names float by default");
+            Assert.AreEqual("OFF", pause.Value.text, "no pausing on focus loss by default");
+
+            // Split-screen moved here from DISPLAY: same setting, saved at once
+            options.ScrollMenuUpDown(true);
+            options.ScrollMenuUpDown(true);
+            Assert.AreSame(split.Setting, options.Book.Selected);
+            options.ScrollMenuLeftRight(true);
+            Assert.AreEqual(SplitLayout.Stacked, SplitScreenLayout.TwoPlayers);
+            StringAssert.Contains("split=1", File.ReadAllText(SettingsFile));
+
+            // Button prompts: AUTO, XBOX, PLAYSTATION, KEYBOARD
+            options.ScrollMenuUpDown(true);
+            options.ScrollMenuLeftRight(true);
+            Assert.AreEqual("XBOX", prompts.Value.text);
+            Assert.AreEqual(PromptMode.Xbox, GlyphRules.Mode);
+            options.ScrollMenuLeftRight(true);
+            options.ScrollMenuLeftRight(true);
+            Assert.AreEqual("KEYBOARD", prompts.Value.text);
+            Assert.AreEqual(PromptMode.Keyboard, GlyphRules.Mode);
+            StringAssert.Contains("prompts=3", File.ReadAllText(SettingsFile));
+
+            // Player names off
+            options.ScrollMenuUpDown(true);
+            options.ScrollMenuLeftRight(false);
+            Assert.AreEqual("OFF", names.Value.text);
+            Assert.IsFalse(PlayerNames.Floating);
+            StringAssert.Contains("playernames=0", File.ReadAllText(SettingsFile));
+
+            // Pause on focus loss on
+            options.ScrollMenuUpDown(true);
+            options.ScrollMenuLeftRight(true);
+            Assert.AreEqual("ON", pause.Value.text);
+            Assert.IsTrue(PauseOnFocusLoss.Enabled);
+            StringAssert.Contains("pausefocus=1", File.ReadAllText(SettingsFile));
+
+            // Back down the pick to AUTO
+            options.ScrollMenuUpDown(false);
+            options.ScrollMenuUpDown(false);
+            options.ScrollMenuLeftRight(false);
+            options.ScrollMenuLeftRight(false);
+            options.ScrollMenuLeftRight(false);
+            Assert.AreEqual(PromptMode.Auto, GlyphRules.Mode);
         }
     }
 }

@@ -1082,6 +1082,9 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
         ClearFinishPoses();
 
         SwapMenuTypeForAllPlayers(MenuType.PlayerSelect);
+        // Opened from the title screen, the players already here make their entrance (a join's Materialise)
+        if (gameManager != null && LobbyEntranceRules.Enters(gameManager.PreviousState, gameManager.MainState))
+            PlayerEmotes.LobbyOpened();
     }
 
     /// <summary>

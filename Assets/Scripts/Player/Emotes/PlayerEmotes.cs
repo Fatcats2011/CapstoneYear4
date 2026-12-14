@@ -44,6 +44,9 @@ public class PlayerEmotes : MonoBehaviour, IGhostCarry
     /// </summary>
     internal static Func<int, bool?> SeatReady;
 
+    /// <summary>Whether the lobby can be seen (see LobbyEntranceRules.Visible). Tests set it; otherwise the screen says</summary>
+    internal static Func<bool> LobbyShown;
+
     OrderHandler handler;
     BallDriving ball;
     GhostEmotes emotes;
@@ -80,6 +83,9 @@ public class PlayerEmotes : MonoBehaviour, IGhostCarry
 
     // The lobby and the countdown
     int materialiseIn = -1;     // frames until it Materialises (-1: not waiting to)
+    bool entering;              // the lobby opened from the title screen: it Materialises once that can be seen
+    float enterIn;              // seconds from the lobby showing until it does (LobbyEntranceRules.Delay)
+    float inLobbyFor;           // seconds in player select this time
     float waitedFor;            // seconds ready while someone else isn't
     float revAgainIn = -1f;     // seconds until the countdown's second RevBounce (-1: none to come)
     GhostAction? lastReady;     // the last ready-up emote picked (they take turns)
@@ -127,6 +133,7 @@ public class PlayerEmotes : MonoBehaviour, IGhostCarry
         MatchOn = null;
         LobbyOn = null;
         SeatReady = null;
+        LobbyShown = null;
     }
 
     /// <summary>
@@ -287,6 +294,37 @@ public class PlayerEmotes : MonoBehaviour, IGhostCarry
     public void Joined()
     {
         materialiseIn = 1;
+        entering = false;
+    }
+
+    /// <summary>
+    /// The lobby opened from the title screen (PlayerInstantiate): each player already here makes the entrance a joining
+    /// player gets, a Materialise, once the screen can be seen, one seat after another. It stands in for a Materialise
+    /// still waiting from before (the menu player's join), so nobody plays two. Never in a match
+    /// </summary>
+    public static void LobbyOpened()
+    {
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (all[i] != null)
+                all[i].Enter();
+        }
+    }
+
+    internal void Enter()
+    {
+        materialiseIn = -1;
+        entering = true;
+        inLobbyFor = 0f;
+        enterIn = LobbyEntranceRules.Delay(Seat);
+    }
+
+    // The lobby can be seen: Dispatch's room is up, or Local Play's player select has faded in
+    static bool LobbyIsShown(float secondsInLobby)
+    {
+        if (LobbyShown != null)
+            return LobbyShown();
+        return LobbyEntranceRules.Visible(DispatchBoard.Showing, DispatchBoard.Revealed, secondsInLobby);
     }
 
     /// <summary>The player readied up in player select (PlayerInstantiate.ReadyUp, SetRemoteReady): WarmUp or KnuckleCrack</summary>
@@ -348,7 +386,23 @@ public class PlayerEmotes : MonoBehaviour, IGhostCarry
         }
 
         bool lobby = !matchOn && LobbyIsOn();
-        if (matchOn)
+        inLobbyFor = lobby ? inLobbyFor + dt : 0f;
+        if (matchOn || !lobby)
+            entering = false;
+        if (entering)
+        {
+            // Waits for the screen to be seen, then its seat's turn
+            if (LobbyIsShown(inLobbyFor))
+            {
+                enterIn -= dt;
+                if (enterIn <= 0f)
+                {
+                    entering = false;
+                    Ask(GhostAction.Materialise);
+                }
+            }
+        }
+        else if (matchOn)
             materialiseIn = -1;
         else if (materialiseIn > 0)
             materialiseIn--;

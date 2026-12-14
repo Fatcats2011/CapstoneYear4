@@ -251,10 +251,12 @@ namespace DoA.Tests
             log.MachinesLeave(); // Windows may report a leaving machine's closed port: see LogCollector.CLOSED_PORT
             mine.Leave();
             deadline = Time.realtimeSinceStartup + WAIT;
-            while (Slot(0) != null && Time.realtimeSinceStartup < deadline)
+            // The host's scooter goes with the session; offline again, this machine's player moves down to P1 (CompactLocalSeats)
+            while (!(Slot(0) != null && Slot(0).IsLocal && Slot(1) == null) && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            Assert.IsNull(Slot(0), "the host's scooter went with the session");
-            Assert.IsTrue(Slot(1).IsLocal, "this machine's player stays");
+            Assert.IsNull(Slot(1), "the host's scooter went with the session and seat 2 is free");
+            Assert.IsNotNull(Slot(0), "this machine's player stays");
+            Assert.IsTrue(Slot(0).IsLocal, "this machine's player stays, as P1");
             Assert.AreEqual(NetworkRole.Offline, GameAuthority.Role);
 
             // One side at a time: closing both ends in one frame makes Windows report the closed port as a socket error

@@ -217,7 +217,7 @@ public class ReelOverlay : MonoBehaviour
 
             Transform body = camera != null ? standIn(seat) : null;
             bool shown = false;
-            if (body != null && body.gameObject.activeInHierarchy)
+            if (body != null && body.gameObject.activeInHierarchy && PlayerNames.Floating) // PLAYER NAMES off: no tags
             {
                 Vector3 point = body.position + Vector3.up * TAG_HEIGHT;
                 Vector3 viewport = camera.WorldToViewportPoint(point);

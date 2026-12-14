@@ -412,6 +412,10 @@ namespace DoA.Tests
             Assert.IsFalse(PlayerInstantiate.Instance.IsPaused, "its pause menu closed");
             Assert.AreEqual(OnlineSession.HOST_LEFT, ControllerPrompts.Instance.HintText);
             Assert.IsTrue(ControllerPrompts.Instance.IsHintShown, "said again once the menu is up");
+            // Back offline, this machine's player moves down to P1 (leaves and joins again: CompactLocalSeats)
+            deadline = Time.realtimeSinceStartup + 5;
+            while (PlayerInstantiate.Instance.PlayerCount != 1 && Time.realtimeSinceStartup < deadline)
+                yield return null;
             Assert.AreEqual(1, PlayerInstantiate.Instance.PlayerCount, "this machine's player is still here");
             Assert.AreEqual(NetworkRole.Offline, GameAuthority.Role);
             Assert.AreEqual(1, loadLines.Lines.Count, "this machine logged its load's time");

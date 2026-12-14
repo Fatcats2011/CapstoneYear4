@@ -171,6 +171,40 @@ namespace DoA.Tests
             notes.AppendLine("clock set to " + seconds + " s in " + State());
         }
 
+        /// <summary>Options only: every page, the lift picture moving, and the controls screen over Options, to Logs/screen-tour</summary>
+        [UnityTest, Explicit]
+        public IEnumerator ScreenTourCapture_FilmsOptions()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            folder = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Logs", "screen-tour");
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, true);
+            Directory.CreateDirectory(folder);
+            notes.Clear();
+            shot = 0;
+            yield return Until(() => State() == GameState.Menu, 60f, "the title screen", (Gamepad)null, GamepadButton.South);
+            TestPlayers.Add();
+            yield return Until(() => Players() >= 1, 10f, "player 1 to join", (Gamepad)null, GamepadButton.South);
+            Gamepad host = TestPlayers.Pads[0];
+            yield return Wait(1f);
+            yield return Until(() => State() == GameState.Options, 15f, "Options", host,
+                () => MainMenu.Instance.Selected == TitleEntry.Options ? GamepadButton.South : GamepadButton.DpadDown);
+            yield return Wait(1.5f);
+            yield return Burst("options-lift", 6, 0.35f);
+            for (int page = 0; page < 5 && OptionsMenu.Instance != null; page++)
+            {
+                yield return Shoot("options-page" + page + "-" + OptionsMenu.Instance.Book.Current.Name);
+                OptionsMenu.Instance.TurnPage(true);
+                yield return Wait(0.6f);
+            }
+            typeof(OptionsMenu).GetMethod("OpenControls", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(OptionsMenu.Instance, null);
+            yield return Wait(1f);
+            yield return Shoot("options-controls");
+            File.WriteAllText(Path.Combine(folder, "tour.txt"), notes.ToString());
+        }
+
         static IEnumerator Wait(float seconds)
         {
             for (float until = Time.realtimeSinceStartup + seconds; Time.realtimeSinceStartup < until;)
