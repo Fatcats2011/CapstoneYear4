@@ -209,7 +209,7 @@ public class WallCrossing
     }
 
     // IsBuilding, asked once per collider: the names it reads are garbage every time
-    static bool Counts(Collider collider)
+    internal static bool Counts(Collider collider)
     {
         int id = collider.GetInstanceID();
         if (!known.TryGetValue(id, out bool building))

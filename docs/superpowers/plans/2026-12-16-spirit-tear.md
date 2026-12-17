@@ -51,5 +51,5 @@
 ## Task 3: pictures, documents
 
 - [x] Explicit capture `SpiritTearCapture`: a real house from the match scene, in and out, over a window, near a corner, and the owner's camera
-- [ ] Full test run
+- [x] Full test run
 - [x] GDD, TDD, `EDITOR-TODO.md`

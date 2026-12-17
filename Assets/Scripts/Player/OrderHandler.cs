@@ -747,9 +747,7 @@ public class OrderHandler : MonoBehaviour
             if (!ClashPairs.TooSoon(seat, otherSeat, BumpWatcher.Clock(), 0f))
             {
                 FeatSync.Strike(seat, otherSeat, false, false);
-                if (PeterSparker.Instance != null)
-                    PeterSparker.Instance.CreateClashBurst(GetComponent<BallDriving>().Sphere.transform.position,
-                        other.GetComponent<BallDriving>().Sphere.transform.position);
+                ClashRings.Show(GetComponent<BallDriving>(), other.GetComponent<BallDriving>());
             }
         }
     }

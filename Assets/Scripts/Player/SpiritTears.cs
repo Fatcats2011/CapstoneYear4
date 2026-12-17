@@ -183,11 +183,21 @@ public class SpiritTears : MonoBehaviour
     // The body's colour as it is now: colourblind mode and Infection change its material
     Color BodyColour()
     {
-        if (body == null && transform.parent != null)
-        {
-            Transform ghost = transform.parent.Find(ScooterLook.GHOST);
-            body = ghost != null ? ghost.GetComponent<Renderer>() : null;
-        }
+        if (body == null)
+            body = BodyOf(transform);
+        return ColourOf(body);
+    }
+
+    /// <summary>The ghost's body, from the object its BallDriving is on</summary>
+    internal static Renderer BodyOf(Transform control)
+    {
+        Transform ghost = control.parent != null ? control.parent.Find(ScooterLook.GHOST) : null;
+        return ghost != null ? ghost.GetComponent<Renderer>() : null;
+    }
+
+    /// <summary>A ghost's colour as its body shows it now, and purple for one with no body</summary>
+    internal static Color ColourOf(Renderer body)
+    {
         Material skin = body != null ? body.sharedMaterial : null;
         return skin != null && skin.HasProperty(HashReference._baseColorProperty) ? skin.GetColor(HashReference._baseColorProperty) : new Color(0.53f, 0.22f, 0.77f);
     }

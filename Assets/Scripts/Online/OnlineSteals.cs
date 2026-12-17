@@ -131,8 +131,7 @@ public class OnlineSteals : MonoBehaviour
             return;
         }
 
-        if (PeterSparker.Instance != null)
-            PeterSparker.Instance.CreateClashBurst(BallOf(attacker), BallOf(victim));
+        ClashRings.Show(attacker.GetComponent<BallDriving>(), victim.GetComponent<BallDriving>());
         if (!RemoteAvatar.IsRemote(attacker))
             attacker.ClashWith(victim);
         if (!RemoteAvatar.IsRemote(victim))

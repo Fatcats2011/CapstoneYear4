@@ -151,7 +151,7 @@ Nothing here has been played yet.
 ## 16y. Boosting through players (5 minutes)
 
 - **Through, not into:** boost at a rival. You go straight through at full speed, and they still lose their package and get thrown aside.
-- **Both boosting:** boost head-on at someone who is boosting too. Sparks and a shake, nobody steals, nobody stops.
+- **Both boosting:** boost head-on at someone who is boosting too. The clash ring (16za) and a shake, nobody steals, nobody stops.
 - **Ends inside someone:** let the boost run out while you overlap them. Neither of you should be flung away.
 - **No boost:** plain driving into someone still bumps.
 - **Online:** the same three checks on two PCs.
@@ -165,6 +165,16 @@ Nothing here has been played yet.
 - **Joined houses:** one tear in, one tear out, none between.
 - **Windows and lamps:** none poke through the tear.
 - **Size and length:** say if it's too big, small, short or long.
+- **Online:** the same on two PCs.
+
+## 16za. Clash ring (5 minutes, two players)
+
+- **The ring:** boost head-on at someone who is boosting too. A ring races out along the road, half in each colour, with a white flash.
+- **Once:** one ring per clash, on both your screens.
+- **Can you read it now:** as one of the two (in the purple boost view), and as a third player driving past. The first version couldn't be seen.
+- **The ground:** try it on a slope, next to a house and at a dock's edge. It bends with the ground and stops at the wall and the edge.
+- **Reduce motion on:** no white flash, the ring stays.
+- **Size, length, brightness:** say what to change.
 - **Online:** the same on two PCs.
 
 ## 16s. Matchmaking queue: rebuild the Dispatch board (2 minutes, main editor)
