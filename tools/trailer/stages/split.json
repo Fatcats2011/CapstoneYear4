@@ -1,0 +1,217 @@
+{
+ "take": {
+  "seats": 4
+ },
+ "common": {
+  "hide": [
+   "Compass Mask",
+   "Wave Timer Dynamic",
+   "Scoreboard",
+   "Goal Tag",
+   "Rival Warning",
+   "ModeInfoBox",
+   "Info Box",
+   "Clock",
+   "Board"
+  ]
+ },
+ "cast": {
+  "0": {
+   "colour": 0,
+   "hat": 0
+  },
+  "1": {
+   "colour": 4,
+   "hat": 6
+  },
+  "2": {
+   "colour": 3,
+   "hat": 2
+  },
+  "3": {
+   "colour": 2,
+   "hat": 1
+  }
+ },
+ "shots": [
+  {
+   "name": "split_a",
+   "seconds": 5,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 10,
+     "z": -48.5,
+     "yaw": 71,
+     "speed": 24,
+     "path": [
+      62,
+      -30,
+      100,
+      -16.5,
+      130,
+      -16
+     ],
+     "cues": [
+      {
+       "t": -0.4,
+       "act": "slice",
+       "seat": 1,
+       "v": 0.5,
+       "length": 0
+      },
+      {
+       "t": 0.05,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 31,
+     "z": -27.5,
+     "yaw": 107,
+     "speed": 17,
+     "path": [
+      58,
+      -35.5,
+      74,
+      -32,
+      100,
+      -17
+     ],
+     "cues": [],
+     "max": 17,
+     "hold": [
+      "Medium"
+     ]
+    },
+    {
+     "seat": 2,
+     "x": -12,
+     "z": 138.5,
+     "yaw": 90,
+     "speed": 20,
+     "path": [
+      70,
+      138.5,
+      90,
+      135
+     ],
+     "cues": [
+      {
+       "t": 1.5,
+       "act": "boost"
+      }
+     ],
+     "max": 20,
+     "hold": [
+      "Hard"
+     ]
+    },
+    {
+     "seat": 3,
+     "x": -20,
+     "z": 136.5,
+     "yaw": 90,
+     "speed": 21,
+     "path": [
+      70,
+      136.5,
+      90,
+      134
+     ],
+     "cues": [],
+     "max": 21
+    }
+   ]
+  },
+  {
+   "name": "split_b",
+   "seconds": 8,
+   "pre": 1,
+   "actors": [
+    {
+     "seat": 0,
+     "x": -22,
+     "z": -15,
+     "yaw": 90,
+     "speed": 21,
+     "path": [
+      12.5,
+      -12.5,
+      17,
+      -22,
+      30,
+      -30,
+      60,
+      -33
+     ],
+     "cues": []
+    },
+    {
+     "seat": 1,
+     "x": 97,
+     "z": 111,
+     "yaw": 270,
+     "speed": 16,
+     "path": [
+      20,
+      111,
+      -6,
+      111,
+      -22,
+      113,
+      -24,
+      135
+     ],
+     "cues": [
+      {
+       "t": 0.6,
+       "act": "boost"
+      }
+     ],
+     "max": 16
+    },
+    {
+     "seat": 2,
+     "x": 80,
+     "z": 133.5,
+     "yaw": 92,
+     "speed": 21,
+     "path": [
+      100,
+      132.5,
+      125,
+      131.5,
+      143,
+      126,
+      154,
+      110
+     ],
+     "cues": [],
+     "max": 20
+    },
+    {
+     "seat": 3,
+     "x": 35,
+     "z": 10,
+     "yaw": 0,
+     "speed": 21,
+     "path": [
+      35,
+      95
+     ],
+     "cues": [],
+     "hold": [
+      "Easy"
+     ]
+    }
+   ],
+   "orders": [
+    3
+   ]
+  }
+ ]
+}

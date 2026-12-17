@@ -1,0 +1,30 @@
+[INSERT card_1_deliveries]
+Dead On Arrival is a party racing game for up to four players. You are a ghost courier with a scooter, working a haunted city full of hungry customers, and up to three rivals are trying to take your tips. Pick up orders, race them across Necropolis, drive through walls to get there first, and steal whatever your friends are carrying.
+
+[INSERT card_2_couch-or-online]
+Dead On Arrival is built for four. Play split-screen on one sofa, invite friends over Steam, or let matchmaking find you a lobby. Short on players? On the couch or in a lobby with friends, CPU couriers fill the empty seats.
+
+[INSERT card_3_grab-race-paid]
+Every match is a shift. Delivery orders pop up all over Necropolis, and each one has a customer waiting somewhere across town. Grab an order, carry up to two at a time, and race them to the drop-off for cash. Harder orders pay more, so the best route is rarely the closest one. Whoever has banked the most money when the shift ends wins.
+
+[INSERT card_4_walls]
+You're a ghost, so use it. Hit Phase Boost and your courier rears up into a wheelie and turns intangible. Blast straight through buildings to cut a corner the living would have to drive around, and learn which walls save you the most time. Boost into a rival instead and you send them spinning, taking a package with you.
+
+[INSERT card_5_stolen-goods]
+Stealing is part of the job. Every time a package is stolen it becomes worth more, and the thief gets paid for the trouble. A package that has changed hands grows, wears a stamp of its new worth, and burns with purple flame on the scoreboard, so the whole lobby can see exactly what is worth chasing and who is carrying it. The longer a fight over one order goes on, the bigger the payout for whoever finally delivers it.
+
+[INSERT card_6_drift-draft]
+Scooters reward good driving. Hold a drift through a corner to charge a spark boost, with three tiers to build up to. Tuck in behind a rival to catch their slipstream and slingshot past. And watch out for the water, which is no friend to a courier in a hurry.
+
+[INSERT card_7_golden-order]
+Each match builds through three escalating waves of orders. Then one Golden Order appears in the final area. It gets more valuable the longer someone holds on to it, which means everyone on the map is coming for whoever has it. A lead is never safe until the Golden Order is delivered.
+
+[b]Rivals with personality[/b]
+CPU couriers take the seats your friends don't, and you can play solo against three of them. They don't all play the same way. One loves to steal, one hunts the biggest packages, and one just wants to get the deliveries done. All three keep an eye on the scoreboard.
+
+[b]Make it yours[/b]
+Pick your ghost's colour and hat, then watch it cackle, sulk and celebrate mid-race. Set the match length and the rules to suit your group. After the last wave, watch the highlight reel. After the Golden Order, see who tops the podium.
+
+[b]Languages[/b]
+Menus and interface text are available in 16 languages.
+

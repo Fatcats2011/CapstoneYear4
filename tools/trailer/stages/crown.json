@@ -1,0 +1,468 @@
+{
+ "take": {
+  "mode": "KingsCrown"
+ },
+ "common": {
+  "hide": [
+   "Compass Mask",
+   "Wave Timer Dynamic",
+   "Scoreboard",
+   "Goal Tag",
+   "Rival Warning",
+   "ModeInfoBox",
+   "Info Box",
+   "Clock",
+   "Board"
+  ]
+ },
+ "cast": {
+  "0": {
+   "colour": 0,
+   "hat": 0
+  },
+  "1": {
+   "colour": 4,
+   "hat": 6
+  },
+  "2": {
+   "colour": 3,
+   "hat": 2
+  },
+  "3": {
+   "colour": 2,
+   "hat": 1
+  }
+ },
+ "shots": [
+  {
+   "name": "kc_front",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 74,
+     "z": -49,
+     "yaw": 284,
+     "speed": 24,
+     "path": [
+      10,
+      -32,
+      -38,
+      -19,
+      -60,
+      -12
+     ],
+     "cues": [
+      {
+       "t": -0.4,
+       "act": "slice",
+       "seat": 1,
+       "v": 0.5,
+       "length": 0
+      },
+      {
+       "t": 0.05,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 56,
+     "z": -29.5,
+     "yaw": 250,
+     "speed": 17,
+     "path": [
+      26,
+      -40,
+      0,
+      -34,
+      -20,
+      -26,
+      -38,
+      -16
+     ],
+     "cues": [],
+     "max": 17
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 1,
+    "lookseat": 1,
+    "look": [
+     0,
+     1.75,
+     0
+    ],
+    "fov": 64,
+    "from": [
+     -2,
+     1.1,
+     4.8
+    ]
+   },
+   "mode": true,
+   "crown": 1
+  },
+  {
+   "name": "kc_player",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 12,
+     "z": 44,
+     "yaw": 38,
+     "speed": 24,
+     "path": [
+      35,
+      74,
+      35,
+      88,
+      35,
+      94
+     ],
+     "cues": [
+      {
+       "t": 0.0,
+       "act": "boost"
+      },
+      {
+       "t": 0.1,
+       "act": "slice",
+       "seat": 1,
+       "v": 0.5,
+       "length": 0
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 33,
+     "z": 48,
+     "yaw": 0,
+     "speed": 17,
+     "path": [
+      34,
+      86
+     ],
+     "cues": [],
+     "max": 17
+    }
+   ],
+   "mode": true,
+   "crown": 1
+  },
+  {
+   "name": "kc_circle",
+   "seconds": 6,
+   "pre": 1.5,
+   "mode": true,
+   "crown": 3,
+   "actors": [
+    {
+     "seat": 3,
+     "x": 36,
+     "z": -26,
+     "yaw": 270,
+     "speed": 14,
+     "path": [
+      22,
+      -18,
+      22,
+      4,
+      36,
+      12,
+      50,
+      4,
+      50,
+      -18,
+      36,
+      -26
+     ],
+     "cues": [],
+     "loop": true,
+     "max": 15
+    },
+    {
+     "seat": 0,
+     "x": 48,
+     "z": -24,
+     "yaw": 270,
+     "speed": 14,
+     "path": [
+      22,
+      -18,
+      22,
+      4,
+      36,
+      12,
+      50,
+      4,
+      50,
+      -18,
+      36,
+      -26
+     ],
+     "cues": [],
+     "loop": true,
+     "max": 15.5
+    },
+    {
+     "seat": 1,
+     "x": 52,
+     "z": -16,
+     "yaw": 180,
+     "speed": 14,
+     "path": [
+      36,
+      -26,
+      22,
+      -18,
+      22,
+      4,
+      36,
+      12,
+      50,
+      4,
+      50,
+      -18
+     ],
+     "cues": [],
+     "loop": true,
+     "max": 15.5
+    },
+    {
+     "seat": 2,
+     "x": 52,
+     "z": -4,
+     "yaw": 180,
+     "speed": 14,
+     "path": [
+      50,
+      -18,
+      36,
+      -26,
+      22,
+      -18,
+      22,
+      4,
+      36,
+      12,
+      50,
+      4
+     ],
+     "cues": [],
+     "loop": true,
+     "max": 15.5
+    }
+   ],
+   "camera": {
+    "type": "fixed",
+    "look": [
+     36,
+     1,
+     -12
+    ],
+    "lookseat": -1,
+    "fov": 55,
+    "fov2": 0,
+    "from": [
+     36,
+     9,
+     -48
+    ],
+    "to": [
+     36,
+     6,
+     -40
+    ]
+   }
+  },
+  {
+   "name": "kc_dock",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 141,
+     "z": 123,
+     "yaw": 110,
+     "speed": 18,
+     "path": [
+      154,
+      108,
+      160,
+      60
+     ],
+     "cues": [],
+     "max": 17.5
+    },
+    {
+     "seat": 2,
+     "x": 136,
+     "z": 127,
+     "yaw": 105,
+     "speed": 18,
+     "path": [
+      154,
+      108,
+      160,
+      60
+     ],
+     "cues": [],
+     "max": 17.5
+    },
+    {
+     "seat": 3,
+     "x": 125,
+     "z": 124.5,
+     "yaw": 132,
+     "speed": 28,
+     "path": [
+      152,
+      86,
+      157,
+      66,
+      160,
+      40,
+      160,
+      30,
+      157,
+      10,
+      142,
+      -9
+     ],
+     "cues": [
+      {
+       "t": -0.39,
+       "act": "slice",
+       "seat": 1,
+       "v": 1.5,
+       "length": 0
+      },
+      {
+       "t": -0.36,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 149,
+     "z": 118,
+     "yaw": 155,
+     "speed": 17,
+     "path": [
+      157,
+      88,
+      160,
+      60,
+      160,
+      40,
+      160,
+      30,
+      157,
+      10,
+      142,
+      -9
+     ],
+     "cues": [],
+     "max": 17
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 1,
+    "lookseat": 1,
+    "look": [
+     0,
+     1.6,
+     0
+    ],
+    "fov": 62,
+    "from": [
+     2.0,
+     1.1,
+     4.8
+    ]
+   },
+   "mode": true,
+   "crown": 1
+  },
+  {
+   "name": "kc_front2",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 3,
+     "x": 10,
+     "z": -48.5,
+     "yaw": 71,
+     "speed": 24,
+     "path": [
+      62,
+      -30,
+      100,
+      -16.5,
+      130,
+      -16
+     ],
+     "cues": [
+      {
+       "t": -0.4,
+       "act": "slice",
+       "seat": 1,
+       "v": 0.5,
+       "length": 0
+      },
+      {
+       "t": 0.05,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 31,
+     "z": -27.5,
+     "yaw": 107,
+     "speed": 17,
+     "path": [
+      58,
+      -35.5,
+      74,
+      -32,
+      100,
+      -17
+     ],
+     "cues": [],
+     "max": 17
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 1,
+    "lookseat": 1,
+    "look": [
+     0,
+     1.6,
+     0
+    ],
+    "fov": 62,
+    "from": [
+     2.0,
+     1.1,
+     4.8
+    ]
+   },
+   "mode": true,
+   "crown": 1
+  }
+ ]
+}

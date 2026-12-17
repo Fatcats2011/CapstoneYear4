@@ -72,21 +72,23 @@ public class BoostFlare : MonoBehaviour
         float since = 0f;
         do
         {
-            Burst();
+            if (ball != null && ball.Sphere != null)
+                Burst(ball.Sphere.transform.position + Vector3.up * 0.4f);
             yield return new WaitForSeconds(BURST_EVERY);
             since += BURST_EVERY;
         }
         while (ball != null && ball.Boosting && since < MAX_SECONDS);
     }
 
-    void Burst()
+    /// <summary>One burst of sparks at a spot, which this player's own cameras don't draw (a wall they go through: SpiritTears)</summary>
+    internal void Burst(Vector3 at)
     {
         PeterSparker sparker = PeterSparker.Instance;
         GameObject template = sparker != null ? sparker.ImpactTemplate : null;
-        if (template == null || ball == null || ball.Sphere == null)
+        if (template == null)
             return;
 
-        GameObject burst = Instantiate(template, ball.Sphere.transform.position + Vector3.up * 0.4f, Quaternion.identity);
+        GameObject burst = Instantiate(template, at, Quaternion.identity);
         PeterSparker.ScaleBurst(burst, BURST_SCALE);
         drawn.RemoveAll(renderer => renderer == null);
         drawn.AddRange(burst.GetComponentsInChildren<ParticleSystemRenderer>(true));

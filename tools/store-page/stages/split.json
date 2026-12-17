@@ -1,0 +1,132 @@
+{
+ "take": {
+  "width": 1492,
+  "height": 748,
+  "seats": 4
+ },
+ "common": {
+  "hide": [
+   "Compass Mask",
+   "Wave Timer Dynamic",
+   "Scoreboard",
+   "Goal Tag",
+   "Rival Warning",
+   "ModeInfoBox",
+   "Info Box",
+   "Clock",
+   "Board",
+   "Hint"
+  ]
+ },
+ "cast": {
+  "0": {
+   "colour": 0,
+   "hat": 0
+  },
+  "1": {
+   "colour": 4,
+   "hat": 6
+  },
+  "2": {
+   "colour": 3,
+   "hat": 2
+  },
+  "3": {
+   "colour": 2,
+   "hat": 1
+  }
+ },
+ "shots": [
+  {
+   "name": "c2_split",
+   "seconds": 5.6,
+   "pre": 0.6,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 14,
+     "z": -34,
+     "yaw": 90,
+     "speed": 20,
+     "path": [
+      62,
+      -33,
+      78,
+      -27,
+      100,
+      -16,
+      130,
+      -17
+     ],
+     "cues": [],
+     "max": 19.5,
+     "hold": [
+      "Medium"
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 8,
+     "z": -31.5,
+     "yaw": 90,
+     "speed": 21,
+     "path": [
+      60,
+      -30.5,
+      78,
+      -25.5,
+      100,
+      -14.5,
+      130,
+      -15.5
+     ],
+     "cues": [],
+     "max": 20.2
+    },
+    {
+     "seat": 2,
+     "x": 149,
+     "z": 118,
+     "yaw": 155,
+     "speed": 20,
+     "path": [
+      157,
+      88,
+      160,
+      60,
+      160,
+      30,
+      157,
+      10,
+      142,
+      -9
+     ],
+     "cues": [],
+     "max": 20,
+     "hold": [
+      "Hard"
+     ]
+    },
+    {
+     "seat": 3,
+     "x": 35.5,
+     "z": 8,
+     "yaw": 0,
+     "speed": 15,
+     "path": [
+      35.5,
+      60,
+      36,
+      96
+     ],
+     "cues": [],
+     "max": 14.5,
+     "hold": [
+      "Easy"
+     ]
+    }
+   ],
+   "ring": true
+  }
+ ]
+}

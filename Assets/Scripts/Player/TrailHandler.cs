@@ -34,6 +34,7 @@ public class TrailHandler : MonoBehaviour
         }
         ball.OnBoostStart += GrowBoostTrail;
         BoostFlare.AttachTo(ball); // sparks along a boost that the boosting player's own view doesn't draw
+        SpiritTears.AttachTo(ball); // the walls it boosts through tear open, for everyone else
     }
 
     /// <summary>

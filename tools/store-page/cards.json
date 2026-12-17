@@ -1,0 +1,9 @@
+[
+  {"slug": "deliveries", "title": "Deliveries are to die for.", "gameplay": "right", "cuts": [{"clip": "../StoreCards/footage/c1_dock.mov", "start": 0, "seconds": 2.0}, {"clip": "../StoreCards/footage/c1_north.mov", "start": 0.2, "seconds": 2.4}]},
+  {"slug": "couch-or-online", "title": "Couch or online.", "gameplay": "left", "cuts": [{"clip": "../StoreCards/footage/c2_split.mov", "start": 0, "seconds": 5.5}]},
+  {"slug": "grab-race-paid", "title": "Grab it. Race it. Get paid.", "gameplay": "right", "cuts": [{"clip": "../StoreCards/footage/c3_pick.mov", "start": 0, "seconds": 2.1, "zoom": 1.25, "focus": [0.5, 1]}, {"clip": "../StoreCards/footage/c3_ride.mov", "start": 0, "seconds": 2.4, "zoom": 1.25, "focus": [0.5, 1]}, {"clip": "../StoreCards/footage/c3_drop.mov", "start": 0.1, "seconds": 2.5, "zoom": 1.25, "focus": [0.5, 1]}]},
+  {"slug": "walls", "title": "Walls are a suggestion.", "gameplay": "left", "cuts": [{"clip": "../StoreCards/footage/c4_in.mov", "start": 0.3, "seconds": 1.2}, {"clip": "../StoreCards/footage/c4_mid.mov", "start": 1.95, "seconds": 1.55}]},
+  {"slug": "stolen-goods", "title": "Stolen goods are worth more.", "gameplay": "right", "cuts": [{"clip": "../StoreCards/footage/c5_victim.mov", "start": 0, "seconds": 1.4}, {"clip": "../StoreCards/footage/c5_steal.mov", "start": 1.4, "seconds": 2.5}]},
+  {"slug": "drift-draft", "title": "Drift, draft, stay dry.", "gameplay": "left", "cuts": [{"clip": "../StoreCards/footage/c6_drift.mov", "start": 0.4, "seconds": 4.05}]},
+  {"slug": "golden-order", "title": "One Golden Order. Four couriers.", "gameplay": "right", "cuts": [{"clip": "../StoreCards/footage/c7_rush.mov", "start": 0.7, "seconds": 1.75, "zoom": 1.35, "focus": [0.45, 1]}, {"clip": "../StoreCards/footage/c7_pack.mov", "start": 0.2, "seconds": 3.0}]}
+]

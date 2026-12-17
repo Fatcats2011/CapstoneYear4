@@ -1,0 +1,34 @@
+{
+ "take": {},
+ "shots": [
+  {
+   "name": "golden_intro",
+   "ending": true,
+   "hud": false,
+   "pre": 0,
+   "seconds": 9,
+   "actors": [
+    {
+     "seat": 0,
+     "colour": 0,
+     "hat": 0
+    },
+    {
+     "seat": 1,
+     "colour": 4,
+     "hat": 6
+    },
+    {
+     "seat": 2,
+     "colour": 3,
+     "hat": 2
+    },
+    {
+     "seat": 3,
+     "colour": 2,
+     "hat": 1
+    }
+   ]
+  }
+ ]
+}

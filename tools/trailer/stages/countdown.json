@@ -1,0 +1,34 @@
+{
+ "take": {},
+ "shots": [
+  {
+   "name": "golden_count",
+   "ending": true,
+   "hud": true,
+   "pre": 0,
+   "seconds": 14,
+   "actors": [
+    {
+     "seat": 0,
+     "colour": 0,
+     "hat": 0
+    },
+    {
+     "seat": 1,
+     "colour": 4,
+     "hat": 6
+    },
+    {
+     "seat": 2,
+     "colour": 3,
+     "hat": 2
+    },
+    {
+     "seat": 3,
+     "colour": 2,
+     "hat": 1
+    }
+   ]
+  }
+ ]
+}

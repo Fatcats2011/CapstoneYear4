@@ -137,7 +137,7 @@ public class BallDriving : MonoBehaviour
     [SerializeField] private float boostingDrag = 1.0f;
     [Tooltip("A multipler applied to steering power while in a boost, which reduces your steering capability")]
     [SerializeField] private float boostingSteerModifier = 0.4f;
-    [Tooltip("How much force is used when clashing")]
+    [Tooltip("How hard a robbed player is thrown from the thief, and the most a bump pushes (a clash no longer throws anyone)")]
     [SerializeField] private float clashForce = 50.0f;
     [Tooltip("How many frames the scooter is prevented from falling when boosting")]
     [SerializeField] private int coyoteFrames = 10;
@@ -489,6 +489,7 @@ public class BallDriving : MonoBehaviour
         soundPool = GetComponent<SoundPool>();
         HapticImpacts.AddTo(this, rumble); // hits and landings in the pad
         WallBounce.AddTo(this); // the Bounce mutator: harder or softer wall hits
+        BoostThrough.AddTo(this); // a boosting player goes through the others
 
         FindSparks();
 
@@ -1404,7 +1405,7 @@ public class BallDriving : MonoBehaviour
     }
 
     /// <summary>
-    /// Slams balls together
+    /// Both were boosting: they go through each other (BoostThrough), and the pad feels it. The clash bursts between them
     /// </summary>
     /// <param name="opponent">The other person in the collision</param>
     private void BallClash(OrderHandler opponent)
@@ -1412,8 +1413,6 @@ public class BallDriving : MonoBehaviour
         if (phasing)
             return;
 
-        Rigidbody opponentBall = opponent.gameObject.GetComponent<BallDriving>().Sphere.GetComponent<Rigidbody>(); //woof
-        BounceOff(opponentBall.position, clashForce);
         if (rumble != null)
             rumble.Play(HapticKind.Clash);
     }

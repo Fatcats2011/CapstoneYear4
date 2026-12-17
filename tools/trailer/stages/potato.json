@@ -1,0 +1,266 @@
+{
+ "take": {
+  "mode": "HotPotato"
+ },
+ "common": {
+  "hide": [
+   "Compass Mask",
+   "Wave Timer Dynamic",
+   "Scoreboard",
+   "Goal Tag",
+   "Rival Warning",
+   "ModeInfoBox",
+   "Info Box",
+   "Clock",
+   "Board",
+   "Hint"
+  ]
+ },
+ "cast": {
+  "0": {
+   "colour": 0,
+   "hat": 0
+  },
+  "1": {
+   "colour": 4,
+   "hat": 6
+  },
+  "2": {
+   "colour": 3,
+   "hat": 2
+  },
+  "3": {
+   "colour": 2,
+   "hat": 1
+  }
+ },
+ "shots": [
+  {
+   "name": "hp_pass",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 10,
+     "z": -48.5,
+     "yaw": 71,
+     "speed": 24,
+     "path": [
+      62,
+      -30,
+      100,
+      -16.5,
+      130,
+      -16
+     ],
+     "cues": [
+      {
+       "t": -0.4,
+       "act": "slice",
+       "seat": 1,
+       "v": 0.5,
+       "length": 0
+      },
+      {
+       "t": 0.05,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 31,
+     "z": -27.5,
+     "yaw": 107,
+     "speed": 17,
+     "path": [
+      58,
+      -35.5,
+      74,
+      -32,
+      100,
+      -17
+     ],
+     "cues": [],
+     "max": 17
+    }
+   ],
+   "mode": true,
+   "potato": 0,
+   "fuse": 5.2
+  },
+  {
+   "name": "hp_front",
+   "seconds": 3,
+   "pre": 1,
+   "mode": true,
+   "potato": 2,
+   "fuse": 4,
+   "actors": [
+    {
+     "seat": 2,
+     "x": -5,
+     "z": -47,
+     "yaw": 90,
+     "speed": 18,
+     "path": [
+      95,
+      -48
+     ],
+     "cues": [],
+     "max": 18
+    },
+    {
+     "seat": 1,
+     "x": -12,
+     "z": -44,
+     "yaw": 90,
+     "speed": 18,
+     "path": [
+      95,
+      -45
+     ],
+     "cues": [],
+     "max": 18
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 2,
+    "lookseat": 2,
+    "look": [
+     0,
+     2.3,
+     0
+    ],
+    "fov": 56,
+    "from": [
+     1.4,
+     1.9,
+     6.0
+    ]
+   }
+  },
+  {
+   "name": "hp_skit",
+   "seconds": 5,
+   "pre": 1,
+   "mode": true,
+   "potato": 2,
+   "fuse": 5.0,
+   "actors": [
+    {
+     "seat": 3,
+     "x": 36,
+     "z": -30,
+     "yaw": 180,
+     "speed": 0,
+     "path": [],
+     "cues": [
+      {
+       "t": -9,
+       "act": "stop"
+      }
+     ]
+    },
+    {
+     "seat": 2,
+     "x": 10,
+     "z": -30,
+     "yaw": 90,
+     "speed": 16,
+     "path": [
+      70,
+      -30
+     ],
+     "cues": [
+      {
+       "t": -0.5,
+       "act": "chase",
+       "seat": 3
+      },
+      {
+       "t": 1.6,
+       "act": "free"
+      }
+     ],
+     "max": 16
+    }
+   ],
+   "camera": {
+    "type": "fixed",
+    "look": [
+     35.8,
+     4.1,
+     -30
+    ],
+    "lookseat": -1,
+    "fov": 64,
+    "from": [
+     35,
+     2.0,
+     -37
+    ]
+   }
+  },
+  {
+   "name": "hp_boom",
+   "seconds": 4,
+   "pre": 1,
+   "mode": true,
+   "potato": 3,
+   "fuse": 2.0,
+   "actors": [
+    {
+     "seat": 3,
+     "x": 36,
+     "z": -30,
+     "yaw": 180,
+     "speed": 0,
+     "path": [],
+     "cues": [
+      {
+       "t": -9,
+       "act": "stop"
+      }
+     ]
+    },
+    {
+     "seat": 2,
+     "x": 43,
+     "z": -27,
+     "yaw": 215,
+     "speed": 0,
+     "path": [],
+     "cues": [
+      {
+       "t": -9,
+       "act": "stop"
+      },
+      {
+       "t": 1.0,
+       "act": "emote",
+       "name": "Cackle"
+      }
+     ]
+    }
+   ],
+   "camera": {
+    "type": "fixed",
+    "look": [
+     36.4,
+     4.1,
+     -30
+    ],
+    "lookseat": -1,
+    "fov": 64,
+    "from": [
+     35,
+     2.0,
+     -37
+    ]
+   }
+  }
+ ]
+}

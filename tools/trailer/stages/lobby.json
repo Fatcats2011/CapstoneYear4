@@ -1,0 +1,238 @@
+{
+ "take": {
+  "lobby": 1
+ },
+ "common": {
+  "lobby": true,
+  "pre": 0.5,
+  "seconds": 5
+ },
+ "shots": [
+  {
+   "name": "lobby",
+   "actors": [
+    {
+     "seat": 0,
+     "cues": [
+      {
+       "t": 0.1,
+       "act": "emote",
+       "name": "BigWave"
+      },
+      {
+       "t": 2.6,
+       "act": "emote",
+       "name": "Cackle"
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "cues": [
+      {
+       "t": 0,
+       "act": "emote",
+       "name": "HatShowOff"
+      },
+      {
+       "t": 2.5,
+       "act": "emote",
+       "name": "Taunt"
+      }
+     ]
+    },
+    {
+     "seat": 2,
+     "cues": [
+      {
+       "t": 0.15,
+       "act": "emote",
+       "name": "Victory"
+      },
+      {
+       "t": 2.7,
+       "act": "emote",
+       "name": "KnuckleCrack"
+      }
+     ]
+    },
+    {
+     "seat": 3,
+     "cues": [
+      {
+       "t": 0.05,
+       "act": "emote",
+       "name": "Raspberry"
+      },
+      {
+       "t": 2.4,
+       "act": "emote",
+       "name": "Scheme"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "lobby_clean",
+   "actors": [
+    {
+     "seat": 0,
+     "cues": [
+      {
+       "t": 0.1,
+       "act": "emote",
+       "name": "BigWave"
+      },
+      {
+       "t": 2.6,
+       "act": "emote",
+       "name": "Cackle"
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "cues": [
+      {
+       "t": 0,
+       "act": "emote",
+       "name": "HatShowOff"
+      },
+      {
+       "t": 2.5,
+       "act": "emote",
+       "name": "Taunt"
+      }
+     ]
+    },
+    {
+     "seat": 2,
+     "cues": [
+      {
+       "t": 0.15,
+       "act": "emote",
+       "name": "Victory"
+      },
+      {
+       "t": 2.7,
+       "act": "emote",
+       "name": "KnuckleCrack"
+      }
+     ]
+    },
+    {
+     "seat": 3,
+     "cues": [
+      {
+       "t": 0.05,
+       "act": "emote",
+       "name": "Raspberry"
+      },
+      {
+       "t": 2.4,
+       "act": "emote",
+       "name": "Scheme"
+      }
+     ]
+    }
+   ],
+   "hide": [
+    "Prompts"
+   ],
+   "camera": {
+    "from": [
+     0,
+     0,
+     0
+    ],
+    "to": [
+     0,
+     0,
+     1
+    ]
+   }
+  },
+  {
+   "name": "lobby_close",
+   "actors": [
+    {
+     "seat": 0,
+     "cues": [
+      {
+       "t": 0.1,
+       "act": "emote",
+       "name": "BigWave"
+      },
+      {
+       "t": 2.6,
+       "act": "emote",
+       "name": "Cackle"
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "cues": [
+      {
+       "t": 0,
+       "act": "emote",
+       "name": "HatShowOff"
+      },
+      {
+       "t": 2.5,
+       "act": "emote",
+       "name": "Taunt"
+      }
+     ]
+    },
+    {
+     "seat": 2,
+     "cues": [
+      {
+       "t": 0.15,
+       "act": "emote",
+       "name": "Victory"
+      },
+      {
+       "t": 2.7,
+       "act": "emote",
+       "name": "KnuckleCrack"
+      }
+     ]
+    },
+    {
+     "seat": 3,
+     "cues": [
+      {
+       "t": 0.05,
+       "act": "emote",
+       "name": "Raspberry"
+      },
+      {
+       "t": 2.4,
+       "act": "emote",
+       "name": "Scheme"
+      }
+     ]
+    }
+   ],
+   "hide": [
+    "Prompts"
+   ],
+   "camera": {
+    "from": [
+     -2,
+     -2.2,
+     9
+    ],
+    "to": [
+     2,
+     -2.2,
+     9
+    ]
+   },
+   "hud": false
+  }
+ ]
+}

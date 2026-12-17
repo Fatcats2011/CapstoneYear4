@@ -477,15 +477,18 @@ namespace DoA.Tests
                 yield return null;
             Assert.Less(ScooterIn(1).Sphere.GetComponent<Rigidbody>().velocity.x, -1f, "it bounces away from the thief");
 
-            // A clash: this machine's player bounces off the host's scooter
+            // A clash: they go through each other, so this machine's player isn't thrown from the host's scooter
             for (float until = Time.realtimeSinceStartup + 1.5f; Time.realtimeSinceStartup < until;)
                 yield return null;
             PutBallAt(1, spot);
             host.Match.SendHit(PlayerHit.Clash(0, 1));
-            deadline = Time.realtimeSinceStartup + WAIT;
-            while (ScooterIn(1).Sphere.GetComponent<Rigidbody>().velocity.x > -1f && Time.realtimeSinceStartup < deadline)
+            float thrown = 0f;
+            for (float until = Time.realtimeSinceStartup + 1f; Time.realtimeSinceStartup < until;)
+            {
+                thrown = Mathf.Min(thrown, ScooterIn(1).Sphere.GetComponent<Rigidbody>().velocity.x);
                 yield return null;
-            Assert.Less(ScooterIn(1).Sphere.GetComponent<Rigidbody>().velocity.x, -1f, "it bounces off the host's scooter");
+            }
+            Assert.Greater(thrown, -1f, "a clash throws nobody");
 
             // A hit for a seat nobody sits in does nothing here
             host.Match.SendHit(PlayerHit.Clash(0, 3));

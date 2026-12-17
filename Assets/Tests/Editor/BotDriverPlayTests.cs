@@ -192,7 +192,7 @@ namespace DoA.Tests
         const float WATCH = 1.5f; // a bot chooses afresh every half second: three choices
 
         // Gives a player a free order to carry; false with none free
-        static bool GiveOrder(OrderHandler player)
+        internal static bool GiveOrder(OrderHandler player)
         {
             if (player.GetBestOrder() != null)
                 return true;

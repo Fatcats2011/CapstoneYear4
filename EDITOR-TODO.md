@@ -148,6 +148,25 @@ Nothing here has been played yet.
 - **Lobby entrance:** from the title screen pick Local Play, then Multiplayer (and back out and in again): your ghost plays its Materialise entrance once the screen has faded in or the Dispatch room is in view, and Dispatch's tickets light up then. Two local pads: they enter one after another. A friend joining later still gets theirs once; coming back to the Dispatch lobby after a match plays none.
 - **Controls screen:** Options → CONTROLS → CHANGE CONTROLS, and Pause → CONTROLS. It should look like the Options pages: big white names on the left, the key or button on the right, a white arrow beside the picked row, the page header and B RETURN still showing over Options (a dimmed screen with its own title and B RETURN from the pause menu), and a short fade-in. A, B, X, Y, LB, RB show their button art (PlayStation art on a PlayStation pad); other buttons and keys show their names. Check all 12 keyboard rows fit and the arrow lines up with each row (if not: `CURSOR_OFFSET` / row spacing in `ControlsPanel`). Rebind, swap, reset and B still work.
 
+## 16y. Boosting through players (5 minutes)
+
+- **Through, not into:** boost at a rival. You go straight through at full speed, and they still lose their package and get thrown aside.
+- **Both boosting:** boost head-on at someone who is boosting too. Sparks and a shake, nobody steals, nobody stops.
+- **Ends inside someone:** let the boost run out while you overlap them. Neither of you should be flung away.
+- **No boost:** plain driving into someone still bumps.
+- **Online:** the same three checks on two PCs.
+
+## 16z. Spirit tears on walls (5 minutes, two players)
+
+- **Going in:** watch someone boost into a house. The wall tears open in their colour, with sparks.
+- **Coming out:** same on the far side, a little bigger. No warning before it.
+- **Your own screen:** boost through a house yourself. You see no tear.
+- **Small things:** boost through carts, stalls and fences. Nothing tears.
+- **Joined houses:** one tear in, one tear out, none between.
+- **Windows and lamps:** none poke through the tear.
+- **Size and length:** say if it's too big, small, short or long.
+- **Online:** the same on two PCs.
+
 ## 16s. Matchmaking queue: rebuild the Dispatch board (2 minutes, main editor)
 
 - **Setup:** run **Tools → Dead on Arrival → Dispatch → Build Board In Menu Scene → Replace**. Save the scene.

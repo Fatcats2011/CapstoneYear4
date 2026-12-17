@@ -1,0 +1,10 @@
+Top five, in this order:
+1. Party Game
+2. Combat Racing
+3. Multiplayer
+4. Arcade
+5. Racing
+
+Remove: Cozy
+Move below the top ten: Singleplayer
+Keep below the top five: every other existing tag (Cartoon, Colorful, Split Screen, 4 Player Local, Funny and the rest)

@@ -112,6 +112,11 @@ public class TrailerDirector : MonoBehaviour
         yield return null;
         GraphicsQuality.Apply(GraphicsQuality.HIGH);
 
+        if (Int("joinlobby", 0) == 1)
+        {
+            yield return JoinLobby();
+            yield break;
+        }
         if (menus)
             yield return Menus();
         else if (seats == 1)
@@ -125,6 +130,12 @@ public class TrailerDirector : MonoBehaviour
         {
             PressWhileLoading();
             yield return null;
+        }
+        if (Arg("stage", "") != "")
+        {
+            // Staged shots, not a match: see TrailerStage
+            yield return Stage();
+            yield break;
         }
         if (!recording)
             BeginRecording();
@@ -155,6 +166,30 @@ public class TrailerDirector : MonoBehaviour
         Application.Quit();
     }
 
+    IEnumerator Stage()
+    {
+        if (Int("goldenstage", 0) == 1)
+        {
+            // The round's end, as the clock brings it: the golden round's own area
+            yield return Hold(5f);
+            OrderManager.Instance.wave = HouseRules.Playing.WavesPlayed;
+            OrderManager.Instance.InitWave();
+            while (State() != GameState.GoldenCutscene)
+                yield return null;
+            while (State() == GameState.GoldenCutscene || State() == GameState.Loading)
+            {
+                PressWhileLoading();
+                yield return null;
+            }
+            Debug.Log("TRAILER golden round in state " + State());
+        }
+        yield return null;
+        while (Time.time < PlayerInstantiate.DrivingFrom + 0.5f)
+            yield return null;
+        yield return gameObject.AddComponent<TrailerStage>().Run(Arg("stage", ""), folder, ffmpeg, qp);
+        Application.Quit();
+    }
+
     static GameState State() => GameManager.Instance != null ? GameManager.Instance.MainState : GameState.Default;
 
     IEnumerator WaitPlayers(int count)
@@ -178,7 +213,57 @@ public class TrailerDirector : MonoBehaviour
         float deadline = Time.realtimeSinceStartup + 15f;
         while (host.Match == null && Time.realtimeSinceStartup < deadline)
             yield return null;
+        if (Int("lobby", 0) == 1)
+        {
+            // Staged shots in the online lobby itself. The other three are copies of the game (JoinLobby), as online has it
+            deadline = Time.realtimeSinceStartup + 120f;
+            while (PlayerInstantiate.Instance.PlayerCount < 4 && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            deadline = Time.realtimeSinceStartup + 30f;
+            while (!DispatchBoard.Revealed && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Debug.Log("TRAILER lobby players " + PlayerInstantiate.Instance.PlayerCount + " shown " + DispatchBoard.Revealed);
+            yield return Hold(8f); // their looks arrive
+            yield return gameObject.AddComponent<TrailerStage>().Run(Arg("stage", ""), folder, ffmpeg, qp);
+            Application.Quit();
+            yield return Hold(60f);
+        }
         SceneFlow.Current.LoadGameScene();
+    }
+
+    // Another player in a lobby being filmed (stage.py starts three, and stops them after): their look, and no sound
+    IEnumerator JoinLobby()
+    {
+        AudioListener.volume = 0f;
+        Application.targetFrameRate = 30;
+        TestPlayers.Add();
+        yield return WaitPlayers(1);
+        OnlineSession session = OnlineSession.Create(Application.version);
+        OnlineGame.Attach(session);
+        float deadline = Time.realtimeSinceStartup + 100f;
+        while (!GameAuthority.IsOnline && Time.realtimeSinceStartup < deadline)
+        {
+            if (!session.IsRunning)
+                session.JoinDirect("127.0.0.1", 7899);
+            yield return Hold(1f);
+        }
+        Debug.Log("TRAILER joined " + GameAuthority.IsOnline);
+        const System.Reflection.BindingFlags OWN = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+        while (true)
+        {
+            AudioListener.volume = 0f;
+            foreach (CustomizationSelector choices in FindObjectsOfType<CustomizationSelector>(true))
+            {
+                Type type = typeof(CustomizationSelector);
+                if (choices.ColourIndex == Int("colour", 0) && choices.HatIndex == Int("hat", 0))
+                    continue;
+                type.GetField("currentPlayerColor", OWN).SetValue(choices, Int("colour", 0));
+                type.GetField("currentPlayerHat", OWN).SetValue(choices, Int("hat", 0));
+                type.GetMethod("UpdateGhostColor", OWN).Invoke(choices, null);
+                type.GetMethod("UpdateHat", OWN).Invoke(choices, null);
+            }
+            yield return Hold(1f);
+        }
     }
 
     IEnumerator JoinLocal()
