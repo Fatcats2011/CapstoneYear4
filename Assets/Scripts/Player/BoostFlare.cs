@@ -1,33 +1,28 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// A boost leaves a trail of sparks that everyone sees but the boosting player: the others' views draw them, that
-/// player's own cameras (and their phase camera) don't, so their screen stays clear. It's the game's own impact spark
-/// burst (PeterSparker), dropped along the way while the scooter boosts, so no new art. Online it shows for another
-/// machine's scooter too: its boost arrives with its flags (BallDriving.ShowRemote raises OnBoostStart). A scooter with no
-/// view of its own here (a CPU driver, another machine's player) hides it from no camera. The cameras are told apart as
-/// they render, not by layer: every layer a view draws is shared, and the per-player ones are drawn by their own player only
+/// What everyone sees of a boost but the boosting player, whose own view stays clear: the wisps racing round its ghost
+/// (SpiritWisps), and the sparks where it goes through a wall (SpiritTears asks for those). The player's own cameras, and
+/// their phase camera, skip both. Online it shows for another machine's scooter too: its boost arrives with its flags
+/// (BallDriving.ShowRemote). A scooter with no view of its own here (a CPU driver, another machine's player) hides it from
+/// no camera. The cameras are told apart as they render, not by layer: every layer a view draws is shared, and the
+/// per-player ones are drawn by their own player only
 /// </summary>
 public class BoostFlare : MonoBehaviour
 {
     /// <summary>How much larger than a bump's sparks each burst is</summary>
     public const float BURST_SCALE = 1.25f;
 
-    /// <summary>Seconds between bursts while boosting</summary>
-    public const float BURST_EVERY = 0.15f;
-
-    /// <summary>The most seconds a boost drops bursts for (a boost lasts about 1.6 s)</summary>
-    public const float MAX_SECONDS = 2.5f;
-
     const float BURST_LIFE = 1.2f;
 
     BallDriving ball;
     PlayerCameraResizer view;
+    SpiritWisps wisps;
+    Renderer body;
     readonly List<ParticleSystemRenderer> drawn = new List<ParticleSystemRenderer>();
-    readonly List<ParticleSystemRenderer> hidden = new List<ParticleSystemRenderer>();
+    readonly List<Renderer> hidden = new List<Renderer>();
 
     /// <summary>Gives a scooter its flare, once</summary>
     public static void AttachTo(BallDriving driving)
@@ -42,42 +37,41 @@ public class BoostFlare : MonoBehaviour
         return camera != null && (camera == main || camera == phase);
     }
 
-    void OnEnable()
+    internal void OnEnable()
     {
         ball = GetComponent<BallDriving>();
         view = GetComponentInParent<PlayerCameraResizer>(true);
-        if (ball != null)
-            ball.OnBoostStart += Begin;
+        if (wisps == null)
+            wisps = SpiritWisps.Make(transform);
         RenderPipelineManager.beginCameraRendering += HideFromOwner;
         RenderPipelineManager.endCameraRendering += ShowAgain;
     }
 
-    void OnDisable()
+    internal void OnDisable()
     {
-        if (ball != null)
-            ball.OnBoostStart -= Begin;
+        if (wisps != null)
+            wisps.PutOut();
         RenderPipelineManager.beginCameraRendering -= HideFromOwner;
         RenderPipelineManager.endCameraRendering -= ShowAgain;
         hidden.Clear();
     }
 
-    void Begin()
+    // After the scooter has moved (BallDriving.Update)
+    internal void LateUpdate()
     {
-        if (isActiveAndEnabled)
-            StartCoroutine(Drop());
-    }
-
-    IEnumerator Drop()
-    {
-        float since = 0f;
-        do
+        if (ball == null || wisps == null)
+            return;
+        // Hidden in the water, or held still by a respawn or the end of the round: no wisps left behind
+        if (ball.Frozen || (ball.Respawn != null && ball.Respawn.RiderHidden))
         {
-            if (ball != null && ball.Sphere != null)
-                Burst(ball.Sphere.transform.position + Vector3.up * 0.4f);
-            yield return new WaitForSeconds(BURST_EVERY);
-            since += BURST_EVERY;
+            wisps.PutOut();
+            return;
         }
-        while (ball != null && ball.Boosting && since < MAX_SECONDS);
+        if (!ball.Boosting && !wisps.Showing)
+            return;
+        if (body == null)
+            body = SpiritTears.BodyOf(transform);
+        wisps.Show(transform.position, transform.forward, SpiritTears.ColourOf(body), ball.Boosting, Time.deltaTime);
     }
 
     /// <summary>One burst of sparks at a spot, which this player's own cameras don't draw (a wall they go through: SpiritTears)</summary>
@@ -95,28 +89,32 @@ public class BoostFlare : MonoBehaviour
         Destroy(burst, BURST_LIFE);
     }
 
-    // Before each camera draws: the bursts are off for the boosting player's own cameras
-    void HideFromOwner(ScriptableRenderContext context, Camera camera)
+    // Before each camera draws: the wisps and the sparks are off for the boosting player's own cameras
+    internal void HideFromOwner(ScriptableRenderContext context, Camera camera)
     {
-        if (view == null || drawn.Count == 0 || !IsOwnCamera(camera, view.referenceCam, view.phaseCamera))
+        if (view == null || !IsOwnCamera(camera, view.referenceCam, view.phaseCamera))
             return;
 
+        if (wisps != null && wisps.Showing)
+            Hide(wisps.Renderer);
         foreach (ParticleSystemRenderer renderer in drawn)
-        {
-            if (renderer != null && renderer.enabled)
-            {
-                renderer.enabled = false;
-                hidden.Add(renderer);
-            }
-        }
+            Hide(renderer);
     }
 
-    void ShowAgain(ScriptableRenderContext context, Camera camera)
+    void Hide(Renderer renderer)
+    {
+        if (renderer == null || !renderer.enabled)
+            return;
+        renderer.enabled = false;
+        hidden.Add(renderer);
+    }
+
+    internal void ShowAgain(ScriptableRenderContext context, Camera camera)
     {
         if (hidden.Count == 0)
             return;
 
-        foreach (ParticleSystemRenderer renderer in hidden)
+        foreach (Renderer renderer in hidden)
         {
             if (renderer != null)
                 renderer.enabled = true;

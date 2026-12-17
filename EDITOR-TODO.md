@@ -177,6 +177,19 @@ Nothing here has been played yet.
 - **Size, length, brightness:** say what to change.
 - **Online:** the same on two PCs.
 
+## 16zb. Spirit wisps (5 minutes, two players)
+
+- **Read it:** watch someone boost. Three lights in their colour spiral round the scooter, with the tail and the wheelie as before.
+- **From anywhere:** coming at you, overtaking you, and far down a street.
+- **The ghost stays clear:** you can still see its face, hat and package.
+- **Corners:** the ribbons bend round them.
+- **Your own boost:** you see no wisps on yourself.
+- **Both boosting:** you still see the other one's wisps in the purple view.
+- **Hot Potato:** you can tell the potato's pink flame from a boost.
+- **Highlight reel:** ghosts have the wisps while boosting there too.
+- **Size, speed and brightness:** say what to change.
+- **Online:** the same on two PCs.
+
 ## 16s. Matchmaking queue: rebuild the Dispatch board (2 minutes, main editor)
 
 - **Setup:** run **Tools → Dead on Arrival → Dispatch → Build Board In Menu Scene → Replace**. Save the scene.

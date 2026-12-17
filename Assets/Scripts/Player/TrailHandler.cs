@@ -33,7 +33,7 @@ public class TrailHandler : MonoBehaviour
             boostTrails[i].gameObject.SetActive(false);
         }
         ball.OnBoostStart += GrowBoostTrail;
-        BoostFlare.AttachTo(ball); // sparks along a boost that the boosting player's own view doesn't draw
+        BoostFlare.AttachTo(ball); // the wisps round it while boosting, which the boosting player's own view doesn't draw
         SpiritTears.AttachTo(ball); // the walls it boosts through tear open, for everyone else
         ClashRings.Ready(); // the shockwave where two boosting players hit each other, made before the first one
     }

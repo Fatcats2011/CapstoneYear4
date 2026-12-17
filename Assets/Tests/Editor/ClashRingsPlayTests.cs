@@ -188,7 +188,7 @@ namespace DoA.Tests
             Assert.IsTrue(drew.Contains(viewTwo.referenceCam), "and player two's");
         }
 
-        static PlayerColorInformationSO Colour(string material)
+        internal static PlayerColorInformationSO Colour(string material)
         {
             foreach (string guid in AssetDatabase.FindAssets("t:PlayerColorInformationSO"))
             {

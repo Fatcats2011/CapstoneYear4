@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: SpiritWisps
+  m_Shader: {fileID: 4800000, guid: 6854117d087d4db5b1cb402c3b077dd4, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _Ahead: 0.5
+    - _Clock: 0
+    - _FarSize: 1.6
+    - _Glow: 1.2
+    - _Light: 0.5
+    - _Middle: 1.25
+    - _Opens: 0.35
+    - _Spin: 15
+    - _Strength: 1
+    - _Tall: 1.15
+    - _Thick: 0.2
+    - _Twist: 1.05
+    - _Wide: 1.35
+    m_Colors:
+    - _Colour: {r: 0.1, g: 0.8, b: 0.2, a: 1}
+  m_BuildTextureStacks: []
