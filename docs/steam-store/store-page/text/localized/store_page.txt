@@ -1,0 +1,338 @@
+# Store page text, one block per language. tools/store-page/localize.py turns it into Steam's upload files and card titles.
+# Each block: short description, cards 1-7, customise heading and text, languages heading and text, then seven card titles.
+
+## english
+A 4-player party racer where everyone is already dead. Race ghost couriers on souped-up scooters through Necropolis, Phase Boost straight through buildings, and steal your friends' deliveries. Online or split-screen.
+Dead On Arrival is a party racing game for up to four players. You are a ghost courier on a souped-up scooter, working a ghostly city full of hungry customers, and up to three rivals are trying to take your tips. Pick up orders, race them across Necropolis, drive through walls to get there first, and steal whatever your competition is carrying.
+Dead On Arrival is built for four. Play split-screen on one sofa, invite friends over Steam, or let matchmaking find you a lobby. Short on players? No problem. On the couch or in a lobby with friends, CPU couriers fill the empty seats.
+Every match is a shift. Delivery orders pop up all over Necropolis, and each one has a customer waiting somewhere across town. Grab an order, carry up to two at a time, and race them to the drop-off for cash. Harder orders pay more, so the best route is rarely the closest one. Whoever has banked the most money when the shift ends wins.
+You're a ghost, so use it. Hit Phase Boost and your courier rears up into a wheelie and turns intangible. Blast straight through buildings to cut a corner the living would have to drive around, and learn which walls save you the most time. Boost into a rival instead and you send them spinning, taking a package with you.
+Why earn it when you can steal it? Every theft makes a package worth more, and the thief gets paid on the spot! Stolen goods grow bigger, get stamped with their new worth, and light up the scoreboard with purple flame, so the whole lobby knows exactly who to chase. The longer the fight goes on, the bigger the payout for whoever finally delivers it!
+Scooters reward good driving. Hold a drift through a corner to charge a spark boost, with three tiers to build up to. Tuck in behind a rival to catch their slipstream and slingshot past. And watch out for the water, which is no friend to a courier in a hurry.
+Each match builds through three escalating waves of orders, but once the Golden Order appears, the match gets turned up a notch! The Order gets more valuable the longer someone holds on to it, which means everyone on the map is coming for whoever has it. A lead is never safe until the Golden Order is delivered.
+Make it yours
+Pick your ghost's color and hat, then watch it cackle, sulk, and celebrate mid-race. Set the match length and the rules to suit your group. After the last wave, watch the highlight reel. After the Golden Order, see who tops the podium.
+Languages
+Menus and interface text are available in 16 languages.
+Deliveries are to die for.
+Couch or online.
+Grab it. Race it. Get paid.
+Walls are a suggestion.
+Stolen goods are worth more.
+Drift, draft, stay dry.
+One Golden Order. Four couriers.
+
+## french
+Un jeu de course festif à 4 où tout le monde est déjà mort. Incarnez des coursiers fantômes sur des scooters gonflés à bloc, traversez les immeubles de Necropolis avec le Phase Boost et volez les livraisons de vos amis. En ligne ou en écran partagé.
+Dead On Arrival est un jeu de course festif pour quatre joueurs maximum. Vous êtes un coursier fantôme au scooter gonflé à bloc, dans une ville spectrale pleine de clients affamés, et jusqu'à trois rivaux en veulent à vos pourboires. Récupérez des commandes, traversez Necropolis à toute allure, passez à travers les murs pour arriver le premier et volez tout ce que transportent vos concurrents.
+Dead On Arrival est fait pour jouer à quatre. Jouez en écran partagé sur le même canapé, invitez vos amis via Steam ou laissez le matchmaking vous trouver un salon. Il manque du monde ? Pas de problème. Sur le canapé ou dans un salon entre amis, des coursiers contrôlés par l'ordinateur prennent les places libres.
+Chaque partie est un service. Des commandes apparaissent partout dans Necropolis, et un client attend chacune d'elles à l'autre bout de la ville. Attrapez une commande, transportez-en jusqu'à deux à la fois et foncez au point de livraison pour toucher votre argent. Les commandes difficiles rapportent plus : le meilleur trajet est donc rarement le plus court. Celui qui a gagné le plus d'argent à la fin du service l'emporte.
+Vous êtes un fantôme, alors profitez-en. Déclenchez le Phase Boost : votre coursier se cabre sur la roue arrière et devient immatériel. Traversez les immeubles là où les vivants devraient faire le tour, et apprenez quels murs vous font gagner le plus de temps. Ou foncez sur un rival pour l'envoyer valser et lui prendre un colis au passage.
+Pourquoi le gagner quand on peut le voler ? Chaque vol augmente la valeur d'un colis, et le voleur est payé sur-le-champ ! Les colis volés grossissent, affichent leur nouvelle valeur et embrasent le tableau des scores d'une flamme violette : tout le salon sait exactement qui poursuivre. Plus la bagarre dure, plus le gain est gros pour celui qui finit par livrer !
+Les scooters récompensent la bonne conduite. Tenez un dérapage dans un virage pour charger un boost d'étincelles à trois niveaux. Collez-vous derrière un rival pour profiter de son aspiration et le dépasser comme une fusée. Et méfiez-vous de l'eau : elle n'est pas l'amie des coursiers pressés.
+Chaque partie monte en puissance sur trois vagues de commandes, mais dès que la Commande en or apparaît, tout s'emballe ! Elle prend de la valeur tant que quelqu'un la garde, et toute la carte se lance donc à la poursuite de celui qui la détient. Aucune avance n'est sûre tant que la Commande en or n'est pas livrée.
+À votre image
+Choisissez la couleur et le chapeau de votre fantôme, puis regardez-le ricaner, bouder et faire la fête en pleine course. Réglez la durée des parties et les règles selon votre groupe. Après la dernière vague, revivez les meilleurs moments. Après la Commande en or, découvrez qui monte sur la première marche du podium.
+Langues
+Les menus et les textes de l'interface sont disponibles en 16 langues.
+Des livraisons à mourir.
+Canapé ou en ligne.
+Attrapez. Foncez. Encaissez.
+Les murs ? Une suggestion.
+Volé, ça vaut plus.
+Dérapage, aspiration, zéro plongeon.
+Une Commande en or. Quatre coursiers.
+
+## german
+Ein Party-Rennspiel für 4, in dem alle schon tot sind. Rase als Geisterkurier auf einem frisierten Roller durch Necropolis, düse per Phase Boost mitten durch Gebäude und klau deinen Freunden die Lieferungen. Online oder im Splitscreen.
+Dead On Arrival ist ein Party-Rennspiel für bis zu vier Personen. Du bist ein Geisterkurier mit frisiertem Roller in einer Geisterstadt voller hungriger Kundschaft, und bis zu drei Rivalen haben es auf dein Trinkgeld abgesehen. Hol Bestellungen ab, rase mit ihnen durch Necropolis, fahr durch Wände, um als Erster da zu sein, und klau alles, was die Konkurrenz dabeihat.
+Dead On Arrival ist für vier gemacht. Spiel im Splitscreen auf einem Sofa, lade Freunde über Steam ein oder lass dir vom Matchmaking eine Lobby suchen. Zu wenig Leute? Kein Problem. Auf der Couch oder in einer Lobby mit Freunden übernehmen CPU-Kuriere die freien Plätze.
+Jedes Match ist eine Schicht. Überall in Necropolis tauchen Bestellungen auf, und auf jede wartet irgendwo am anderen Ende der Stadt jemand. Schnapp dir eine Bestellung, trag bis zu zwei auf einmal und rase zum Abgabeort, um zu kassieren. Schwere Bestellungen bringen mehr Geld, deshalb ist der beste Weg selten der kürzeste. Wer am Ende der Schicht am meisten Geld verdient hat, gewinnt.
+Du bist ein Geist, also nutz es aus. Zünde den Phase Boost, und dein Kurier reißt den Roller zum Wheelie hoch und wird körperlos. Rase mitten durch Gebäude, um die die Lebenden herumfahren müssten, und finde heraus, welche Wände dir am meisten Zeit sparen. Oder booste in einen Rivalen: Er wirbelt davon, und du nimmst ein Paket mit.
+Warum verdienen, wenn man klauen kann? Jeder Diebstahl macht ein Paket wertvoller, und der Dieb wird sofort bezahlt! Geklaute Pakete werden größer, tragen ihren neuen Wert als Stempel und brennen mit lila Flammen auf der Anzeigetafel, damit die ganze Lobby genau weiß, wen sie jagen muss. Je länger der Kampf dauert, desto mehr gibt es für den, der am Ende liefert!
+Roller belohnen gutes Fahren. Halte einen Drift durch die Kurve, um einen Funkenboost mit drei Stufen aufzuladen. Häng dich in den Windschatten eines Rivalen und schieß an ihm vorbei. Und pass auf das Wasser auf: Eilige Kuriere haben dort keine Freunde.
+Jedes Match steigert sich über drei Bestellwellen, aber sobald die Goldene Bestellung auftaucht, geht es erst richtig los! Sie wird immer wertvoller, je länger sie jemand behält, und deshalb ist die ganze Karte hinter dem her, der sie hat. Kein Vorsprung ist sicher, bis die Goldene Bestellung geliefert ist.
+Ganz dein Geist
+Wähl Farbe und Hut für deinen Geist und sieh zu, wie er mitten im Rennen gackert, schmollt und feiert. Stell Matchlänge und Regeln so ein, wie es zu eurer Runde passt. Nach der letzten Welle laufen die Highlights. Nach der Goldenen Bestellung siehst du, wer ganz oben auf dem Podium steht.
+Sprachen
+Menüs und Oberfläche sind in 16 Sprachen verfügbar.
+Lieferungen zum Sterben gut.
+Couch oder online.
+Schnappen. Rasen. Kassieren.
+Wände sind nur ein Vorschlag.
+Diebesgut ist mehr wert.
+Drift, Windschatten, trocken bleiben.
+Eine Goldene Bestellung. Vier Kuriere.
+
+## italian
+Un party game di corse per 4 in cui sono già tutti morti. Sfreccia per Necropolis nei panni di un corriere fantasma su uno scooter truccato, attraversa gli edifici con il Phase Boost e ruba le consegne ai tuoi amici. Online o a schermo condiviso.
+Dead On Arrival è un party game di corse per un massimo di quattro giocatori. Sei un corriere fantasma con uno scooter truccato, in una città spettrale piena di clienti affamati, e fino a tre rivali vogliono soffiarti le mance. Ritira gli ordini, sfreccia per Necropolis, passa attraverso i muri per arrivare primo e ruba tutto quello che trasporta la concorrenza.
+Dead On Arrival è fatto per quattro. Gioca a schermo condiviso sullo stesso divano, invita gli amici tramite Steam o lascia che il matchmaking ti trovi una lobby. Siete in pochi? Nessun problema. Sul divano o in una lobby con gli amici, i corrieri controllati dalla CPU occupano i posti vuoti.
+Ogni partita è un turno di lavoro. Gli ordini spuntano in tutta Necropolis, e per ognuno c'è un cliente che aspetta dall'altra parte della città. Prendi un ordine, trasportane fino a due alla volta e corri al punto di consegna per incassare. Gli ordini più difficili pagano di più, quindi il percorso migliore è raramente il più breve. Vince chi ha guadagnato più soldi alla fine del turno.
+Sei un fantasma, quindi approfittane. Attiva il Phase Boost: il tuo corriere si impenna e diventa immateriale. Attraversa gli edifici che i vivi dovrebbero aggirare e impara quali muri ti fanno risparmiare più tempo. Oppure lanciati contro un rivale: lo mandi in testacoda e ti porti via un pacco.
+Perché guadagnarselo quando puoi rubarlo? Ogni furto aumenta il valore del pacco, e il ladro viene pagato all'istante! I pacchi rubati diventano più grandi, mostrano il loro nuovo valore e accendono il tabellone con una fiamma viola, così tutta la lobby sa esattamente chi inseguire. Più dura la lotta, più alto è il compenso per chi alla fine lo consegna!
+Gli scooter premiano chi guida bene. Mantieni una derapata in curva per caricare un turbo di scintille a tre livelli. Mettiti in scia a un rivale e sorpassalo con l'effetto fionda. E attenzione all'acqua: non è amica dei corrieri di fretta.
+Ogni partita cresce attraverso tre ondate di ordini sempre più intense, ma quando appare l'Ordine d'oro si cambia marcia! Più a lungo qualcuno lo tiene, più vale, e così tutta la mappa dà la caccia a chi ce l'ha. Nessun vantaggio è al sicuro finché l'Ordine d'oro non viene consegnato.
+Fallo tuo
+Scegli il colore e il cappello del tuo fantasma, poi guardalo sghignazzare, mettere il broncio e festeggiare in piena corsa. Imposta la durata delle partite e le regole più adatte al tuo gruppo. Dopo l'ultima ondata, goditi i momenti migliori. Dopo l'Ordine d'oro, scopri chi sale sul gradino più alto del podio.
+Lingue
+I menu e i testi dell'interfaccia sono disponibili in 16 lingue.
+Consegne da morire.
+Sul divano o online.
+Prendi. Corri. Incassa.
+I muri? Un suggerimento.
+La refurtiva vale di più.
+Derapate, scia e niente tuffi.
+Un Ordine d'oro. Quattro corrieri.
+
+## dutch
+Een partyracer voor 4 spelers waarin iedereen al dood is. Race als spookkoerier op een opgevoerde scooter door Necropolis, knal met Phase Boost dwars door gebouwen en steel de bezorgingen van je vrienden. Online of in splitscreen.
+Dead On Arrival is een partyracegame voor maximaal vier spelers. Je bent een spookkoerier met een opgevoerde scooter in een spookstad vol hongerige klanten, en maximaal drie rivalen azen op je fooien. Haal bestellingen op, race ermee door Necropolis, rijd door muren om er als eerste te zijn en steel alles wat de concurrentie bij zich heeft.
+Dead On Arrival is gemaakt voor vier. Speel in splitscreen op één bank, nodig vrienden uit via Steam of laat matchmaking een lobby voor je zoeken. Te weinig spelers? Geen probleem. Op de bank of in een lobby met vrienden vullen CPU-koeriers de lege plekken.
+Elk potje is een dienst. Overal in Necropolis verschijnen bestellingen, en voor elke bestelling wacht ergens aan de andere kant van de stad een klant. Pak een bestelling, neem er maximaal twee tegelijk mee en race naar het afleverpunt voor je geld. Lastige bestellingen betalen meer, dus de beste route is zelden de kortste. Wie aan het einde van de dienst het meeste geld heeft verdiend, wint.
+Je bent een spook, dus maak er gebruik van. Gebruik Phase Boost en je koerier gaat op het achterwiel en wordt ontastbaar. Knal dwars door gebouwen waar de levenden omheen moeten rijden en ontdek welke muren je de meeste tijd besparen. Of boost tegen een rivaal: die tolt weg en jij gaat er met een pakket vandoor.
+Waarom verdienen als je kunt stelen? Elke diefstal maakt een pakket meer waard, en de dief krijgt meteen betaald! Gestolen pakketten worden groter, krijgen een stempel met hun nieuwe waarde en zetten het scorebord in paarse vlammen, zodat de hele lobby precies weet wie ze moeten opjagen. Hoe langer het gevecht duurt, hoe groter de beloning voor wie het uiteindelijk bezorgt!
+Scooters belonen goed rijden. Houd een drift vast in de bocht om een vonkenboost met drie niveaus op te laden. Duik achter een rivaal in de slipstream en schiet erlangs. En pas op voor het water, want dat is geen vriend van een koerier met haast.
+Elk potje bouwt op met drie steeds heftigere golven bestellingen, maar zodra de Gouden bestelling verschijnt, gaat het er pas echt op los! Hoe langer iemand hem vasthoudt, hoe meer hij waard wordt, en dus zit iedereen achter de koerier aan die hem heeft. Geen enkele voorsprong is veilig tot de Gouden bestelling is bezorgd.
+Geef het je eigen draai
+Kies de kleur en hoed van je spook en zie hem midden in de race gniffelen, mokken en feestvieren. Stel de duur en de regels van het potje in zoals het bij je groep past. Na de laatste golf bekijk je de hoogtepunten. Na de Gouden bestelling zie je wie er boven op het podium staat.
+Talen
+Menu's en interfacetekst zijn beschikbaar in 16 talen.
+Bezorgingen om voor te sterven.
+Op de bank of online.
+Pakken. Racen. Cashen.
+Muren zijn maar een suggestie.
+Gestolen waar is meer waard.
+Drift, slipstream, droog blijven.
+Eén Gouden bestelling. Vier koeriers.
+
+## spanish
+Un juego de carreras para 4 en el que todos están ya muertos. Recorre Necropolis como repartidor fantasma en una moto trucada, atraviesa edificios con el Phase Boost y roba las entregas de tus amigos. En línea o a pantalla dividida.
+Dead On Arrival es un juego de carreras para fiestas de hasta cuatro jugadores. Eres un repartidor fantasma con una moto trucada en una ciudad espectral llena de clientes hambrientos, y hasta tres rivales quieren quedarse con tus propinas. Recoge pedidos, cruza Necropolis a toda velocidad, atraviesa paredes para llegar antes que nadie y roba todo lo que lleve la competencia.
+Dead On Arrival está pensado para cuatro. Juega a pantalla dividida en un mismo sofá, invita a tus amigos por Steam o deja que el emparejamiento te busque una sala. ¿Falta gente? No pasa nada. En el sofá o en una sala con amigos, los repartidores controlados por la CPU ocupan los huecos libres.
+Cada partida es un turno. Los pedidos aparecen por toda Necropolis, y cada uno tiene un cliente esperando en la otra punta de la ciudad. Recoge un pedido, lleva hasta dos a la vez y corre al punto de entrega para cobrar. Los pedidos difíciles pagan más, así que la mejor ruta rara vez es la más corta. Gana quien haya ganado más dinero al acabar el turno.
+Eres un fantasma, así que aprovéchalo. Activa el Phase Boost y tu repartidor hará un caballito y se volverá intangible. Atraviesa los edificios que los vivos tendrían que rodear y descubre qué paredes te ahorran más tiempo. O lánzate contra un rival: saldrá dando vueltas y tú te llevarás un paquete.
+¿Para qué ganártelo si puedes robarlo? Cada robo hace que un paquete valga más, ¡y el ladrón cobra al momento! Los paquetes robados crecen, muestran su nuevo valor y encienden el marcador con una llama morada, para que toda la sala sepa exactamente a quién perseguir. ¡Cuanto más dure la pelea, mayor será el premio para quien por fin lo entregue!
+Las motos premian a quien conduce bien. Mantén un derrape en la curva para cargar un turbo de chispas de tres niveles. Pégate a un rival para aprovechar su rebufo y salir disparado por delante. Y cuidado con el agua: no es amiga de los repartidores con prisa.
+Cada partida va a más a lo largo de tres oleadas de pedidos, pero en cuanto aparece el Pedido dorado, ¡la cosa se pone seria! Cuanto más tiempo lo conserva alguien, más vale, así que todo el mapa va a por quien lo tenga. Ninguna ventaja es segura hasta que se entrega el Pedido dorado.
+Hazlo tuyo
+Elige el color y el sombrero de tu fantasma, y míralo reírse a carcajadas, enfurruñarse y celebrar en plena carrera. Ajusta la duración de la partida y las reglas a tu grupo. Tras la última oleada, disfruta de las mejores jugadas. Tras el Pedido dorado, descubre quién sube a lo más alto del podio.
+Idiomas
+Los menús y los textos de la interfaz están disponibles en 16 idiomas.
+Entregas de muerte.
+En el sofá o en línea.
+Recoge. Corre. Cobra.
+Las paredes son una sugerencia.
+Lo robado vale más.
+Derrapa, coge rebufo y no te mojes.
+Un Pedido dorado. Cuatro repartidores.
+
+## latam
+Un juego de carreras para 4 en el que todos ya están muertos. Recorre Necropolis como repartidor fantasma en una moto modificada, atraviesa edificios con el Phase Boost y roba las entregas de tus amigos. En línea o en pantalla dividida.
+Dead On Arrival es un juego de carreras para fiestas de hasta cuatro jugadores. Eres un repartidor fantasma con una moto modificada en una ciudad espectral llena de clientes hambrientos, y hasta tres rivales quieren quedarse con tus propinas. Recoge pedidos, cruza Necropolis a toda velocidad, atraviesa paredes para llegar primero y roba todo lo que lleve la competencia.
+Dead On Arrival está hecho para cuatro. Juega en pantalla dividida en un mismo sillón, invita a tus amigos por Steam o deja que el emparejamiento te busque un lobby. ¿Falta gente? No hay problema. En el sillón o en un lobby con amigos, los repartidores controlados por la CPU ocupan los lugares vacíos.
+Cada partida es un turno. Los pedidos aparecen por toda Necropolis, y cada uno tiene un cliente esperando al otro lado de la ciudad. Toma un pedido, lleva hasta dos a la vez y corre al punto de entrega para cobrar. Los pedidos difíciles pagan más, así que la mejor ruta rara vez es la más corta. Gana quien haya juntado más dinero al terminar el turno.
+Eres un fantasma, así que aprovéchalo. Activa el Phase Boost y tu repartidor se parará en la rueda trasera y se volverá intangible. Atraviesa los edificios que los vivos tendrían que rodear y descubre qué paredes te ahorran más tiempo. O lánzate contra un rival: saldrá girando y tú te llevarás un paquete.
+¿Para qué ganártelo si puedes robarlo? Cada robo hace que un paquete valga más, ¡y el ladrón cobra al instante! Los paquetes robados crecen, muestran su nuevo valor y encienden el marcador con una llama morada, para que todo el lobby sepa exactamente a quién perseguir. ¡Cuanto más dure la pelea, mayor será el premio para quien por fin lo entregue!
+Las motos premian a quien maneja bien. Mantén un derrape en la curva para cargar un turbo de chispas de tres niveles. Pégate a un rival para aprovechar su estela y salir disparado hacia adelante. Y cuidado con el agua: no es amiga de los repartidores apurados.
+Cada partida sube de intensidad en tres oleadas de pedidos, pero en cuanto aparece el Pedido dorado, ¡la cosa se pone seria! Mientras más tiempo lo conserva alguien, más vale, así que todo el mapa va tras quien lo tenga. Ninguna ventaja es segura hasta que se entrega el Pedido dorado.
+Hazlo tuyo
+Elige el color y el sombrero de tu fantasma, y míralo reírse a carcajadas, enojarse y celebrar en plena carrera. Ajusta la duración de la partida y las reglas a tu grupo. Después de la última oleada, disfruta de las mejores jugadas. Después del Pedido dorado, descubre quién sube a lo más alto del podio.
+Idiomas
+Los menús y los textos de la interfaz están disponibles en 16 idiomas.
+Entregas de muerte.
+En el sillón o en línea.
+Toma. Corre. Cobra.
+Las paredes son una sugerencia.
+Lo robado vale más.
+Derrapa, usa la estela y no te mojes.
+Un Pedido dorado. Cuatro repartidores.
+
+## portuguese
+Um jogo de corridas para 4 em que já estão todos mortos. Acelera por Necropolis como estafeta fantasma numa scooter artilhada, atravessa edifícios com o Phase Boost e rouba as entregas dos teus amigos. Online ou em ecrã dividido.
+Dead On Arrival é um jogo de corridas para festas, até quatro jogadores. És um estafeta fantasma com uma scooter artilhada, numa cidade espectral cheia de clientes esfomeados, e até três rivais querem ficar com as tuas gorjetas. Recolhe pedidos, atravessa Necropolis a toda a velocidade, passa através das paredes para chegar primeiro e rouba tudo o que a concorrência levar.
+Dead On Arrival foi feito para quatro. Joga em ecrã dividido no mesmo sofá, convida amigos pelo Steam ou deixa que o matchmaking te encontre um lobby. Falta gente? Não há problema. No sofá ou num lobby com amigos, os estafetas controlados pelo CPU ocupam os lugares vazios.
+Cada partida é um turno. Os pedidos surgem por toda a Necropolis, e cada um tem um cliente à espera do outro lado da cidade. Apanha um pedido, leva até dois de cada vez e corre até ao ponto de entrega para receberes o dinheiro. Os pedidos difíceis pagam mais, por isso o melhor caminho raramente é o mais curto. Ganha quem tiver juntado mais dinheiro no fim do turno.
+És um fantasma, por isso aproveita. Ativa o Phase Boost e o teu estafeta faz um cavalinho e fica intangível. Atravessa os edifícios que os vivos teriam de contornar e descobre que paredes te poupam mais tempo. Ou atira-te contra um rival: ele sai a rodopiar e tu ficas com um pacote.
+Para quê ganhá-lo se podes roubá-lo? Cada roubo aumenta o valor de um pacote, e o ladrão recebe logo ali! Os pacotes roubados crescem, mostram o seu novo valor e incendeiam a tabela de pontuação com uma chama roxa, para que todo o lobby saiba exatamente quem perseguir. Quanto mais durar a luta, maior é o prémio para quem finalmente o entregar!
+As scooters recompensam quem conduz bem. Aguenta uma derrapagem na curva para carregares um turbo de faíscas com três níveis. Cola-te à traseira de um rival para aproveitares o cone de aspiração e passares disparado. E cuidado com a água, que não é amiga de estafetas com pressa.
+Cada partida vai subindo de intensidade em três ondas de pedidos, mas assim que surge o Pedido dourado, tudo aquece! Quanto mais tempo alguém o guarda, mais ele vale, e por isso o mapa inteiro vai atrás de quem o tiver. Nenhuma vantagem está segura até o Pedido dourado ser entregue.
+À tua maneira
+Escolhe a cor e o chapéu do teu fantasma e vê-o gargalhar, amuar e festejar a meio da corrida. Define a duração da partida e as regras à medida do teu grupo. Depois da última onda, vê os melhores momentos. Depois do Pedido dourado, descobre quem fica no topo do pódio.
+Idiomas
+Os menus e os textos da interface estão disponíveis em 16 idiomas.
+Entregas de morrer.
+No sofá ou online.
+Apanha. Acelera. Recebe.
+As paredes são uma sugestão.
+Roubado vale mais.
+Derrapa, segue colado, não te molhes.
+Um Pedido dourado. Quatro estafetas.
+
+## brazilian
+Um jogo de corrida para 4 em que todo mundo já morreu. Acelere por Necropolis como entregador fantasma em uma scooter turbinada, atravesse prédios com o Phase Boost e roube as entregas dos seus amigos. Online ou em tela dividida.
+Dead On Arrival é um jogo de corrida para a galera, com até quatro jogadores. Você é um entregador fantasma com uma scooter turbinada, em uma cidade fantasmagórica cheia de clientes famintos, e até três rivais querem levar suas gorjetas. Pegue pedidos, cruze Necropolis a toda velocidade, atravesse paredes para chegar primeiro e roube tudo o que a concorrência estiver levando.
+Dead On Arrival foi feito para quatro. Jogue em tela dividida no mesmo sofá, convide amigos pelo Steam ou deixe o matchmaking encontrar uma sala para você. Faltou gente? Sem problema. No sofá ou em uma sala com amigos, entregadores controlados pela CPU ocupam os lugares vazios.
+Cada partida é um turno. Os pedidos surgem por toda Necropolis, e cada um tem um cliente esperando do outro lado da cidade. Pegue um pedido, leve até dois por vez e corra até o ponto de entrega para receber seu dinheiro. Pedidos difíceis pagam mais, então o melhor caminho raramente é o mais curto. Vence quem tiver juntado mais dinheiro no fim do turno.
+Você é um fantasma, então aproveite. Ative o Phase Boost e seu entregador empina a scooter e fica intangível. Atravesse os prédios que os vivos teriam que contornar e descubra quais paredes economizam mais tempo. Ou acelere contra um rival: ele sai rodopiando e você fica com um pacote.
+Por que suar a camisa se dá para roubar? Cada roubo faz o pacote valer mais, e o ladrão recebe na hora! Pacotes roubados crescem, mostram seu novo valor e acendem o placar com uma chama roxa, para a sala inteira saber exatamente quem perseguir. Quanto mais a briga durar, maior o prêmio para quem finalmente entregar!
+As scooters recompensam quem pilota bem. Segure uma derrapagem na curva para carregar um turbo de faíscas com três níveis. Cole na traseira de um rival para pegar o vácuo e passar voando. E cuidado com a água, que não é amiga de entregador apressado.
+Cada partida esquenta ao longo de três ondas de pedidos, mas quando o Pedido dourado aparece, o bicho pega! Quanto mais tempo alguém fica com ele, mais ele vale, então o mapa inteiro vai atrás de quem estiver com ele. Nenhuma vantagem está segura até o Pedido dourado ser entregue.
+Do seu jeito
+Escolha a cor e o chapéu do seu fantasma e veja-o gargalhar, fazer birra e comemorar no meio da corrida. Ajuste a duração da partida e as regras para o seu grupo. Depois da última onda, assista aos melhores momentos. Depois do Pedido dourado, veja quem fica no topo do pódio.
+Idiomas
+Os menus e os textos da interface estão disponíveis em 16 idiomas.
+Entregas de outro mundo.
+No sofá ou online.
+Pegue. Corra. Receba.
+Paredes são só sugestão.
+Roubado vale mais.
+Derrape, pegue o vácuo, não se molhe.
+Um Pedido dourado. Quatro entregadores.
+
+## polish
+Imprezowe wyścigi dla 4 graczy, w których wszyscy już nie żyją. Pędź przez Necropolis jako duch-kurier na podrasowanym skuterze, przenikaj przez budynki dzięki Phase Boost i kradnij przesyłki znajomych. Online lub na podzielonym ekranie.
+Dead On Arrival to imprezowa gra wyścigowa dla maksymalnie czterech graczy. Jesteś duchem-kurierem na podrasowanym skuterze w upiornym mieście pełnym głodnych klientów, a nawet trzech rywali czyha na twoje napiwki. Odbieraj zamówienia, pędź z nimi przez Necropolis, przejeżdżaj przez ściany, by dotrzeć jako pierwszy, i kradnij wszystko, co wiezie konkurencja.
+Dead On Arrival powstało z myślą o czterech graczach. Graj na podzielonym ekranie na jednej kanapie, zaproś znajomych przez Steam albo pozwól, by matchmaking znalazł ci poczekalnię. Brakuje graczy? Żaden problem. Na kanapie lub w poczekalni ze znajomymi wolne miejsca zajmą kurierzy sterowani przez komputer.
+Każdy mecz to jedna zmiana. Zamówienia pojawiają się w całym Necropolis, a na każde czeka klient gdzieś po drugiej stronie miasta. Chwyć zamówienie, wieź najwyżej dwa naraz i pędź do punktu dostawy po gotówkę. Trudniejsze zamówienia są lepiej płatne, więc najlepsza trasa rzadko jest najkrótsza. Wygrywa ten, kto na koniec zmiany zarobił najwięcej.
+Jesteś duchem, więc korzystaj z tego. Włącz Phase Boost, a twój kurier stanie na tylnym kole i zacznie przenikać przez ściany. Przelatuj przez budynki, które żywi muszą objeżdżać, i sprawdź, które ściany oszczędzają najwięcej czasu. Możesz też wjechać z dopalaczem w rywala: odleci, wirując, a ty zabierzesz mu paczkę.
+Po co zarabiać, skoro można ukraść? Każda kradzież podnosi wartość paczki, a złodziej od razu dostaje zapłatę! Skradzione paczki rosną, noszą stempel z nową wartością i płoną fioletowym ogniem na tablicy wyników, więc cała poczekalnia wie, kogo gonić. Im dłużej trwa walka, tym większa nagroda dla tego, kto w końcu dostarczy paczkę!
+Skutery nagradzają dobrą jazdę. Utrzymaj drift na zakręcie, by naładować iskrowy dopalacz o trzech poziomach. Schowaj się za rywalem, złap tunel aerodynamiczny i wystrzel do przodu. I uważaj na wodę, bo nie jest przyjaciółką kuriera, który się spieszy.
+Każdy mecz rozkręca się przez trzy coraz ostrzejsze fale zamówień, ale gdy pojawia się Złote zamówienie, robi się naprawdę gorąco! Im dłużej ktoś je trzyma, tym więcej jest warte, więc cała mapa rusza w pogoń za jego posiadaczem. Żadna przewaga nie jest bezpieczna, dopóki Złote zamówienie nie zostanie dostarczone.
+Graj po swojemu
+Wybierz kolor i kapelusz swojego ducha, a potem patrz, jak rechocze, dąsa się i świętuje w środku wyścigu. Ustaw długość meczu i zasady pod swoją ekipę. Po ostatniej fali obejrzyj najlepsze momenty. Po Złotym zamówieniu zobacz, kto stanie na szczycie podium.
+Języki
+Menu i teksty interfejsu są dostępne w 16 językach.
+Dostawy, za które dasz się zabić.
+Na kanapie lub online.
+Łap. Pędź. Zgarniaj kasę.
+Ściany to tylko sugestia.
+Kradzione jest warte więcej.
+Drift, tunel i ani kropli wody.
+Jedno Złote zamówienie. Czterech kurierów.
+
+## turkish
+Herkesin çoktan öldüğü, 4 kişilik bir parti yarışı. Modifiyeli scooter'ınla hayalet kurye olarak Necropolis'te yarış, Phase Boost ile binaların içinden geç ve arkadaşlarının teslimatlarını çal. Çevrimiçi veya bölünmüş ekranda.
+Dead On Arrival, en fazla dört kişilik bir parti yarış oyunu. Aç müşterilerle dolu hayalet bir şehirde, modifiyeli scooter'ıyla çalışan bir hayalet kuryesin ve en fazla üç rakip bahşişlerinin peşinde. Siparişleri al, Necropolis boyunca yarış, ilk varan olmak için duvarların içinden geç ve rakiplerin ne taşıyorsa çal.
+Dead On Arrival dört kişi için tasarlandı. Aynı koltukta bölünmüş ekranda oyna, Steam üzerinden arkadaşlarını davet et veya eşleştirmenin sana bir lobi bulmasına izin ver. Oyuncu mu eksik? Sorun değil. Koltukta ya da arkadaşlarınla kurduğun lobide boş yerleri bilgisayarın yönettiği kuryeler doldurur.
+Her maç bir vardiya. Necropolis'in dört bir yanında siparişler belirir ve her birini şehrin öbür ucunda bir müşteri bekler. Bir sipariş kap, aynı anda en fazla iki tane taşı ve paranı almak için teslimat noktasına yarış. Zor siparişler daha çok kazandırır, bu yüzden en iyi rota nadiren en kısa olanıdır. Vardiya bittiğinde en çok parayı kazanan maçı alır.
+Sen bir hayaletsin, tadını çıkar. Phase Boost'u kullan; kuryen ön tekeri kaldırır ve katı nesnelerin içinden geçebilir hâle gelir. Yaşayanların etrafından dolaşmak zorunda kaldığı binaların içinden geç ve en çok zaman kazandıran duvarları öğren. Ya da bir rakibe turboyla çarp: O savrulurken sen paketini kaparsın.
+Çalmak varken neden kazanmakla uğraşasın? Her hırsızlık paketin değerini artırır ve hırsız parasını anında alır! Çalınan paketler büyür, yeni değerleriyle damgalanır ve skor tablosunu mor alevlerle tutuşturur; böylece tüm lobi kimi kovalayacağını bilir. Kavga ne kadar uzarsa, sonunda teslim edenin kazancı o kadar büyür!
+Scooter'lar iyi sürüşü ödüllendirir. Virajda drifti koruyarak üç kademeli kıvılcım turbosunu doldur. Bir rakibin arkasına saklanıp hava koridorunu yakala ve yanından fırla. Suya da dikkat et: Acelesi olan kuryelerin dostu değildir.
+Her maç, giderek zorlaşan üç sipariş dalgasıyla tempo kazanır; ama Altın Sipariş ortaya çıktığında işler iyice kızışır! Biri onu ne kadar uzun tutarsa o kadar değerlenir, yani haritadaki herkes onu taşıyanın peşine düşer. Altın Sipariş teslim edilene kadar hiçbir üstünlük güvende değildir.
+Kendi tarzını yarat
+Hayaletinin rengini ve şapkasını seç, sonra yarışın ortasında kıkırdamasını, surat asmasını ve kutlama yapmasını izle. Maç süresini ve kuralları grubuna göre ayarla. Son dalgadan sonra öne çıkan anları izle. Altın Sipariş'ten sonra podyumun zirvesine kimin çıktığını gör.
+Diller
+Menüler ve arayüz metinleri 16 dilde mevcut.
+Uğruna ölünecek teslimatlar.
+Koltukta ya da çevrimiçi.
+Kap. Yarış. Parayı al.
+Duvarlar sadece bir öneri.
+Çalıntı mal daha değerli.
+Drift yap, arkaya yapış, ıslanma.
+Bir Altın Sipariş. Dört kurye.
+
+## czech
+Párty závody pro 4 hráče, ve kterých už jsou všichni mrtví. Proháněj se po Necropolis jako duch kurýr na vytuněném skútru, projížděj budovami díky Phase Boost a kraď kamarádům zásilky. Online nebo na rozdělené obrazovce.
+Dead On Arrival je párty závodní hra až pro čtyři hráče. Jsi duch kurýr s vytuněným skútrem v přízračném městě plném hladových zákazníků a až tři soupeři ti jdou po spropitném. Vyzvedávej zakázky, uháněj s nimi přes Necropolis, projížděj zdmi, abys tam byl první, a ukradni všechno, co konkurence veze.
+Dead On Arrival je stvořený pro čtyři. Hraj na rozdělené obrazovce na jednom gauči, pozvi kamarády přes Steam nebo nech matchmaking, ať ti najde místnost. Chybí hráči? Žádný problém. Na gauči i v místnosti s kamarády obsadí volná místa kurýři řízení počítačem.
+Každý zápas je jedna směna. Zakázky se objevují po celé Necropolis a na každou čeká zákazník někde na druhém konci města. Popadni zakázku, vez nejvýš dvě najednou a uháněj na místo předání pro peníze. Těžší zakázky vynášejí víc, takže nejlepší trasa bývá málokdy ta nejkratší. Vyhrává ten, kdo na konci směny vydělal nejvíc.
+Jsi duch, tak toho využij. Zapni Phase Boost, tvůj kurýr se postaví na zadní kolo a stane se nehmotným. Prolétni budovami, které by živí museli objíždět, a zjisti, které zdi ti ušetří nejvíc času. Nebo naraz s turbem do soupeře: roztočíš ho a odvezeš si jeho balík.
+Proč si to vydělat, když to můžeš ukrást? Každá krádež zvýší hodnotu balíku a zloděj dostane zaplaceno hned na místě! Kradené balíky rostou, nesou razítko s novou hodnotou a na tabulce skóre hoří fialovým plamenem, takže celá místnost přesně ví, koho honit. Čím déle boj trvá, tím větší odměna čeká toho, kdo balík nakonec doručí!
+Skútry odměňují dobrou jízdu. Udrž drift v zatáčce a nabij jiskrové turbo se třemi stupni. Schovej se za soupeře, chyť jeho vzduchový pytel a vystřel kolem něj. A pozor na vodu, ta není přítelem kurýra, který spěchá.
+Každý zápas graduje ve třech stále divočejších vlnách zakázek, ale jakmile se objeví Zlatá zakázka, jde do tuhého! Čím déle ji někdo drží, tím je cennější, a tak se celá mapa žene za tím, kdo ji má. Žádný náskok není jistý, dokud není Zlatá zakázka doručena.
+Po svém
+Vyber svému duchovi barvu a klobouk a pak sleduj, jak se uprostřed závodu chechtá, trucuje a slaví. Nastav délku zápasu a pravidla podle své party. Po poslední vlně se podívej na nejlepší momenty. Po Zlaté zakázce uvidíš, kdo stojí na vrcholu stupňů vítězů.
+Jazyky
+Nabídky a texty rozhraní jsou k dispozici v 16 jazycích.
+Zásilky, za které se umírá.
+Na gauči i online.
+Popadni. Uháněj. Inkasuj.
+Zdi jsou jen doporučení.
+Kradené má větší cenu.
+Drift, závěs a žádná voda.
+Jedna Zlatá zakázka. Čtyři kurýři.
+
+## romanian
+Un joc de curse pentru 4 jucători în care toată lumea e deja moartă. Gonește prin Necropolis ca un curier-fantomă pe un scuter tunat, treci prin clădiri cu Phase Boost și fură livrările prietenilor. Online sau pe ecran împărțit.
+Dead On Arrival este un joc de curse și distracție pentru cel mult patru jucători. Ești un curier-fantomă cu un scuter tunat, într-un oraș spectral plin de clienți flămânzi, iar până la trei rivali îți vor bacșișurile. Ridică comenzi, gonește cu ele prin Necropolis, treci prin ziduri ca să ajungi primul și fură tot ce transportă concurența.
+Dead On Arrival este făcut pentru patru. Joacă pe ecran împărțit pe aceeași canapea, invită-ți prietenii prin Steam sau lasă matchmakingul să-ți găsească un lobby. Nu sunteți destui? Nicio problemă. Pe canapea sau într-un lobby cu prietenii, curierii controlați de calculator ocupă locurile libere.
+Fiecare meci este o tură. Comenzile apar peste tot în Necropolis și pe fiecare o așteaptă un client undeva în celălalt capăt al orașului. Ia o comandă, transportă cel mult două deodată și gonește la punctul de livrare ca să-ți iei banii. Comenzile grele plătesc mai bine, așa că ruta cea mai bună e rareori cea mai scurtă. Câștigă cine a strâns cei mai mulți bani la sfârșitul turei.
+Ești o fantomă, așa că profită. Folosește Phase Boost, iar curierul tău se ridică pe roata din spate și devine intangibil. Treci direct prin clădirile pe care cei vii ar trebui să le ocolească și află ce ziduri îți economisesc cel mai mult timp. Sau lovește un rival cu turbo: el se învârte, iar tu pleci cu un pachet.
+De ce să muncești când poți fura? Fiecare furt crește valoarea pachetului, iar hoțul e plătit pe loc! Pachetele furate cresc, poartă ștampila noii valori și aprind tabela de scor cu o flacără mov, așa că tot lobby-ul știe exact pe cine să urmărească. Cu cât lupta durează mai mult, cu atât câștigă mai mult cel care îl livrează până la urmă!
+Scuterele răsplătesc condusul bun. Menține un drift în viraj ca să încarci un turbo cu scântei, cu trei niveluri. Ține-te aproape în spatele unui rival, prinde-i siajul și țâșnește pe lângă el. Și ai grijă la apă, care nu e prietena unui curier grăbit.
+Fiecare meci crește în intensitate de-a lungul a trei valuri de comenzi, dar când apare Comanda de aur, lucrurile se încing! Cu cât o păstrează cineva mai mult, cu atât valorează mai mult, așa că toată harta pornește după cel care o are. Niciun avans nu e sigur până când Comanda de aur nu este livrată.
+Fă-l al tău
+Alege culoarea și pălăria fantomei tale, apoi privește-o cum chicotește, se bosumflă și sărbătorește în plină cursă. Stabilește durata meciului și regulile potrivite grupului tău. După ultimul val, urmărește cele mai bune momente. După Comanda de aur, vezi cine urcă pe prima treaptă a podiumului.
+Limbi
+Meniurile și textele interfeței sunt disponibile în 16 limbi.
+Livrări de-ți dai duhul.
+Pe canapea sau online.
+Ia. Gonește. Încasează.
+Zidurile sunt o sugestie.
+Marfa furată valorează mai mult.
+Drift, siaj și fără înot.
+O Comandă de aur. Patru curieri.
+
+## hungarian
+4 fős partiverseny, ahol már mindenki halott. Száguldj szellemfutárként egy feltuningolt robogón Necropolis utcáin, hajts át az épületeken a Phase Boosttal, és lopd el a barátaid szállítmányait. Online vagy osztott képernyőn.
+A Dead On Arrival egy legfeljebb négyfős parti-versenyjáték. Szellemfutár vagy egy feltuningolt robogóval, egy kísérteties városban, amely tele van éhes ügyfelekkel, és akár három rivális is a borravalódra vadászik. Vedd fel a rendeléseket, száguldj velük végig Necropolison, hajts át a falakon, hogy te érj oda elsőként, és lopj el mindent, amit a konkurencia szállít.
+A Dead On Arrival négy játékosra készült. Játssz osztott képernyőn egy kanapén, hívd meg a barátaidat a Steamen, vagy hagyd, hogy a meccskereső találjon neked egy várót. Kevesen vagytok? Nem gond. A kanapén vagy a barátaiddal közös váróban gépi futárok töltik be az üres helyeket.
+Minden meccs egy műszak. Necropolis-szerte rendelések bukkannak fel, és mindegyikre vár egy ügyfél valahol a város másik végén. Kapj fel egy rendelést, vigyél egyszerre legfeljebb kettőt, és száguldj velük az átadóhelyre a pénzedért. A nehezebb rendelések többet fizetnek, ezért a legjobb út ritkán a legrövidebb. Az nyer, aki a műszak végéig a legtöbb pénzt keresi.
+Szellem vagy, hát használd ki. Kapcsold be a Phase Boostot, és a futárod egy kerékre áll, majd testetlenné válik. Hajts át az épületeken, amelyeket az élőknek meg kellene kerülniük, és tanuld meg, melyik fallal spórolod a legtöbb időt. Vagy turbózz bele egy riválisba: ő megpördül, te pedig elviszel tőle egy csomagot.
+Minek megdolgozni érte, ha el is lophatod? Minden lopással többet ér a csomag, és a tolvaj azonnal megkapja a pénzét! A lopott csomagok megnőnek, rájuk kerül az új értékük, és lila lánggal égnek az eredményjelzőn, így az egész váró pontosan tudja, kit kell üldözni. Minél tovább tart a harc, annál többet kap, aki végül kézbesíti!
+A robogók meghálálják a jó vezetést. Tarts ki egy driftet a kanyarban, hogy feltöltsd a háromfokozatú szikraturbót. Húzódj egy rivális mögé, kapd el a szélárnyékát, és előzd meg lendületből. És vigyázz a vízzel, mert nem barátja a siető futárnak.
+Minden meccs három egyre vadabb rendeléshullámon át épül fel, de amikor megjelenik az Aranyrendelés, igazán elszabadul a pokol! Minél tovább tartja magánál valaki, annál többet ér, ezért a pályán mindenki azt üldözi, akinél épp van. Nincs biztos előny, amíg az Aranyrendelést le nem szállítják.
+Szabd magadra
+Válaszd ki a szellemed színét és kalapját, aztán nézd, ahogy verseny közben vihog, duzzog és ünnepel. Állítsd be a meccs hosszát és a szabályokat a társaságodhoz. Az utolsó hullám után nézd meg a legjobb pillanatokat. Az Aranyrendelés után kiderül, ki áll a dobogó tetején.
+Nyelvek
+A menük és a kezelőfelület szövegei 16 nyelven érhetők el.
+Halálian jó szállítások.
+Kanapén vagy online.
+Kapd fel. Száguldj. Kaszálj.
+A falak csak javaslatok.
+A lopott holmi többet ér.
+Drift, szélárnyék, száraz kerék.
+Egy Aranyrendelés. Négy futár.
+
+## swedish
+Ett partyracingspel för 4 där alla redan är döda. Kör som spökbud på en trimmad skoter genom Necropolis, kör rakt igenom byggnader med Phase Boost och stjäl dina vänners leveranser. Online eller på delad skärm.
+Dead On Arrival är ett partyracingspel för upp till fyra spelare. Du är ett spökbud med en trimmad skoter i en spöklik stad full av hungriga kunder, och upp till tre rivaler vill åt din dricks. Hämta beställningar, kör dem genom Necropolis, åk genom väggar för att komma fram först och stjäl allt som konkurrenterna bär på.
+Dead On Arrival är gjort för fyra. Spela på delad skärm i samma soffa, bjud in vänner via Steam eller låt matchmakingen hitta en lobby åt dig. Saknas det spelare? Inga problem. I soffan eller i en lobby med vänner fyller datorstyrda bud de tomma platserna.
+Varje match är ett arbetspass. Beställningar dyker upp överallt i Necropolis, och för var och en väntar en kund någonstans på andra sidan stan. Ta en beställning, bär upp till två åt gången och kör dem till leveransplatsen för att få betalt. Svårare beställningar ger mer, så den bästa vägen är sällan den kortaste. Den som har tjänat mest pengar när passet är slut vinner.
+Du är ett spöke, så utnyttja det. Slå på Phase Boost så reser sig ditt bud på bakhjulet och blir ogripbart. Kör rakt igenom byggnader som de levande måste köra runt, och lär dig vilka väggar som sparar mest tid. Eller boosta in i en rival: de snurrar iväg och du tar med dig ett paket.
+Varför tjäna ihop det när du kan stjäla det? Varje stöld gör paketet mer värt, och tjuven får betalt direkt! Stulna paket växer, stämplas med sitt nya värde och får poängtavlan att brinna med lila lågor, så hela lobbyn vet precis vem de ska jaga. Ju längre striden pågår, desto mer får den som till slut levererar!
+Skotrarna belönar bra körning. Håll en drift genom kurvan för att ladda en gnistboost med tre nivåer. Lägg dig bakom en rival, utnyttja luftsuget och skjut förbi. Och se upp för vattnet, som inte är någon vän till bud med bråttom.
+Varje match trappas upp genom tre allt vildare vågor av beställningar, men när Guldbeställningen dyker upp smäller det på riktigt! Ju längre någon behåller den, desto mer blir den värd, så alla på kartan jagar den som har den. Ingen ledning är säker förrän Guldbeställningen är levererad.
+Gör det till ditt
+Välj färg och hatt till ditt spöke och se det skrocka, tjura och fira mitt i racet. Ställ in matchlängd och regler så att de passar ert gäng. Efter den sista vågen visas höjdpunkterna. Efter Guldbeställningen ser du vem som står högst på pallen.
+Språk
+Menyer och gränssnittstext finns på 16 språk.
+Leveranser att dö för.
+I soffan eller online.
+Ta. Kör. Casha in.
+Väggar är bara ett förslag.
+Stöldgods är värt mer.
+Drift, luftsug, håll dig torr.
+En Guldbeställning. Fyra bud.
+
+## danish
+Et partyracerspil for 4, hvor alle allerede er døde. Kør som spøgelsesbud på en tunet scooter gennem Necropolis, drøn lige igennem bygninger med Phase Boost, og stjæl dine venners leveringer. Online eller på delt skærm.
+Dead On Arrival er et partyracerspil for op til fire spillere. Du er et spøgelsesbud med en tunet scooter i en spøgelsesagtig by fuld af sultne kunder, og op til tre rivaler er ude efter dine drikkepenge. Hent ordrer, ræs dem gennem Necropolis, kør gennem vægge for at komme først, og stjæl alt, hvad konkurrenterne har med.
+Dead On Arrival er lavet til fire. Spil på delt skærm i den samme sofa, inviter venner via Steam, eller lad matchmaking finde en lobby til dig. Mangler I spillere? Intet problem. I sofaen eller i en lobby med venner udfylder computerstyrede bude de tomme pladser.
+Hver kamp er en vagt. Ordrer dukker op overalt i Necropolis, og til hver af dem venter en kunde et sted i den anden ende af byen. Tag en ordre, hav op til to med ad gangen, og ræs dem til afleveringsstedet for at få dine penge. Svære ordrer betaler bedre, så den bedste rute er sjældent den korteste. Den, der har tjent flest penge, når vagten slutter, vinder.
+Du er et spøgelse, så udnyt det. Brug Phase Boost, og dit bud rejser sig på baghjulet og bliver uhåndgribeligt. Drøn lige igennem bygninger, som de levende må køre udenom, og lær, hvilke vægge der sparer dig mest tid. Eller boost ind i en rival: De snurrer væk, og du tager en pakke med dig.
+Hvorfor tjene pengene, når du kan stjæle dem? Hvert tyveri gør en pakke mere værd, og tyven får penge med det samme! Stjålne pakker vokser, bliver stemplet med deres nye værdi og får resultattavlen til at brænde med lilla flammer, så hele lobbyen ved præcis, hvem de skal jage. Jo længere kampen om pakken varer, jo større er gevinsten til den, der til sidst afleverer den!
+Scooterne belønner god kørsel. Hold et drift gennem svinget for at oplade et gnistboost med tre niveauer. Læg dig bag en rival, fang slipstrømmen, og skyd forbi. Og pas på vandet, som ikke er nogen ven af et bud med travlt.
+Hver kamp bygges op gennem tre stadig vildere bølger af ordrer, men når Guldordren dukker op, går det for alvor løs! Jo længere nogen holder på den, jo mere bliver den værd, så alle på banen jager den, der har den. Ingen føring er sikker, før Guldordren er leveret.
+Gør det til dit
+Vælg farve og hat til dit spøgelse, og se det klukle, surmule og feste midt i ræset. Indstil kampens længde og regler, så de passer til jeres gruppe. Efter den sidste bølge kan du se højdepunkterne. Efter Guldordren ser du, hvem der står øverst på podiet.
+Sprog
+Menuer og tekst i brugerfladen findes på 16 sprog.
+Leveringer at dø for.
+I sofaen eller online.
+Tag den. Kør. Få løn.
+Vægge er kun et forslag.
+Stjålne varer er mere værd.
+Drift, slipstrøm, hold dig tør.
+Én Guldordre. Fire bude.

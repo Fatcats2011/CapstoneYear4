@@ -8,7 +8,8 @@ using UnityEngine;
 /// </summary>
 public class BotStats
 {
-    int stealTries, steals, pickups;
+    int stealTries, steals, pickups, parries, threats;
+    float hornless, wet; // seconds it would have parried but for a flat horn, or water ahead
     float totalValue, totalPickupDistance;
     // How it drove (the bot bench reads these): frames driven, by the planner, handed to the old block for a target, and
     // where the planner was wanted but the old block drove (every plan ruled out, or off the road); plans, those that
@@ -40,6 +41,27 @@ public class BotStats
     public void Tried()
     {
         stealTries++;
+    }
+
+    /// <summary>It boosted against a rival about to hit it (BotShield)</summary>
+    public void Parried()
+    {
+        parries++;
+    }
+
+    /// <summary>A frame it would have parried, but its horn was flat or (false) there was water ahead</summary>
+    public void Unparried(bool hornFlat)
+    {
+        if (hornFlat)
+            hornless += Time.deltaTime;
+        else
+            wet += Time.deltaTime;
+    }
+
+    /// <summary>A rival came at it while it had something to lose</summary>
+    public void Threatened()
+    {
+        threats++;
     }
 
     /// <summary>It took an order off a victim</summary>
@@ -167,6 +189,7 @@ public class BotStats
         int value = pickups > 0 ? Mathf.RoundToInt(totalValue / pickups) : 0;
         int distance = pickups > 0 ? Mathf.RoundToInt(totalPickupDistance / pickups) : 0;
         return "Bot seat " + seat + " " + kind + ": " + stealTries + " steal tries, " + steals + " steals, " + pickups
-            + " pickups, avg value " + value + ", avg pickup " + distance + " m";
+            + " pickups, avg value " + value + ", avg pickup " + distance + " m"
+            + (threats > 0 ? ", " + threats + " threats, " + parries + " parried, " + hornless.ToString("0.0") + " s horn flat, " + wet.ToString("0.0") + " s water ahead" : "");
     }
 }

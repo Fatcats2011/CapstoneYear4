@@ -404,6 +404,15 @@ public class MenuInteractions : MonoBehaviour
         customizationSelector.gameObject.SetActive(!(GameAuthority.IsOnline || Switching()) || dispatchMenu.Open);
     }
 
+    // Whether Dispatch is up but the machine isn't online yet: Multiplayer's lobby is still being made, or an invite is
+    // moving it into a friend's. A press then readied the player as Local Play would, and its 3 s countdown could start
+    // a local match from Dispatch
+    private static bool GettingOnline()
+    {
+        OnlinePlay play = OnlinePlay.Instance;
+        return play != null && play.GettingOnline;
+    }
+
     ///<summary>
     /// Whether a lobby switch (Find) has this machine between sessions: offline for a moment, but still in Dispatch. Its
     /// buttons wait meanwhile (X and the shoulders do nothing offline anyway), and B cancels the switch, back to the
@@ -530,7 +539,7 @@ public class MenuInteractions : MonoBehaviour
     {
         if (RulesTake(CloseRules))
             return;
-        if (Switching())
+        if (Switching() || GettingOnline())
             return;
 
         if (!GameAuthority.IsOnline)

@@ -222,8 +222,10 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
             return;
         }
 
-        // If player spawn is disabled
-        if(!online && allowPlayerSpawn == false && PlayerCount >= 1)
+        // If player spawn is disabled. Not a player moving down a slot on the title screen (CompactLocalSeats): with two
+        // or more moving, every one after the first was destroyed here and gone from the couch
+        bool rejoining = device != null && rejoinSeats.ContainsKey(device);
+        if(!online && allowPlayerSpawn == false && PlayerCount >= 1 && !rejoining)
         {
 
             Destroy(playerInput.gameObject);
@@ -694,7 +696,7 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
         if (prefabs == null || prefabs.RemoteAvatarPrefab == null)
             return 0;
 
-        // Every bot seat, those there and those to come: the lowest is the thief (BotPersonality)
+        // Every bot seat, those there and those to come, and the personalities dealt afresh for this match (BotPersonality)
         List<int> botSeats = new List<int>();
         List<int> empty = new List<int>();
         for (int seat = 0; seat < Constants.MAX_PLAYERS; seat++)
@@ -704,6 +706,8 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
             else if (roster[seat] != null && roster[seat].IsBot)
                 botSeats.Add(seat);
         }
+        if (botSeats.Count == 0 || dealtBots == null)
+            dealtBots = BotPersonality.NewDeal();
         botSeats.AddRange(empty);
 
         CustomizationSelector choices = prefabs.LocalPlayerPrefab != null
@@ -711,11 +715,13 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
         int seated = 0;
         foreach (int seat in empty)
         {
-            if (SeatLocalBot(seat, prefabs.RemoteAvatarPrefab, BotPersonality.ForRank(BotPersonality.RankOf(seat, botSeats)), choices))
+            if (SeatLocalBot(seat, prefabs.RemoteAvatarPrefab, BotPersonality.ForRank(BotPersonality.RankOf(seat, botSeats), dealtBots), choices))
                 seated++;
         }
         return seated;
     }
+
+    BotKind[] dealtBots; // this match's personalities by rank (BotPersonality.Deal)
 
     bool SeatLocalBot(int seat, GameObject avatarPrefab, BotKind kind, CustomizationSelector choices)
     {

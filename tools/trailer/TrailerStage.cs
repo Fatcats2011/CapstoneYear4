@@ -134,7 +134,19 @@ public class StageDriver : MonoBehaviour, IDriveInput
     public static void Emote(BallDriving ball, string name)
     {
         GhostEmotes ghost = ball == null ? null : TrailerStage.RootOf(ball).GetComponentInChildren<GhostEmotes>();
-        Debug.Log("STAGE emote " + name + " " + (ghost != null && ghost.Play((GhostAction)Enum.Parse(typeof(GhostAction), name))));
+        // An action (one of its versions, the game's pick) or one version by its name ("Overhead Wave")
+        bool played = false;
+        if (ghost != null && Enum.TryParse(name, out GhostAction action))
+            played = ghost.Play(action);
+        else if (ghost != null)
+            foreach (GhostMove move in GhostMoves.All)
+                if (move.Name == name)
+                {
+                    ghost.Play(move, 1f);
+                    played = true;
+                    break;
+                }
+        Debug.Log("STAGE emote " + name + " " + played);
     }
 
     void Cue(StageCue cue)

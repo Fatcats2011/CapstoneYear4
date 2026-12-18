@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 /// <summary>
 /// What a ghost carries, as GhostProps sees it: the visible mesh of a parcel on its scooter, and whether it still has it
@@ -30,7 +29,7 @@ public interface IGhostCarry
 /// position and turn go back exactly as they were before they resume. A parcel move that follows another carries on with the same parcel.
 /// When the parcel leaves the ghost meanwhile (delivered, stolen, dropped, destroyed), it is let go at once: nothing is
 /// put back that someone else set since, and only the tweens this paused that are still alive resume.
-/// Crown: a camera-facing sprite of the winner's crown (RematchCrown.Art), CROWN_WIDE U across, made the first time it is
+/// Crown: the Kings Crown model (ModeVisuals.CrownModel), upright and turning with the ghost, CROWN_WIDE U across, made the first time it is
 /// needed and kept (hidden) under the ghost: it grows out of the head, goes to the hands' middle (Crown) or the left
 /// hand (CrownLeft) by the move's PropIn, stays there until PropOut, goes back to the head and shrinks away by the end.
 /// It grows to CROWN_HELD times its size on the way to the hands (as the hands swell), so it reads at the podium's size
@@ -77,6 +76,8 @@ public sealed class GhostProps
     internal const float CROWN_ABOVE_HANDS = 0.55f, CROWN_ABOVE_HEAD = 2.3f;
     /// <summary>The crown's size in the hands, times its size at the head (it grows on the way; its lift over the hands too)</summary>
     internal const float CROWN_HELD = 1.4f;
+    /// <summary>The held crown's light: its strength, and its reach in crown widths</summary>
+    const float CROWN_LIGHT = 0.7f, CROWN_LIGHT_REACH = 1.1f;
     /// <summary>The share of the crown's way out (and back) spent growing (and shrinking) at the head</summary>
     const float CROWN_GROW = 0.35f;
 
@@ -105,10 +106,9 @@ public sealed class GhostProps
     Quaternion wroteRotation;
 
     // The crown
-    SpriteRenderer crown;
+    MeshRenderer crown;
     bool crownPlaying;
 
-    static readonly List<GhostProps> crowned = new List<GhostProps>();
     // Every parcel a ghost holds now, or has on its way to its hands or back (Order hides its arrow meanwhile)
     static readonly HashSet<Transform> inHands = new HashSet<Transform>();
 
@@ -131,10 +131,10 @@ public sealed class GhostProps
     internal float ParcelWeight => parcel != null ? parcelWeight : 0f;
 
     /// <summary>The crown (null until one was needed)</summary>
-    internal SpriteRenderer Crown => crown;
+    internal MeshRenderer Crown => crown;
 
     /// <summary>Whether the crown shows now</summary>
-    internal bool CrownShown => crown != null && crown.enabled;
+    internal bool CrownShown => crown != null && crown.gameObject.activeSelf;
 
     bool HasHands => rig != null && rig.HandLeft != null && rig.HandRight != null;
 
@@ -516,71 +516,46 @@ public sealed class GhostProps
         }
 
         Transform t = crown.transform;
-        t.position = Vector3.Lerp(head, hands, way);
-        float across = crown.sprite != null ? crown.sprite.bounds.size.x : 1f;
         float held = Mathf.Lerp(1f, CROWN_HELD, way);
-        SetWorldScale(t, Mathf.Max(1e-4f, size) * held * CROWN_WIDE * u / Mathf.Max(1e-4f, across));
-        Camera view = Camera.main;
-        if (view != null)
-            t.rotation = view.transform.rotation;
+        float scale = Mathf.Max(1e-4f, size) * held * CROWN_WIDE * u / (2f * ModeVisuals.CROWN_RADIUS);
+        // The model stands on its base: its middle goes where the hands hold it
+        t.position = Vector3.Lerp(head, hands, way) - up * (ModeVisuals.CROWN_TIP * 0.5f * scale);
+        t.rotation = Quaternion.FromToRotation(owner.up, up) * owner.rotation;
+        SetWorldScale(t, scale);
         bool show = size > 1e-3f;
-        if (crown.enabled != show)
-            crown.enabled = show;
-        if (!crowned.Contains(this))
-        {
-            if (crowned.Count == 0)
-                RenderPipelineManager.beginCameraRendering += FaceCamera;
-            crowned.Add(this);
-        }
+        if (CrownShown != show)
+            crown.gameObject.SetActive(show);
     }
 
     bool MakeCrown()
     {
         if (crown != null)
             return true;
-        Sprite art = RematchCrown.Art();
-        if (art == null || owner == null)
+        if (owner == null)
             return false;
-        GameObject holder = new GameObject("Emote Crown");
-        holder.layer = owner.gameObject.layer;
+        GameObject holder = ModeVisuals.CrownModel("Emote Crown");
+        foreach (Transform part in holder.GetComponentsInChildren<Transform>(true))
+            part.gameObject.layer = owner.gameObject.layer;
         // A child of the ghost, so it goes with it
         holder.transform.SetParent(owner, false);
-        crown = holder.AddComponent<SpriteRenderer>();
-        crown.sprite = art;
-        crown.enabled = false;
+        // Its light only just reaches past it: at full strength, this close, it washed out the ghost's colour
+        Light light = holder.GetComponent<Light>();
+        light.intensity = CROWN_LIGHT;
+        light.range = CROWN_LIGHT_REACH * CROWN_WIDE * CROWN_HELD * rig.U;
+        holder.SetActive(false);
+        crown = holder.GetComponent<MeshRenderer>();
         return true;
     }
 
     void HideCrown()
     {
-        if (crown != null && crown.enabled)
-            crown.enabled = false;
-        if (crowned.Remove(this) && crowned.Count == 0)
-            RenderPipelineManager.beginCameraRendering -= FaceCamera;
-    }
-
-    // Each camera sees the crown face on (split screen: each player's camera)
-    static void FaceCamera(ScriptableRenderContext context, Camera camera)
-    {
-        for (int i = crowned.Count - 1; i >= 0; i--)
-        {
-            GhostProps props = crowned[i];
-            if (props.crown == null)
-            {
-                crowned.RemoveAt(i);
-                continue;
-            }
-            props.crown.transform.rotation = camera.transform.rotation;
-        }
-        if (crowned.Count == 0)
-            RenderPipelineManager.beginCameraRendering -= FaceCamera;
+        if (CrownShown)
+            crown.gameObject.SetActive(false);
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetForPlay()
     {
-        RenderPipelineManager.beginCameraRendering -= FaceCamera;
-        crowned.Clear();
         inHands.Clear();
     }
 

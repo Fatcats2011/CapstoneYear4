@@ -23,6 +23,11 @@ DOTS = [(30,40,2),(120,22,1.5),(210,70,2.5),(330,30,2),(400,110,1.5),(60,330,2),
 OUTLINE = ",".join(f"{x}px {y}px 0 #0E0A22" for x in (-3, 0, 3) for y in (-3, 0, 3) if x or y)
 
 
+# Translated titles (localize.py): smaller letters until the title fits its panel
+FIT = ("<script>document.fonts.load('44px J').then(()=>{const h=document.querySelector('h2');let s=44;"
+       "while(s>24&&(h.scrollWidth>h.clientWidth||h.offsetHeight>235))h.style.fontSize=--s+'px'})</script>")
+
+
 def frame_html(card):
     right = card["gameplay"] == "right"
     side = "left" if right else "right"
@@ -36,7 +41,7 @@ html,body{{margin:0;background:transparent}}i{{position:absolute;top:0;height:10
 <div style="position:relative;width:{W}px;height:{H}px;box-sizing:border-box;border:{B}px solid #35E0A1;border-radius:8px;overflow:hidden">
 <i style="width:47.4%;background:#35E0A1"></i>
 <i style="width:46%;background:#1D1640"><svg viewBox="0 0 540 380" preserveAspectRatio="none" style="display:block;width:100%;height:100%">{dots}</svg></i>
-<h2 style="position:absolute;{pos};top:50%;margin:0;transform:translateY(-50%) rotate(-3deg);font:400 44px/1.04 J;color:#fff;text-shadow:{OUTLINE},7px 8px 0 #35E0A1">{card["title"]}</h2>{stamp}</div>"""
+<h2 style="position:absolute;{pos};top:50%;margin:0;transform:translateY(-50%) rotate(-3deg);font:400 44px/{1.2 if card.get("fit") else 1.04} J;color:#fff;text-shadow:{OUTLINE},7px 8px 0 #35E0A1">{card["title"]}</h2>{stamp}</div>{FIT if card.get("fit") else ""}"""
 
 
 def shoot(html, png, tmp):
@@ -57,7 +62,7 @@ def corner_mask(path):
     m.resize((W, H), Image.LANCZOS).save(path)
 
 
-def build(n, card, tmp):
+def build(n, card, tmp, webm=True):
     name = f"card_{n}_{card['slug']}"
     frame = os.path.join(OUT, "frames", name + "_frame.png")
     shoot(frame_html(card), frame, tmp)
@@ -65,21 +70,27 @@ def build(n, card, tmp):
     corner_mask(mask)
     x = W - B - GW if card["gameplay"] == "right" else B
     # One "clip", or "cuts": several played one after another, each with its own start, seconds, focus and zoom.
-    # "focus": which part of the picture stays in the window, 0 (left or top) to 1; "zoom" crops in
+    # "focus": which part of the picture stays in the window, 0 (left or top) to 1; "zoom" crops in;
+    # "speed" 0.5 plays it at half speed ("seconds" is how long it shows; takes are 60 fps, so half stays smooth);
+    # "loop" 0.3: the last 0.3 s dissolve into the 0.3 s before "start", for a take that comes back to where it began
     cuts = card.get("cuts") or [card]
     secs = round(sum(cut.get("seconds", 8) for cut in cuts), 3)
     assert secs <= 12, "Steam caps description clips at 12 seconds"
     src, scaled = [], ""
     for i, cut in enumerate(cuts):
-        length = str(cut.get("seconds", 8))
+        speed = cut.get("speed", 1)
+        loop = cut.get("loop", 0)
+        length = str(round((cut.get("seconds", 8) + loop) * speed, 3))
         if cut.get("clip"):
-            src += ["-ss", str(cut.get("start", 0)), "-t", length, "-i", os.path.join(ROOT, cut["clip"])]
+            src += ["-ss", str(round(cut.get("start", 0) - loop * speed, 3)), "-t", length, "-i", os.path.join(ROOT, cut["clip"])]
         else:
             src += ["-f", "lavfi", "-t", length, "-i", f"color=0x232E3F:s=1280x720:r={FPS}"]
         fx, fy = cut.get("focus", [0.5, 0.5])
         z = cut.get("zoom", 1.0)
-        scaled += (f"[{i}:v]fps={FPS},scale={round(GW * z)}:{round(GH * z)}:force_original_aspect_ratio=increase:flags=lanczos,"
-                   f"crop={GW}:{GH}:(iw-ow)*{fx}:(ih-oh)*{fy},setsar=1[c{i}];")
+        scaled += (f"[{i}:v]setpts=(PTS-STARTPTS)/{speed},fps={FPS},scale={round(GW * z)}:{round(GH * z)}:force_original_aspect_ratio=increase:flags=lanczos,"
+                   f"crop={GW}:{GH}:(iw-ow)*{fx}:(ih-oh)*{fy},setsar=1" +
+                   (f",split[m{i}][h{i}];[m{i}]trim=start={loop},setpts=PTS-STARTPTS,fps={FPS}[mm{i}];[h{i}]trim=end={loop},fps={FPS}[hh{i}];"
+                    f"[mm{i}][hh{i}]xfade=duration={loop}:offset={cut['seconds'] - loop}" if loop else "") + f"[c{i}];")
     n_cuts = len(cuts)
     joined = "".join(f"[c{i}]" for i in range(n_cuts)) + f"concat=n={n_cuts}[g];"
     vf = (scaled + joined +
@@ -90,11 +101,12 @@ def build(n, card, tmp):
             "-filter_complex", vf, "-map", "[v]", "-an", "-t", str(secs)]
     mp4 = os.path.join(OUT, name + ".mp4")
     subprocess.run(base + ["-c:v", "libx264", "-preset", "slow", "-crf", "20", "-movflags", "+faststart", mp4], check=True)
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", mp4, "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-row-mt", "1",
-                    os.path.join(OUT, name + ".webm")], check=True)
+    if webm:
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", mp4, "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0", "-row-mt", "1",
+                        os.path.join(OUT, name + ".webm")], check=True)
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(secs / 2), "-i", mp4, "-frames:v", "1",
                     os.path.join(OUT, "stills", name + ".png")], check=True)
-    print(name, "mp4 %.1f MB" % (os.path.getsize(mp4) / 1e6), "webm %.1f MB" % (os.path.getsize(mp4[:-3] + "webm") / 1e6))
+    print(name, "mp4 %.1f MB" % (os.path.getsize(mp4) / 1e6), "webm %.1f MB" % (os.path.getsize(mp4[:-3] + "webm") / 1e6) if webm else "")
 
 
 def main():

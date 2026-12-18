@@ -909,7 +909,7 @@ namespace DoA.Tests
             }
             // The crown moves' crown is kept for next time (hidden): nothing else is left behind
             Transform[] after = animator.transform.root.GetComponentsInChildren<Transform>(true);
-            Assert.AreEqual(children, after.Count(t => t != emotes.Props.Crown?.transform), "nothing left behind (no Zzz outside play)");
+            Assert.AreEqual(children, after.Count(t => emotes.Props.Crown == null || !t.IsChildOf(emotes.Props.Crown.transform)), "nothing left behind (no Zzz outside play)");
             Assert.IsFalse(emotes.Props.CrownShown, "the crown hidden");
         }
 

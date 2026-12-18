@@ -17,12 +17,12 @@
       {
        "t": 0.1,
        "act": "emote",
-       "name": "BigWave"
+       "name": "Overhead Wave"
       },
       {
        "t": 2.6,
        "act": "emote",
-       "name": "Cackle"
+       "name": "Shoulder Shake"
       }
      ]
     },
@@ -32,7 +32,7 @@
       {
        "t": 0,
        "act": "emote",
-       "name": "HatShowOff"
+       "name": "Hat Twirl"
       },
       {
        "t": 2.5,
@@ -47,7 +47,7 @@
       {
        "t": 0.15,
        "act": "emote",
-       "name": "Victory"
+       "name": "Raise The Roof"
       },
       {
        "t": 2.7,
@@ -62,7 +62,7 @@
       {
        "t": 0.05,
        "act": "emote",
-       "name": "Raspberry"
+       "name": "Tail Point"
       },
       {
        "t": 2.4,
@@ -82,12 +82,12 @@
       {
        "t": 0.1,
        "act": "emote",
-       "name": "BigWave"
+       "name": "Overhead Wave"
       },
       {
        "t": 2.6,
        "act": "emote",
-       "name": "Cackle"
+       "name": "Shoulder Shake"
       }
      ]
     },
@@ -97,7 +97,7 @@
       {
        "t": 0,
        "act": "emote",
-       "name": "HatShowOff"
+       "name": "Hat Twirl"
       },
       {
        "t": 2.5,
@@ -112,7 +112,7 @@
       {
        "t": 0.15,
        "act": "emote",
-       "name": "Victory"
+       "name": "Raise The Roof"
       },
       {
        "t": 2.7,
@@ -127,7 +127,7 @@
       {
        "t": 0.05,
        "act": "emote",
-       "name": "Raspberry"
+       "name": "Tail Point"
       },
       {
        "t": 2.4,
@@ -162,12 +162,12 @@
       {
        "t": 0.1,
        "act": "emote",
-       "name": "BigWave"
+       "name": "Overhead Wave"
       },
       {
        "t": 2.6,
        "act": "emote",
-       "name": "Cackle"
+       "name": "Shoulder Shake"
       }
      ]
     },
@@ -177,7 +177,7 @@
       {
        "t": 0,
        "act": "emote",
-       "name": "HatShowOff"
+       "name": "Hat Twirl"
       },
       {
        "t": 2.5,
@@ -192,7 +192,7 @@
       {
        "t": 0.15,
        "act": "emote",
-       "name": "Victory"
+       "name": "Raise The Roof"
       },
       {
        "t": 2.7,
@@ -207,7 +207,7 @@
       {
        "t": 0.05,
        "act": "emote",
-       "name": "Raspberry"
+       "name": "Tail Point"
       },
       {
        "t": 2.4,

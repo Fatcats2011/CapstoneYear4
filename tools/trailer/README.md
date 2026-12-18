@@ -2,7 +2,7 @@
 
 Records bots playing the game to MP4, for the trailer. None of this goes in the game: it builds a private copy.
 
-- `python tools/trailer/build.py`: snapshots the project to `../_doa_capture`, adds the capture scripts, and builds a Windows player. In that copy only: Steam is off (bots can't earn achievements on your account), and bot-driven seats spectate like people when they're out.
+- `python tools/trailer/build.py`: snapshots the project to `../_doa_capture` (or the folder named in `DOA_CAPTURE`, which `stage.py` reads too: for when another session is filming), adds the capture scripts, and builds a Windows player. In that copy only: Steam is off (bots can't earn achievements on your account), and bot-driven seats spectate like people when they're out.
 - `python tools/trailer/record.py [take names]`: plays each take in `takes.json` (with no names, all but `botbench`, which `tools/botbench.py` runs), one game launch per take, into `../TrailerFootage`. A game window opens on the desktop. Don't press Space or Enter in it, or a keyboard player joins. Nothing plays through the speakers.
 - `python tools/trailer/cut.py`: cuts each take's best moments into `clips/` using its `.events.csv`, without re-encoding, and writes `INDEX.md`.
 

@@ -13,7 +13,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.abspath(os.path.join(HERE, '..', '..'))
-GAME = os.path.abspath(os.path.join(PROJECT, '..', '_doa_capture', 'CapstoneYear4', 'TrailerBuild', 'DeadOnArrival.exe'))
+GAME = os.path.abspath(os.path.join(PROJECT, '..', os.environ.get('DOA_CAPTURE') or '_doa_capture', 'CapstoneYear4', 'TrailerBuild', 'DeadOnArrival.exe'))
 OUT = os.environ.get('DOA_TRAILER_OUT') or os.path.abspath(os.path.join(PROJECT, '..', 'GameplayTrailer', 'footage'))
 
 SHOT = dict(name='', survey=False, seconds=5, pre=1.5, bots=False, spawn=False, keep=False, clock=95, slow=0, hud=True, ring=False, markers=False, hide=[],

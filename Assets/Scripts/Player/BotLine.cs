@@ -32,13 +32,22 @@ public static class BotLine
     /// </summary>
     public static void Build(IReadOnlyList<Vector3> corners, List<Vector3> line)
     {
+        Build(corners, line, -1, null);
+    }
+
+    /// <summary>Build, with one corner the line must run right through (an order on the way to the next goal; -1 for none), and
+    /// where each corner ended up: its index in line (null when not wanted)</summary>
+    public static void Build(IReadOnlyList<Vector3> corners, List<Vector3> line, int through, List<int> at)
+    {
         line.Clear();
+        at?.Clear();
         int n = corners.Count;
         if (n == 0)
             return;
         if (n == 1)
         {
             line.Add(corners[0]);
+            at?.Add(0);
             return;
         }
 
@@ -49,7 +58,7 @@ public static class BotLine
         {
             Vector3 intoRaw = Flat(corners[i] - corners[i - 1]), outRaw = Flat(corners[i + 1] - corners[i]);
             pts[i] = corners[i];
-            if (intoRaw.sqrMagnitude < 1e-6f || outRaw.sqrMagnitude < 1e-6f)
+            if (i == through || intoRaw.sqrMagnitude < 1e-6f || outRaw.sqrMagnitude < 1e-6f)
                 continue;
             // |outside| is 2 sin(turn / 2): nothing for a straight run, the full KEEP_OFF from about 60 degrees
             Vector3 outside = intoRaw.normalized - outRaw.normalized;
@@ -61,10 +70,13 @@ public static class BotLine
             int steps2 = Mathf.Max(1, Mathf.CeilToInt((pts[1] - pts[0]).magnitude / SAMPLE));
             for (int s = 0; s <= steps2; s++)
                 line.Add(Vector3.Lerp(pts[0], pts[1], (float)s / steps2));
+            at?.Add(0);
+            at?.Add(line.Count - 1);
             return;
         }
 
         line.Add(pts[0]);
+        at?.Add(0);
         for (int i = 0; i < n - 1; i++)
         {
             Vector3 p0 = i > 0 ? pts[i - 1] : pts[i] * 2f - pts[i + 1];
@@ -73,8 +85,138 @@ public static class BotLine
             int steps = Mathf.Max(1, Mathf.CeilToInt((p2 - p1).magnitude / SAMPLE));
             for (int s = 1; s <= steps; s++)
                 line.Add(s == steps ? p2 : CatmullRom(p0, p1, p2, p3, (float)s / steps));
+            at?.Add(line.Count - 1);
         }
     }
+
+    /// <summary>A line through the corners themselves, straight between them, a point every SAMPLE metres or less (one that
+    /// smoothing would take off the road); at as for Build</summary>
+    public static void Straight(IReadOnlyList<Vector3> corners, List<Vector3> line, List<int> at)
+    {
+        line.Clear();
+        at?.Clear();
+        for (int i = 0; i < corners.Count; i++)
+        {
+            int steps = i == 0 ? 1 : Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(corners[i - 1], corners[i]) / SAMPLE));
+            for (int s = 1; s <= steps; s++)
+                line.Add(i == 0 ? corners[0] : Vector3.Lerp(corners[i - 1], corners[i], (float)s / steps));
+            at?.Add(line.Count - 1);
+        }
+    }
+
+    /// <summary>The furthest (metres) Ease moves a point sideways, how far it keeps from the road's edge where there is room, and
+    /// how far from a point the line must run through (an order's trigger is about 3.5 m)</summary>
+    public const float EASE_MOST = 7f, EDGE_CLEAR = 1.5f, THROUGH_CLEAR = 1f;
+    // Ease first bends the line at every 8th point, then every 4th and so on: point by point a wide bend takes thousands of sweeps
+    static readonly int[] EASE_STRIDES = { 8, 4, 2, 1 }, EASE_SWEEPS = { 100, 60, 30, 20 };
+    // How far past the best spot each sweep steps: the bends settle in a fraction of the sweeps (over-relaxation)
+    const float EASE_PUSH = 1.7f;
+    static Vector3[] easeFrom = new Vector3[256], easeSide = new Vector3[256];
+    static float[] easeOff = new float[256], easeLeast = new float[256], easeMost = new float[256];
+
+    /// <summary>
+    /// Opens up the bends of a line straight between its corners (Straight): each point moves sideways, as far as the road
+    /// allows, to where the line bends least (the wide-in, wide-out line a person drives), setting off the way the scooter
+    /// already moves (way; zero for none) and keeping EDGE_CLEAR off the edges. room(from, to) is how far (metres) the road
+    /// runs on between two points; the point numbered through (-1 for none) barely moves. The ends stay
+    /// </summary>
+    public static void Ease(List<Vector3> line, Vector3 way, int through, Func<Vector3, Vector3, float> room)
+    {
+        int n = line.Count;
+        if (n < 4)
+            return;
+        if (easeFrom.Length < n)
+        {
+            int size = Mathf.NextPowerOfTwo(n);
+            easeFrom = new Vector3[size];
+            easeSide = new Vector3[size];
+            easeOff = new float[size];
+            easeLeast = new float[size];
+            easeMost = new float[size];
+        }
+        for (int i = 0; i < n; i++)
+        {
+            easeFrom[i] = line[i];
+            easeOff[i] = easeLeast[i] = easeMost[i] = 0f;
+            easeSide[i] = Vector3.zero;
+            Vector3 along = Flat(line[Mathf.Min(i + 1, n - 1)] - line[Mathf.Max(i - 1, 0)]);
+            if (i == 0 || i == n - 1 || along.sqrMagnitude < 1e-4f)
+                continue;
+            Vector3 side = easeSide[i] = Vector3.Cross(Vector3.up, along.normalized);
+            if (i == through)
+            {
+                easeLeast[i] = -THROUGH_CLEAR;
+                easeMost[i] = THROUGH_CLEAR;
+                continue;
+            }
+            float right = room(line[i], line[i] + side * EASE_MOST), left = room(line[i], line[i] - side * EASE_MOST);
+            // an edge within reach is kept clear of; on a road too narrow for that, the middle
+            easeMost[i] = right < EASE_MOST ? right - EDGE_CLEAR : right;
+            easeLeast[i] = left < EASE_MOST ? EDGE_CLEAR - left : -left;
+            if (easeLeast[i] > easeMost[i])
+                easeLeast[i] = easeMost[i] = (right - left) * 0.5f;
+        }
+        way = Flat(way).normalized;
+        for (int s = 0; s < EASE_STRIDES.Length; s++)
+        {
+            int stride = EASE_STRIDES[s];
+            if (n <= stride * 2)
+                continue;
+            for (int sweep = 0; sweep < EASE_SWEEPS[s]; sweep++)
+                for (int i = stride; i < n - 1; i += stride)
+                {
+                    // where the second differences round this point are least
+                    Vector3 here = Eased(i), last = Eased(i - stride), next = Eased(Mathf.Min(i + stride, n - 1));
+                    Vector3 last2 = i >= stride * 2 ? Eased(i - stride * 2) : way != Vector3.zero ? last - way * (SAMPLE * stride) : last * 2f - here;
+                    Vector3 next2 = i + stride < n - 1 ? Eased(Mathf.Min(i + stride * 2, n - 1)) : next * 2f - here;
+                    Vector3 best = ((last + next) * 4f - last2 - next2) / 6f;
+                    float off = Mathf.LerpUnclamped(easeOff[i], Vector3.Dot(best - easeFrom[i], easeSide[i]), EASE_PUSH);
+                    easeOff[i] = Mathf.Clamp(off, easeLeast[i], easeMost[i]);
+                }
+            // the points between go along
+            for (int i = 0; i < n - 1; i += stride)
+            {
+                int to = Mathf.Min(i + stride, n - 1);
+                for (int k = i + 1; k < to; k++)
+                    easeOff[k] = Mathf.Clamp(Mathf.Lerp(easeOff[i], easeOff[to], (float)(k - i) / (to - i)), easeLeast[k], easeMost[k]);
+            }
+        }
+        for (int i = 1; i < n - 1; i++)
+            line[i] = Eased(i);
+    }
+
+    static Vector3 Eased(int i)
+    {
+        return easeFrom[i] + easeSide[i] * easeOff[i];
+    }
+
+    /// <summary>Degrees of turn that cost nothing, and what turning right round costs, in metres of road (TurnCost)</summary>
+    public const float FREE_TURN = 30f, ABOUT_TURN = 80f;
+
+    /// <summary>
+    /// What turning this much (degrees) costs a moving scooter, as metres of road it could have driven meanwhile: nothing up
+    /// to FREE_TURN, rising to ABOUT_TURN for facing about (bots fell from 20 to 14 m/s and took 2 s over it). In proportion to its
+    /// speed (m/s) up to 20: at a standstill a turn costs nothing
+    /// </summary>
+    public static float TurnCost(float degrees, float speed)
+    {
+        return ABOUT_TURN * Mathf.InverseLerp(FREE_TURN, 180f, Mathf.Abs(degrees)) * Mathf.Clamp01(speed / 20f);
+    }
+
+    /// <summary>
+    /// Whether a line made earlier still serves: the scooter is within KEEP_NEAR metres of it, not at its end, and not going
+    /// more than KEEP_TURN degrees off its direction there (height ignored; a scooter under 3 m/s has no direction)
+    /// </summary>
+    public static bool StillGood(IReadOnlyList<Vector3> line, int nearest, Vector3 position, Vector3 velocity)
+    {
+        if (nearest < 0 || nearest >= line.Count - 1 || Flat(line[nearest] - position).magnitude > KEEP_NEAR)
+            return false;
+        velocity = Flat(velocity);
+        return velocity.magnitude < 3f || Vector3.Angle(velocity, Flat(line[nearest + 1] - line[nearest])) <= KEEP_TURN;
+    }
+
+    /// <summary>StillGood's limits: metres off the line, degrees off its direction</summary>
+    public const float KEEP_NEAR = 5f, KEEP_TURN = 90f;
 
     /// <summary>Whether the line stays on the road: clear(a, b) holds for every consecutive pair of points</summary>
     public static bool OnRoad(IReadOnlyList<Vector3> line, Func<Vector3, Vector3, bool> clear)

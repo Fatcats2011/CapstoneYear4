@@ -4,6 +4,9 @@ using Unity.Netcode;
 using UnityEngine;
 
 /// <summary>One clip of the highlight reel as the host shares it: when it happened, what it shows and the cameras that film it</summary>
+/// <summary>A timed mode's effect a clip plays at its key moment (ModeEffects)</summary>
+public enum ReelEffect : byte { None, Blast, Drain, Crown }
+
 public struct ReelClip : INetworkSerializable
 {
     public double Start, End, KeyTime;
@@ -23,6 +26,26 @@ public struct ReelClip : INetworkSerializable
     public bool HasDropOff;
 
     public Vector3 DropOff;
+
+    /// <summary>The mode's effect played at KeyTime, on EffectSeat's stand-in</summary>
+    public ReelEffect Effect;
+
+    public byte EffectSeat;
+
+    /// <summary>The effect for a clip's key moment, when it has a player to play on</summary>
+    internal static ReelEffect EffectOf(MomentKind kind, int seat)
+    {
+        if (seat < 0 || seat >= Constants.MAX_PLAYERS)
+            return ReelEffect.None;
+        switch (kind)
+        {
+            case MomentKind.PotatoExploded: return ReelEffect.Blast;
+            case MomentKind.Infected:
+            case MomentKind.LastCaught: return ReelEffect.Drain;
+            case MomentKind.CrownTaken: return ReelEffect.Crown;
+            default: return ReelEffect.None;
+        }
+    }
 
     public ReelShot[] Shots;
 
@@ -135,6 +158,10 @@ public struct ReelClip : INetworkSerializable
         serializer.SerializeValue(ref Stolen);
         serializer.SerializeValue(ref HasDropOff);
         serializer.SerializeValue(ref DropOff);
+        byte effect = (byte)Effect;
+        serializer.SerializeValue(ref effect);
+        Effect = effect <= (byte)ReelEffect.Crown ? (ReelEffect)effect : ReelEffect.None;
+        serializer.SerializeValue(ref EffectSeat);
     }
 }
 
@@ -176,6 +203,8 @@ public struct ReelList : INetworkSerializable, IEquatable<ReelList>
                 SeatsMask = (byte)clip.SeatsMask,
                 Caption = clip.Caption,
                 TimeLeftAtStart = clip.TimeLeftAtStart,
+                Effect = ReelClip.EffectOf(clip.KeyKind, clip.KeySeat),
+                EffectSeat = (byte)Mathf.Clamp(clip.KeySeat, 0, Constants.MAX_PLAYERS - 1),
                 Stolen = clip.Stolen,
                 HasDropOff = clip.HasDropOff,
                 DropOff = clip.DropOff,
@@ -258,7 +287,7 @@ public struct ReelList : INetworkSerializable, IEquatable<ReelList>
     {
         if (a.Start != b.Start || a.End != b.End || a.KeyTime != b.KeyTime || a.SeatsMask != b.SeatsMask
             || a.Caption != b.Caption || a.TimeLeftAtStart != b.TimeLeftAtStart || a.Stolen != b.Stolen
-            || a.HasDropOff != b.HasDropOff || a.DropOff != b.DropOff)
+            || a.HasDropOff != b.HasDropOff || a.DropOff != b.DropOff || a.Effect != b.Effect || a.EffectSeat != b.EffectSeat)
             return false;
         int mine = a.Shots != null ? a.Shots.Length : 0;
         int theirs = b.Shots != null ? b.Shots.Length : 0;

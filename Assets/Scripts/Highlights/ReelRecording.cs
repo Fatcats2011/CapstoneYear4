@@ -15,6 +15,9 @@ public struct ReelSample
 
     /// <summary>The best carried Constants.OrderValue + 1, or 0 for none</summary>
     public byte Carrying;
+
+    /// <summary>A timed mode's mark on the seat then: out of Hot Potato, infected in Infection</summary>
+    public bool Out, Infected;
 }
 
 /// <summary>

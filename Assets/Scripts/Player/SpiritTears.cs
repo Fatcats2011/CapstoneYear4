@@ -216,7 +216,8 @@ public class SpiritTears : MonoBehaviour
             sheet.triangles = new[] { 0, 2, 1, 2, 3, 1 };
         }
 
-        GameObject made = new GameObject("Spirit Tear");
+        // RenderInPhase: a rival who is boosting too sees it. Their purple view paints over every other layer
+        GameObject made = new GameObject("Spirit Tear") { layer = ClashRings.LAYER };
         made.SetActive(false);
         if (Application.isPlaying)
             DontDestroyOnLoad(made); // the scooter outlives the lobby's scene, and so do its tears

@@ -45,6 +45,9 @@ public class HighlightReel : MonoBehaviour
         public Transform ParcelMesh;
         public byte Carrying;
         public bool WasHidden = true;
+        public Material Built;          // the ghost's colour as it was copied
+        public Renderer[] Lids;
+        public Material[] BuiltLids;
     }
 
     /// <summary>The reel has finished: played to the end, skipped, or ended</summary>
@@ -82,6 +85,14 @@ public class HighlightReel : MonoBehaviour
     Framing framing = new Framing { Rotation = Quaternion.identity };
     double lastNow = double.NaN;
 
+    static HighlightReel playing;
+
+    /// <summary>
+    /// Whether a reel is on screen. The match's own crown, cursed package and light pillars wait meanwhile
+    /// (ModeVisuals): they aren't part of any player, so hiding the players left them standing in the replay
+    /// </summary>
+    public static bool Playing { get { return playing != null && !playing.restored; } }
+
     /// <summary>
     /// Starts playing a reel: the stand-ins are copied from the players, the players hidden, the camera made, and the skip vote opened for
     /// every roster seat (decides: whether this machine decides it, GameAuthority). If anything throws, the half-built
@@ -91,6 +102,7 @@ public class HighlightReel : MonoBehaviour
     {
         GameObject holder = new GameObject("Highlight Reel");
         HighlightReel reel = holder.AddComponent<HighlightReel>();
+        playing = reel;
         try
         {
             reel.list = list;
@@ -220,11 +232,13 @@ public class HighlightReel : MonoBehaviour
         ReelClip clip = list.Clips[index];
         bool cut = index != clipShown;
         ShowDropOff(clip);
+        StartEffect(clip, time, cut); // while the stand-ins are still where the last frame left them
         for (int seat = 0; seat < standIns.Length; seat++)
         {
             if (standIns[seat] != null)
-                Pose(standIns[seat], seat, time, cut);
+                Pose(standIns[seat], seat, time, cut, Gone(clip, seat, time), clip.Effect != ReelEffect.Drain || clip.EffectSeat != seat);
         }
+        ShowEffect(clip, time);
 
         // The aim eases in real time, so it is as steady through a slowed peak shot as at full speed
         float deltaTime = double.IsNaN(lastNow) ? 0f : (float)Math.Max(0.0, now - lastNow);
@@ -256,9 +270,12 @@ public class HighlightReel : MonoBehaviour
     }
 
     // A stand-in where its seat was at a time: hidden while the rider was (or with nothing recorded), trailing while boosting
-    void Pose(Actor standIn, int seat, double time, bool cut)
+    // gone: out in this clip's own blast. dress: its colour follows the recording (not the ghost a Drain clip is about,
+    // whose colour ShowEffect times to the drain)
+    void Pose(Actor standIn, int seat, double time, bool cut, bool gone = false, bool dress = true)
     {
-        bool shown = recording.TryGet(seat, time, out ReelSample sample) && !sample.Flags.Hidden;
+        // Out of Hot Potato earlier in the round: gone in every later clip too, not sat where it blew up
+        bool shown = recording.TryGet(seat, time, out ReelSample sample) && !sample.Flags.Hidden && !sample.Out && !gone;
         if (standIn.Body.activeSelf != shown)
             standIn.Body.SetActive(shown);
         if (!shown)
@@ -268,6 +285,9 @@ public class HighlightReel : MonoBehaviour
             standIn.WasHidden = true;
             return;
         }
+
+        if (dress)
+            Dress(standIn, seat, sample.Infected);
 
         Transform body = standIn.Body.transform;
         body.SetPositionAndRotation(sample.Pose.ModelPosition, sample.Pose.ModelRotation);
@@ -293,6 +313,121 @@ public class HighlightReel : MonoBehaviour
             ShowParcelLook(standIn, sample.Carrying);
         }
         standIn.Parcel.transform.SetPositionAndRotation(body.position + body.rotation * PARCEL_OFFSET, body.rotation);
+    }
+
+    // ---- A timed mode's effect at the clip's key moment (ModeEffects) ----
+
+    static string HEAD_IN_MODEL { get { return HAT_IN_MODEL.Substring(0, HAT_IN_MODEL.LastIndexOf('/')); } }
+    double effectClock = double.NaN; // the reel's clock last frame
+    GameObject crown;
+
+    Actor EffectOn(ReelClip clip)
+    {
+        return clip.Effect != ReelEffect.None && clip.EffectSeat < standIns.Length ? standIns[clip.EffectSeat] : null;
+    }
+
+    // Hot Potato: whoever went out is gone from the blast on
+    static bool Gone(ReelClip clip, int seat, double time)
+    {
+        return clip.Effect == ReelEffect.Blast && clip.EffectSeat == seat && time >= clip.KeyTime;
+    }
+
+    // The effect begins as the clock passes the key moment; a cut ends whatever the last clip left showing
+    void StartEffect(ReelClip clip, double time, bool cut)
+    {
+        if (cut)
+        {
+            ModeEffects.Clear();
+            WearOwn();
+        }
+        bool passed = !cut && effectClock < clip.KeyTime && time >= clip.KeyTime;
+        effectClock = time;
+        Actor standIn = EffectOn(clip);
+        if (!passed || standIn == null || !standIn.Body.activeSelf)
+            return;
+
+        Transform body = standIn.Body.transform;
+        switch (clip.Effect)
+        {
+            case ReelEffect.Blast:
+                Transform hat = body.Find(HAT_IN_MODEL);
+                ModeEffects.Blast(body.position, hat != null ? hat.GetComponent<Renderer>() : null);
+                break;
+            case ReelEffect.Drain:
+                ModeEffects.Drain(body, SpiritTears.ColourOf(standIn.Ghost));
+                break;
+            case ReelEffect.Crown:
+                ModeEffects.Crowned(body, body.Find(HEAD_IN_MODEL));
+                break;
+        }
+    }
+
+    // What the effect leaves: the caught ghost in its own colour until it has drained, the crown on its new holder's head
+    void ShowEffect(ReelClip clip, double time)
+    {
+        Actor standIn = EffectOn(clip);
+        bool crowned = standIn != null && clip.Effect == ReelEffect.Crown && time >= clip.KeyTime && standIn.Body.activeSelf;
+        if (crowned)
+        {
+            if (crown == null)
+            {
+                crown = ModeVisuals.CrownModel("Reel Crown");
+                crown.transform.SetParent(transform, false);
+            }
+            Transform head = standIn.Body.transform.Find(HEAD_IN_MODEL);
+            crowned = head != null && ModeVisuals.Crown(crown, head, ModeEffects.CrownDrop());
+        }
+        if (crown != null && crown.activeSelf != crowned)
+            crown.SetActive(crowned);
+
+        if (standIn == null || clip.Effect != ReelEffect.Drain || standIn.Ghost == null)
+            return;
+        Material own = ModeVisuals.ColourBefore(clip.EffectSeat);
+        if (own == null)
+            own = standIn.Built;
+        Material infected = ModeVisuals.InfectedLook(own);
+        if (infected != null)
+            Wear(standIn, time >= clip.KeyTime + ModeEffects.DRAINS ? infected : own);
+    }
+
+    // Infection: a ghost caught during the round was copied in its infected look. In clips from before it was caught it
+    // wears its own colour again, and the infected one from then on (only seats the match changed: the rest stay as built)
+    static void Dress(Actor standIn, int seat, bool infected)
+    {
+        if (standIn.Ghost == null)
+            return;
+        Material own = ModeVisuals.ColourBefore(seat);
+        if (own == null)
+            return;
+        Material colour = infected ? ModeVisuals.InfectedLook(own) : own;
+        if (colour != null)
+            Wear(standIn, colour);
+    }
+
+    static void Wear(Actor standIn, Material colour)
+    {
+        if (standIn.Ghost.sharedMaterial == colour)
+            return;
+        Material[] materials = standIn.Ghost.sharedMaterials;
+        materials[0] = colour;
+        standIn.Ghost.sharedMaterials = materials;
+        foreach (Renderer lid in standIn.Lids)
+            lid.sharedMaterial = colour;
+    }
+
+    // Every stand-in as it was copied
+    void WearOwn()
+    {
+        foreach (Actor standIn in standIns)
+        {
+            if (standIn == null || standIn.Ghost == null || standIn.Built == null || standIn.Ghost.sharedMaterial == standIn.Built)
+                continue;
+            Material[] materials = standIn.Ghost.sharedMaterials;
+            materials[0] = standIn.Built;
+            standIn.Ghost.sharedMaterials = materials;
+            for (int i = 0; i < standIn.Lids.Length; i++)
+                standIn.Lids[i].sharedMaterial = standIn.BuiltLids[i];
+        }
     }
 
     // The camera sits still for the shot and eases its aim after the framed stand-ins showing (Frame)
@@ -483,6 +618,7 @@ public class HighlightReel : MonoBehaviour
     // Exactly what HidePlayers switched off comes back on (a player gone since is skipped), and the skip closes
     void Restore()
     {
+        ModeEffects.Clear();
         if (restored)
             return;
         restored = true;
@@ -581,6 +717,16 @@ public class HighlightReel : MonoBehaviour
         standIn.Wisps = SpiritWisps.Make(transform);
         Transform ghost = body.transform.Find(GHOST_IN_MODEL);
         standIn.Ghost = ghost != null ? ghost.GetComponent<Renderer>() : null;
+        standIn.Built = standIn.Ghost != null ? standIn.Ghost.sharedMaterial : null;
+        var lids = new List<Renderer>();
+        foreach (string path in new[] { EYELID_LEFT_IN_MODEL, EYELID_RIGHT_IN_MODEL })
+        {
+            Transform lid = body.transform.Find(path);
+            if (lid != null && lid.GetComponent<MeshRenderer>() != null)
+                lids.Add(lid.GetComponent<MeshRenderer>());
+        }
+        standIn.Lids = lids.ToArray();
+        standIn.BuiltLids = Array.ConvertAll(standIn.Lids, lid => lid.sharedMaterial);
 
         // The parcel is drawn as the game's own package of its tier (the scene's orders hold the mesh and material, which
         // are in the build; ShowParcelLook), not a primitive: a primitive's default material is pink under URP
@@ -595,6 +741,7 @@ public class HighlightReel : MonoBehaviour
         return standIn;
     }
 
+    static readonly string HAT_IN_MODEL = ScooterLook.HAT.Substring(ScooterLook.MODEL.Length + 1);
     static readonly string GHOST_IN_MODEL = ScooterLook.GHOST.Substring(ScooterLook.MODEL.Length + 1);
     static readonly string EYELID_LEFT_IN_MODEL = ScooterLook.EYELID_LEFT.Substring(ScooterLook.MODEL.Length + 1);
     static readonly string EYELID_RIGHT_IN_MODEL = ScooterLook.EYELID_RIGHT.Substring(ScooterLook.MODEL.Length + 1);

@@ -56,6 +56,18 @@ public static class MatchRecord
         return string.Join(",", "o", N(time), key, worth, lode ? 1 : 0, N(at.x), N(at.z), N(dropoff.x), N(dropoff.z), holder, free ? 1 : 0);
     }
 
+    /// <summary>One moment of a bot's chase: who chases whom (tools/chases.py)</summary>
+    public static string Chase(float time, int seat, int victim)
+    {
+        return string.Join(",", "c", N(time), seat, victim);
+    }
+
+    /// <summary>A timed mode's state: who holds the crown and the potato (-1: nobody), the masks of seats infected and out, and where the crown lies</summary>
+    public static string ModeLine(float time, int crown, int potato, int infected, int outs, Vector3 crownSpot)
+    {
+        return string.Join(",", "m", N(time), crown, potato, infected, outs, N(crownSpot.x), N(crownSpot.y), N(crownSpot.z));
+    }
+
     /// <summary>Something that happened to a seat: fell, delivered, stole, robbed</summary>
     public static string Event(float time, string kind, int seat)
     {
@@ -166,6 +178,9 @@ public class MatchRecorder : MonoBehaviour
         {
             nextSample = Time.time + SAMPLE_EVERY;
             WriteSamples();
+            ModeMatch match = ModeMatch.Current;
+            if (match != null)
+                Write(MatchRecord.ModeLine(Time.time, match.CrownSeat, match.PotatoSeat, match.Infected, match.Out, match.CrownSpot));
         }
         if (Time.time >= nextOrders)
         {
@@ -220,6 +235,8 @@ public class MatchRecorder : MonoBehaviour
                 ball.transform.eulerAngles.y, input != null ? input.Steer : 0f, input != null ? input.Accelerate : 0f, input != null ? input.Brake : 0f,
                 ball.Boosting, ball.Drifting, ball.Grounded, handler.Score, handler.HeldCount, best != null ? best.Worth : 0,
                 ball.DriftDirection, ball.DriftPoints, ball.DriftTier, ball.ModelYaw, ball.BoostReady));
+            if (input is BotDriver bot && bot.ChaseSeat >= 0)
+                Write(MatchRecord.Chase(Time.time, slot.Index, bot.ChaseSeat));
         }
     }
 

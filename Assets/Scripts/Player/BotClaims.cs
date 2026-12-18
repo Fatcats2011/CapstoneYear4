@@ -136,9 +136,33 @@ public static class BotClaims
         return !contenders.TryGetValue(orderKey, out List<int> seats) || seats.Contains(botSeat) || seats.Count < MAX_CONTENDERS;
     }
 
+    // Bot seat -> the package it is on its way to and when it reckons to be there
+    static readonly Dictionary<int, KeyValuePair<int, float>> going = new Dictionary<int, KeyValuePair<int, float>>();
+
+    /// <summary>This much sooner (seconds) is clearly first</summary>
+    public const float CLEARLY_FIRST = 1.5f;
+
+    /// <summary>The bot says which package it is going for and when it reckons to be there</summary>
+    public static void GoFor(int botSeat, int orderKey, float arrives)
+    {
+        going[botSeat] = new KeyValuePair<int, float>(orderKey, arrives);
+    }
+
+    /// <summary>Whether another bot on its way to this package clearly gets there before this one would</summary>
+    public static bool BeatenTo(int orderKey, int botSeat, float arrives)
+    {
+        foreach (KeyValuePair<int, KeyValuePair<int, float>> pair in going)
+        {
+            if (pair.Key != botSeat && pair.Value.Key == orderKey && pair.Value.Value + CLEARLY_FIRST < arrives)
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>Gives up the bot's place in any race</summary>
     public static void Leave(int botSeat)
     {
+        going.Remove(botSeat);
         foreach (List<int> seats in contenders.Values)
             seats.Remove(botSeat);
     }
@@ -192,6 +216,7 @@ public static class BotClaims
     {
         rolled.Clear();
         contenders.Clear();
+        going.Clear();
         hounds.Clear();
         seen.Clear();
     }

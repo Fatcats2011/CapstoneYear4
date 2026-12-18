@@ -310,5 +310,151 @@ namespace DoA.Tests
             foreach (BotKind kind in new[] { BotKind.Thief, BotKind.Hunter, BotKind.Courier })
                 Assert.IsTrue(float.IsNegativeInfinity(BotTactics.Score(Level(kind, 0, false), HumanSteal(50, 5f, golden: true))), kind.ToString());
         }
+
+        static BotSituation Guarding(BotKind kind, int held = 0, float timeLeft = 100f)
+        {
+            BotSituation s = Level(kind, held);
+            s.Guards = true;
+            s.TimeLeft = timeLeft;
+            return s;
+        }
+
+        [Test]
+        public void Guarding_BanksWhatItStole_BeforeAnythingElse()
+        {
+            BotSituation s = Guarding(BotKind.Thief, 1);
+            s.HeldWorth = 110;
+            s.DropDistance = 100f;
+            BotOption close = Steal(65, 5f);
+            close.ToMyDrop = 100f;
+            Assert.AreEqual(0, BotTactics.Choose(s, new[] { close }, -1), "turns aside for a rival next to it");
+            s.Banking = true;
+            Assert.AreEqual(-1, BotTactics.Choose(s, new[] { close }, -1), "not just after a steal");
+        }
+
+        [Test]
+        public void Guarding_ADetourCostsMore_TheMoreItHolds()
+        {
+            BotSituation little = Guarding(BotKind.Courier, 1), lots = little;
+            little.HeldWorth = 55;
+            lots.HeldWorth = 880;
+            little.DropDistance = lots.DropDistance = 50f;
+            BotOption back = Order(80, 30f);
+            back.ToMyDrop = 80f;
+            Assert.Greater(BotTactics.Score(little, back), BotTactics.Score(lots, back) + 50f);
+        }
+
+        [Test]
+        public void Guarding_TheLastSeconds_NoHaulItCantFinish_AStealInstead()
+        {
+            BotSituation s = Guarding(BotKind.Courier, 0, 8f);
+            BotOption far = Order(80, 50f), near = Order(55, 20f), victim = Steal(55, 15f);
+            far.Haul = 200f;
+            near.Haul = 60f;
+            victim.Haul = 300f;
+            Assert.IsTrue(float.IsNegativeInfinity(BotTactics.Score(s, far)));
+            Assert.AreEqual(1, BotTactics.Choose(s, new[] { far, near }, -1));
+            Assert.AreEqual(1, BotTactics.Choose(s, new[] { far, victim }, -1), "even the courier");
+            s.TimeLeft = 60f;
+            Assert.IsTrue(float.IsNegativeInfinity(BotTactics.Score(s, victim)), "not with time to deliver");
+        }
+
+        static BotSituation ByRate(BotKind kind, int held = 0)
+        {
+            BotSituation s = Level(kind, held);
+            s.ByRate = true;
+            s.TimeLeft = float.PositiveInfinity;
+            return s;
+        }
+
+        static BotOption Haul(BotOption option, float haul)
+        {
+            option.Haul = haul;
+            option.StolenWorth = option.Worth * 2;
+            option.Closing = 15f;
+            return option;
+        }
+
+        [Test]
+        public void ByRate_TheSamePackage_WithAShorterHaul_IsWorthMore()
+        {
+            foreach (BotKind kind in new[] { BotKind.Thief, BotKind.Hunter, BotKind.Courier })
+                Assert.AreEqual(1, BotTactics.Choose(ByRate(kind), new[] { Haul(Order(55, 40f), 250f), Haul(Order(55, 40f), 100f) }, -1), kind.ToString());
+        }
+
+        [Test]
+        public void ByRate_ThePersonalities_WantDifferentThings()
+        {
+            BotOption[] town = { Haul(Order(80, 120f), 150f), Haul(Order(55, 25f), 150f), Haul(Steal(65, 20f), 150f) };
+            Assert.AreEqual(2, BotTactics.Choose(ByRate(BotKind.Thief), town, -1), "the thief: someone else's");
+            Assert.AreEqual(0, BotTactics.Choose(ByRate(BotKind.Hunter), town, -1), "the hunter: the big one");
+            Assert.AreEqual(1, BotTactics.Choose(ByRate(BotKind.Courier), town, -1), "the courier: the near one");
+        }
+
+        [Test]
+        public void ByRate_TheCourier_StealsOnlyWithNothingFree()
+        {
+            BotSituation s = ByRate(BotKind.Courier);
+            BotOption victim = Haul(Steal(55, 20f), 150f);
+            Assert.AreEqual(-1, BotTactics.Choose(s, new[] { victim }, -1));
+            s.NothingFree = true;
+            Assert.AreEqual(0, BotTactics.Choose(s, new[] { victim }, -1));
+        }
+
+        [Test]
+        public void ByRate_LeavesAnOrderSomeoneElseGetsFirst_UnlessItIsAllThereIs()
+        {
+            BotOption lost = Haul(Order(55, 60f), 120f), other = Haul(Order(55, 90f), 160f);
+            lost.Beaten = true;
+            Assert.AreEqual(1, BotTactics.Choose(ByRate(BotKind.Thief), new[] { lost, other }, -1));
+            Assert.AreEqual(0, BotTactics.Choose(ByRate(BotKind.Thief), new[] { lost }, -1));
+        }
+
+        [Test]
+        public void ByRate_TheMotherLode_IsTakenWithOnePackageInHand()
+        {
+            BotSituation s = ByRate(BotKind.Thief, 1);
+            s.DropDistance = 100f;
+            BotOption lode = Haul(Order(250, 120f, golden: true), 150f);
+            lode.ToMyDrop = 100f;
+            Assert.AreEqual(0, BotTactics.Choose(s, new[] { lode }, -1));
+            BotOption plain = Haul(Order(80, 120f), 150f);
+            plain.ToMyDrop = 100f;
+            Assert.AreEqual(-1, BotTactics.Choose(s, new[] { plain }, -1));
+        }
+
+        [Test]
+        public void DropFirst_TheCloserOne_UnlessTheOtherIsWorthFarMore()
+        {
+            Assert.IsTrue(BotTactics.DropFirst(55, 40f, 80, 120f, 100f));
+            Assert.IsFalse(BotTactics.DropFirst(55, 40f, 880, 120f, 100f));
+        }
+
+        [Test]
+        public void Threatens_ARivalNearAndClosingStraightAtIt()
+        {
+            Vector3 me = Vector3.zero, myWay = new Vector3(0f, 0f, 10f), behind = new Vector3(0f, 0f, -10f);
+            Assert.IsTrue(BotTactics.Threatens(me, myWay, behind, new Vector3(0f, 0f, 20f), false));
+            Assert.IsFalse(BotTactics.Threatens(me, myWay, behind, new Vector3(0f, 0f, 12f), false), "barely closing");
+            Assert.IsFalse(BotTactics.Threatens(me, myWay, behind, new Vector3(20f, 0f, 5f), false), "going past");
+            Assert.IsFalse(BotTactics.Threatens(me, myWay, behind * 2.4f, new Vector3(0f, 0f, 30f), false), "a second away");
+            Assert.IsTrue(BotTactics.Threatens(me, myWay, behind * 2.4f, new Vector3(0f, 0f, 30f), true), "further off when boosting");
+        }
+
+        [Test]
+        public void Shield_TakesAMoment_AnswersOnce_AndSometimesMissesIt()
+        {
+            BotProfile p = BotPersonality.For(BotKind.Courier);
+            BotShield awake = new BotShield(), asleep = new BotShield();
+            Assert.IsFalse(awake.Tick(true, p, 0.1f, () => 0.99f), "still reacting");
+            Assert.IsTrue(awake.Tick(true, p, p.ReactMost, () => 0.99f));
+            awake.Answered();
+            Assert.IsFalse(awake.Tick(true, p, 0.1f, () => 0.99f), "one boost a threat");
+            for (int i = 0; i < 10; i++)
+                Assert.IsFalse(asleep.Tick(true, p, 0.2f, () => 0f), "missed this one");
+            asleep.Tick(false, p, BotShield.CALM, () => 0f);
+            asleep.Tick(true, p, 0.1f, () => 0.99f);
+            Assert.IsTrue(asleep.Tick(true, p, 1f, () => 0.99f), "the next threat is another chance");
+        }
     }
 }

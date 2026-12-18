@@ -9,7 +9,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.abspath(os.path.join(HERE, '..', '..'))
-GAME = os.path.abspath(os.path.join(PROJECT, '..', '_doa_capture', 'CapstoneYear4', 'TrailerBuild', 'DeadOnArrival.exe'))
+GAME = os.path.abspath(os.path.join(PROJECT, '..', os.environ.get('DOA_CAPTURE') or '_doa_capture', 'CapstoneYear4', 'TrailerBuild', 'DeadOnArrival.exe'))
 # DOA_TRAILER_OUT: another folder for the footage
 OUT = os.environ.get('DOA_TRAILER_OUT') or os.path.abspath(os.path.join(PROJECT, '..', 'TrailerFootage'))
 

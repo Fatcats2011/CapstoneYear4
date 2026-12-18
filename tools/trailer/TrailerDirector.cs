@@ -98,6 +98,9 @@ public class TrailerDirector : MonoBehaviour
         Application.runInBackground = true;
         InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
         Debug.Log("TRAILER start " + take);
+        string matchFolder = Arg("matchfolder", "");
+        if (matchFolder != "") // the bot bench's own folder, so games at the same time don't mix their files
+            typeof(MatchRecorder).GetField("FolderOverride", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).SetValue(null, matchFolder);
 
         GameState wanted = GameState.Menu;
         while (State() != wanted)
@@ -137,7 +140,9 @@ public class TrailerDirector : MonoBehaviour
             yield return Stage();
             yield break;
         }
-        if (!recording)
+        if (Int("goldenonly", 0) == 1)
+            yield return ToGoldenRound();
+        if (!recording && Int("novideo", 0) == 0)
             BeginRecording();
 
         float started = Time.time;
@@ -162,27 +167,31 @@ public class TrailerDirector : MonoBehaviour
         }
 
         Debug.Log("TRAILER finished " + take + " state " + State() + " seconds " + (Time.time - started));
-        yield return FinishRecording();
+        if (recording)
+            yield return FinishRecording();
         Application.Quit();
+    }
+
+    // The round's end, as the clock brings it: the golden round's own area
+    IEnumerator ToGoldenRound()
+    {
+        yield return Hold(5f);
+        OrderManager.Instance.wave = HouseRules.Playing.WavesPlayed;
+        OrderManager.Instance.InitWave();
+        while (State() != GameState.GoldenCutscene)
+            yield return null;
+        while (State() == GameState.GoldenCutscene || State() == GameState.Loading)
+        {
+            PressWhileLoading();
+            yield return null;
+        }
+        Debug.Log("TRAILER golden round in state " + State());
     }
 
     IEnumerator Stage()
     {
         if (Int("goldenstage", 0) == 1)
-        {
-            // The round's end, as the clock brings it: the golden round's own area
-            yield return Hold(5f);
-            OrderManager.Instance.wave = HouseRules.Playing.WavesPlayed;
-            OrderManager.Instance.InitWave();
-            while (State() != GameState.GoldenCutscene)
-                yield return null;
-            while (State() == GameState.GoldenCutscene || State() == GameState.Loading)
-            {
-                PressWhileLoading();
-                yield return null;
-            }
-            Debug.Log("TRAILER golden round in state " + State());
-        }
+            yield return ToGoldenRound();
         yield return null;
         while (Time.time < PlayerInstantiate.DrivingFrom + 0.5f)
             yield return null;
@@ -207,7 +216,7 @@ public class TrailerDirector : MonoBehaviour
         OnlineSession host = OnlineSession.Create(Application.version);
         host.FillsWithBots = true;
         OnlineGame.Attach(host);
-        if (!host.HostDirect("127.0.0.1", 7899))
+        if (!host.HostDirect("127.0.0.1", (ushort)Int("port", 7899)))
             Debug.LogError("TRAILER couldn't host");
         GameManager.Instance.SetGameState(GameState.PlayerSelect);
         float deadline = Time.realtimeSinceStartup + 15f;
@@ -565,6 +574,8 @@ public class TrailerDirector : MonoBehaviour
 
     void Log(string name, int seat, int other, string detail)
     {
+        if (events == null)
+            return; // the bot bench, with no video
         events.WriteLine((Time.realtimeSinceStartup - recordStart).ToString("0.00", CultureInfo.InvariantCulture) + "," + name + "," + seat + "," + other + "," + detail);
         events.Flush();
         if (stills != null)

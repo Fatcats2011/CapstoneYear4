@@ -84,6 +84,9 @@ public class BoostFlare : MonoBehaviour
 
         GameObject burst = Instantiate(template, at, Quaternion.identity);
         PeterSparker.ScaleBurst(burst, BURST_SCALE);
+        // RenderInPhase, as the tear it comes with: a boosting rival's purple view paints over every other layer
+        foreach (Transform part in burst.GetComponentsInChildren<Transform>(true))
+            part.gameObject.layer = ClashRings.LAYER;
         drawn.RemoveAll(renderer => renderer == null);
         drawn.AddRange(burst.GetComponentsInChildren<ParticleSystemRenderer>(true));
         Destroy(burst, BURST_LIFE);

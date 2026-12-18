@@ -909,7 +909,10 @@ public class OnlineGame : MonoBehaviour
             BallDriving driving = avatar.GetComponentInChildren<BallDriving>(true);
             BotDriver bot = driving.gameObject.AddComponent<BotDriver>();
             bot.OnlyInRound = true;
-            bot.Kind = BotPersonality.ForRank(BotPersonality.RankOf(seat, BotSeats()));
+            // Dealt by the host as the session's first CPU driver sits down; the others only hear its name
+            if (dealtBots == null || seatedBots.Count == 0)
+                dealtBots = BotPersonality.NewDeal();
+            bot.Kind = BotPersonality.ForRank(BotPersonality.RankOf(seat, BotSeats()), dealtBots);
             bot.Drive(driving);
 
             DressBot(player, avatar, bot.Kind);
@@ -918,7 +921,9 @@ public class OnlineGame : MonoBehaviour
         }
     }
 
-    // Every CPU driver's seat, seated or waiting (bots take seats in the order they're added: the lowest is the thief)
+    BotKind[] dealtBots; // host: the session's CPU drivers' personalities by rank (BotPersonality.Deal)
+
+    // Every CPU driver's seat, seated or waiting (bots take seats in the order they're added)
     IEnumerable<int> BotSeats()
     {
         foreach (OnlinePlayer bot in botsToSeat)

@@ -566,12 +566,15 @@ namespace DoA.Tests
             Assert.AreSame(p.emotes.transform, props.Crown.transform.parent, "under the ghost");
             Vector3 hold = move.Prop == GhostProp.CrownLeft ? p.emotes.Rig.HandLeft.position : Hands(p.emotes);
             Assert.Less(Vector3.Distance(props.Crown.transform.position, hold), p.emotes.Rig.U, "at the hands");
-            Assert.AreEqual(GhostProps.CROWN_WIDE * GhostProps.CROWN_HELD * p.emotes.Rig.U, props.Crown.bounds.size.x, 0.05f,
+            Assert.AreEqual(GhostProps.CROWN_WIDE * GhostProps.CROWN_HELD * p.emotes.Rig.U,
+                props.Crown.transform.lossyScale.x * 2f * ModeVisuals.CROWN_RADIUS, 0.05f,
                 "its width: bigger in the hands");
 
             Run(p.emotes, move.Length * 0.5f + 0.2f);
             Assert.IsFalse(props.CrownShown, "hidden at the end");
-            SpriteRenderer pooled = props.Crown;
+            Assert.IsNotNull(props.Crown.GetComponent<MeshFilter>().sharedMesh, "the model, not a flat picture");
+            Assert.IsEmpty(props.Crown.GetComponentsInChildren<Collider>(true), "nothing to bump into");
+            MeshRenderer pooled = props.Crown;
 
             // Again: the same crown; Stop hides it
             p.emotes.Play(move, 1f);
