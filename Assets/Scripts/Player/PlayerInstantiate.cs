@@ -222,8 +222,10 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
             return;
         }
 
-        // If player spawn is disabled
-        if(!online && allowPlayerSpawn == false && PlayerCount >= 1)
+        // If player spawn is disabled. Not a player moving down a slot on the title screen (CompactLocalSeats): with two
+        // or more moving, every one after the first was destroyed here and gone from the couch
+        bool rejoining = device != null && rejoinSeats.ContainsKey(device);
+        if(!online && allowPlayerSpawn == false && PlayerCount >= 1 && !rejoining)
         {
 
             Destroy(playerInput.gameObject);

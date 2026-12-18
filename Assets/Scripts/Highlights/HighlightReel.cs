@@ -85,6 +85,14 @@ public class HighlightReel : MonoBehaviour
     Framing framing = new Framing { Rotation = Quaternion.identity };
     double lastNow = double.NaN;
 
+    static HighlightReel playing;
+
+    /// <summary>
+    /// Whether a reel is on screen. The match's own crown, cursed package and light pillars wait meanwhile
+    /// (ModeVisuals): they aren't part of any player, so hiding the players left them standing in the replay
+    /// </summary>
+    public static bool Playing { get { return playing != null && !playing.restored; } }
+
     /// <summary>
     /// Starts playing a reel: the stand-ins are copied from the players, the players hidden, the camera made, and the skip vote opened for
     /// every roster seat (decides: whether this machine decides it, GameAuthority). If anything throws, the half-built
@@ -94,6 +102,7 @@ public class HighlightReel : MonoBehaviour
     {
         GameObject holder = new GameObject("Highlight Reel");
         HighlightReel reel = holder.AddComponent<HighlightReel>();
+        playing = reel;
         try
         {
             reel.list = list;
@@ -227,7 +236,7 @@ public class HighlightReel : MonoBehaviour
         for (int seat = 0; seat < standIns.Length; seat++)
         {
             if (standIns[seat] != null)
-                Pose(standIns[seat], seat, time, cut, Gone(clip, seat, time));
+                Pose(standIns[seat], seat, time, cut, Gone(clip, seat, time), clip.Effect != ReelEffect.Drain || clip.EffectSeat != seat);
         }
         ShowEffect(clip, time);
 
@@ -261,9 +270,12 @@ public class HighlightReel : MonoBehaviour
     }
 
     // A stand-in where its seat was at a time: hidden while the rider was (or with nothing recorded), trailing while boosting
-    void Pose(Actor standIn, int seat, double time, bool cut, bool gone = false)
+    // gone: out in this clip's own blast. dress: its colour follows the recording (not the ghost a Drain clip is about,
+    // whose colour ShowEffect times to the drain)
+    void Pose(Actor standIn, int seat, double time, bool cut, bool gone = false, bool dress = true)
     {
-        bool shown = recording.TryGet(seat, time, out ReelSample sample) && !sample.Flags.Hidden && !gone;
+        // Out of Hot Potato earlier in the round: gone in every later clip too, not sat where it blew up
+        bool shown = recording.TryGet(seat, time, out ReelSample sample) && !sample.Flags.Hidden && !sample.Out && !gone;
         if (standIn.Body.activeSelf != shown)
             standIn.Body.SetActive(shown);
         if (!shown)
@@ -273,6 +285,9 @@ public class HighlightReel : MonoBehaviour
             standIn.WasHidden = true;
             return;
         }
+
+        if (dress)
+            Dress(standIn, seat, sample.Infected);
 
         Transform body = standIn.Body.transform;
         body.SetPositionAndRotation(sample.Pose.ModelPosition, sample.Pose.ModelRotation);
@@ -373,6 +388,20 @@ public class HighlightReel : MonoBehaviour
         Material infected = ModeVisuals.InfectedLook(own);
         if (infected != null)
             Wear(standIn, time >= clip.KeyTime + ModeEffects.DRAINS ? infected : own);
+    }
+
+    // Infection: a ghost caught during the round was copied in its infected look. In clips from before it was caught it
+    // wears its own colour again, and the infected one from then on (only seats the match changed: the rest stay as built)
+    static void Dress(Actor standIn, int seat, bool infected)
+    {
+        if (standIn.Ghost == null)
+            return;
+        Material own = ModeVisuals.ColourBefore(seat);
+        if (own == null)
+            return;
+        Material colour = infected ? ModeVisuals.InfectedLook(own) : own;
+        if (colour != null)
+            Wear(standIn, colour);
     }
 
     static void Wear(Actor standIn, Material colour)

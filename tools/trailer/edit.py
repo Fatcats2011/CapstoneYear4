@@ -83,7 +83,7 @@ FINALE = [
     (2, 'go_street', 0.40, 1.0),
     (2, 'go_deliver', 0.00, 1.1),
     (3, 'podium', 3.40, 0.8),
-    (3, 'podium_close', 5.25, 0.8),
+    (3, 'podium_close', 4.05, 0.8),
 ]
 SWITCH = DROP + sum(cut[0] for cut in BODY) * BEAT
 CARD = SWITCH + sum(cut[0] for cut in FINALE) * BEAT2

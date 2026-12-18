@@ -37,6 +37,7 @@ public class TrailHandler : MonoBehaviour
         SpiritTears.AttachTo(ball); // the walls it boosts through tear open, for everyone else
         ClashRings.Ready(); // the shockwave where two boosting players hit each other, made before the first one
         Handovers.Ready(); // what a pickup and a drop-off look like, too
+        ModeEffects.Ready(); // and a timed mode's blast, drain, crown light and gold strike
     }
 
     /// <summary>

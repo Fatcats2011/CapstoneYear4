@@ -176,6 +176,7 @@ public class HighlightDirector : MonoBehaviour
             return;
 
         Profiler.BeginSample("Highlights.Sample");
+        ModeMatch match = ModeMatch.Current;
         for (int i = 0; i < seats.Count; i++)
         {
             Seat seat = seats[i];
@@ -189,6 +190,8 @@ public class HighlightDirector : MonoBehaviour
                 Pose = ScooterPose.Read(seat.Driving),
                 Flags = seat.Driving.Flags,
                 Carrying = held != null ? (byte)((int)held.Look + 1) : (byte)0,
+                Out = match != null && match.IsOut(seat.Index),
+                Infected = match != null && match.IsInfected(seat.Index),
             });
         }
         Profiler.EndSample();

@@ -12,7 +12,18 @@ public class Rumbler : MonoBehaviour
     Gamepad pad;
 
     /// <summary>This player's pad (null: keyboard, a CPU driver, nobody's here)</summary>
-    public Gamepad Pad { get { return pad; } set { pad = value; } }
+    // A drift's held rumble ends on the pad being left (a hand-over to the keyboard or another pad mid-drift): nothing
+    // else ended it there, and it buzzed on until a pause
+    public Gamepad Pad
+    {
+        get { return pad; }
+        set
+        {
+            if (pad != null && pad != value)
+                Haptics.EndHold(pad);
+            pad = value;
+        }
+    }
 
     /// <summary>Whether this player's pad shakes on this machine</summary>
     internal bool Feels

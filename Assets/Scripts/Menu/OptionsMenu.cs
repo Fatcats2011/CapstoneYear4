@@ -657,8 +657,9 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
 
         undoFullscreen = appliedFullscreen;
         undoSize = appliedSize;
-        undoWidth = current.width;
-        undoHeight = current.height;
+        // No size saved yet (a first run): the window's own size, or Revert would bring the default 1280x720 instead
+        undoWidth = current.width > 0 ? current.width : Screen.width;
+        undoHeight = current.height > 0 ? current.height : Screen.height;
 
         appliedFullscreen = fullscreenSetting.Value;
         appliedSize = resolutionSetting.Value;

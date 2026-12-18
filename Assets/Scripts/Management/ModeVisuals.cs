@@ -187,8 +187,10 @@ public class ModeVisuals : MonoBehaviour
     void LateUpdate()
     {
         ModeMatch match = ModeMatch.Current;
-        bool crownShows = match != null && match.Mode == GameMode.KingsCrown;
-        bool potatoShows = match != null && match.Mode == GameMode.HotPotato && match.PotatoSeat != ModeMatch.NONE;
+        // The highlight reel replays the round with stand-ins: the match's own crown, package and pillars wait until it's over
+        bool reel = HighlightReel.Playing;
+        bool crownShows = !reel && match != null && match.Mode == GameMode.KingsCrown;
+        bool potatoShows = !reel && match != null && match.Mode == GameMode.HotPotato && match.PotatoSeat != ModeMatch.NONE;
 
         if (crownShows)
             ShowCrown(match);
@@ -204,7 +206,7 @@ public class ModeVisuals : MonoBehaviour
                 ModeEffects.Strike(lode.PickupPoint.position, lode);
             shownLode = lode;
         }
-        if (lode != null)
+        if (lode != null && !reel)
         {
             Show(ref beacon, MakeBeacon);
             beacon.transform.position = lode.transform.position + Vector3.up * ModeEffects.PillarDrop();

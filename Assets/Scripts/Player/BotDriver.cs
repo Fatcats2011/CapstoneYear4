@@ -396,6 +396,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
             Forget();
             Target = null;
             DropLine();
+            routeJump = null; // a golden-round jump kept its horn saved near the run-up in a rematch's main round
             corners.Clear();
             line.Clear();
             lateral = 0f;
@@ -2462,7 +2463,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
     {
         if (!ScooterAgent(out int agent))
             return null;
-        if (runTo != null && Time.time < nextRunLook && nextRunLook - Time.time <= RUN_LOOK_EVERY)
+        // Nowhere found counts too: it looked again every frame, twelve paths each time
+        if (Time.time < nextRunLook && nextRunLook - Time.time <= RUN_LOOK_EVERY)
             return runTo;
         nextRunLook = Time.time + RUN_LOOK_EVERY;
         chasers.Clear();

@@ -69,7 +69,8 @@ public class ModeMatch
 
         ModeMatch match = new ModeMatch(mode, players, random ?? new System.Random());
         match.CrownSpot = crownSpot;
-        if (mode == GameMode.Infection)
+        // A player alone has nobody to catch, and a hunter scores nothing: they play the round as a thief instead
+        if (mode == GameMode.Infection && TimedModeRules.Count(players) > 1)
         {
             match.FirstHunter = match.RandomSeat(players);
             match.Infected = match.FirstHunter == NONE ? 0 : 1 << match.FirstHunter;
