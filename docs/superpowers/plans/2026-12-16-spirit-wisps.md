@@ -10,4 +10,4 @@
 - [x] Play test with pictures: on with the boost, hidden from the booster only, seen in the purple view
 - [x] Every ghost colour, beside Hot Potato's flame
 - [x] GDD, TDD, `EDITOR-TODO.md`
-- [ ] Full tests
+- [x] Full tests

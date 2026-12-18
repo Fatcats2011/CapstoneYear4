@@ -64,6 +64,9 @@ public class Clip
     /// <summary>What the key moment was</summary>
     public MomentKind KeyKind;
 
+    /// <summary>The player the key moment happened to: whoever was caught, took the crown or went out (the reel plays the mode's effect on them)</summary>
+    public int KeySeat = -1;
+
     /// <summary>The clip has a steal, and it is the key moment: the reel slows down on it</summary>
     public bool Stolen;
 
@@ -300,6 +303,7 @@ public static class HighlightRules
             // the round clock counts down, so the start is earlier on the clock than the first moment by the lead
             TimeLeftAtStart = moments[first].TimeLeft + (float)(moments[first].Time - start),
             KeyKind = key.Kind,
+            KeySeat = key.Kind == MomentKind.Infected || key.Kind == MomentKind.LastCaught ? key.Other : key.Seat,
             Stolen = KeyRank(key.Kind) > 0,
             HasDropOff = dropOff >= 0,
             DropOff = dropOff >= 0 ? moments[dropOff].DropOff : Vector3.zero,
@@ -404,6 +408,7 @@ public static class HighlightRules
                     open.KeyPlace = c.KeyPlace;
                     open.Caption = c.Caption;
                     open.KeyKind = c.KeyKind;
+                    open.KeySeat = c.KeySeat;
                     open.Stolen = c.Stolen;
                 }
                 if (c.HasDropOff && (openDropOff == null || c.Score > openDropOff.Score))
@@ -419,7 +424,7 @@ public static class HighlightRules
             {
                 Start = c.Start, End = c.End, KeyTime = c.KeyTime, Score = c.Score, Caption = c.Caption,
                 SeatsMask = c.SeatsMask, KeyPlace = c.KeyPlace, TimeLeftAtStart = c.TimeLeftAtStart,
-                KeyKind = c.KeyKind, Stolen = c.Stolen, HasDropOff = c.HasDropOff, DropOff = c.DropOff,
+                KeyKind = c.KeyKind, KeySeat = c.KeySeat, Stolen = c.Stolen, HasDropOff = c.HasDropOff, DropOff = c.DropOff,
             };
             openKey = c;
             openDropOff = c.HasDropOff ? c : null;

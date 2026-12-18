@@ -357,6 +357,20 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void Plan_Gate_IsDrivenThrough_NotJustPast()
+        {
+            // an order 2 m to the right of a straight line, the scooter 2 m left of it: without the gate it goes by too far off
+            var line = Straight(200f);
+            Vector2 gate = new Vector2(2f, 35f);
+            var planner = new BotPlanner { Gate = gate, GateReach = 2.5f };
+            Assert.IsTrue(Plan(planner, At(-2f, 10f, 22f, 0f), line, Corridor(line, RoadHit.Wall, RoadHit.Wall)));
+            float nearest = float.MaxValue;
+            foreach (Vector2 p in Predicted(planner))
+                nearest = Mathf.Min(nearest, (p - gate).magnitude);
+            Assert.LessOrEqual(nearest, 2.7f, "through the gate" + Top(planner));
+        }
+
+        [Test]
         public void Plan_SharpBendAtSpeed_StartsDriftIntoIt()
         {
             // weight-sensitive: whether a drift beats steering round rests on W_END_SPEED, W_HEADING and W_OVERSPEED
@@ -752,6 +766,96 @@ namespace DoA.Tests
             ScooterInput input = planner.Input(0f);
             Assert.AreEqual(0f, input.Accelerate);
             Assert.IsFalse(input.Drift || input.Boost);
+        }
+
+        // A road up a steady slope: a check whose points are 3 m or more off its height reads as water, as the game's does
+        static Func<Vector3, Vector3, RoadHit> Slope(float rise)
+        {
+            return (from, to) => Mathf.Abs(from.y - from.z * rise) > 3f || Mathf.Abs(to.y - to.z * rise) > 3f ? RoadHit.Water : RoadHit.Clear;
+        }
+
+        [Test]
+        public void Plan_OnAHill_DrivesOn_WithHills([Values(0.25f, -0.25f)] float rise)
+        {
+            var line = Straight(200f);
+            for (int i = 0; i < line.Count; i++)
+                line[i] += Vector3.up * (line[i].z * rise);
+            ScooterState s = At(0f, 0f, 20f, 0f);
+            // as it was: every plan that drives on is ruled out, and what is left (if anything) lifts
+            var before = new BotPlanner();
+            if (Plan(before, s, line, Slope(rise)))
+                Assert.AreEqual(0f, before.Input(0f).Accelerate, Top(before));
+            var planner = new BotPlanner { Hills = true };
+            Assert.IsTrue(Plan(planner, s, line, Slope(rise)));
+            Assert.AreEqual(1f, planner.Input(0f).Accelerate, Top(planner));
+        }
+
+        [Test]
+        public void Plan_OnlyCoastingLeft_IsNoPlan_WithHills()
+        {
+            // water 12 m ahead all across an open road: only coasting to a stop survives, and the line runs on past it
+            var line = Straight(200f);
+            Func<Vector3, Vector3, RoadHit> road = (from, to) => to.z > 6f ? RoadHit.Water : RoadHit.Clear;
+            ScooterState s = At(0f, 0f, 7f, 0f);
+            var before = new BotPlanner();
+            bool found = Plan(before, s, line, road);
+            float ends = found ? (before.PathPoint(before.PathSteps) - before.PathPoint(before.PathSteps - 1)).magnitude / BotPlanner.STEP : 0f;
+            var planner = new BotPlanner { Hills = true };
+            Assert.IsFalse(Plan(planner, s, line, road), "before: found " + found + ", ending at " + ends + " m/s" + Top(planner));
+            Assert.IsFalse(planner.HasPlan);
+        }
+
+        [Test]
+        public void Plan_Throttle_FlatOutIsAlwaysAChoice()
+        {
+            // faster than the bend ahead allows: without the trial every plan lifts at once
+            var line = Track(10f, 120f, 8f, 60f, 0f, 0f);
+            var road = Corridor(line, RoadHit.Wall, RoadHit.Wall);
+            ScooterState s = At(0f, 0f, 34f, 0f);
+            var before = new BotPlanner();
+            Plan(before, s, line, road);
+            for (int i = 0; i < before.Candidates; i++)
+                Assert.Less(before.InputOf(i, 0).Accelerate, 1f, "candidate " + i);
+            var planner = new BotPlanner { Throttle = true };
+            Assert.IsTrue(Plan(planner, s, line, road));
+            bool flatOut = false;
+            for (int i = 0; i < planner.Candidates; i++)
+                flatOut |= planner.ShapeOf(i).DriftSide == 0 && !planner.ShapeOf(i).Boost && planner.InputOf(i, 0).Accelerate == 1f;
+            Assert.IsTrue(flatOut, "flat out is there to choose" + Top(planner));
+        }
+
+        [Test]
+        public void Plan_Drifts_DryVergeCosts_WaterStillRulesOut()
+        {
+            // the road ends 1 m left of the line, and the scooter is heading over that edge
+            var line = Straight(200f);
+            ScooterState s = At(0f, 10f, 20f, -20f);
+            var dry = new BotPlanner { Drifts = true };
+            Assert.IsTrue(Plan(dry, s, line, Corridor(line, RoadHit.Verge, RoadHit.Wall, null, 1f)), "over dry ground it drives on");
+            var wet = new BotPlanner { Drifts = true };
+            bool found = Plan(wet, s, line, Corridor(line, RoadHit.Water, RoadHit.Wall, null, 1f));
+            Assert.IsTrue(!found || float.IsNaN(wet.ScoreOf(0)), "over water it does not");
+            Assert.AreEqual(0, CountRuledOut(dry), "nothing ruled out over dry ground");
+            Assert.Greater(CountRuledOut(wet), 0);
+        }
+
+        static int CountRuledOut(BotPlanner planner)
+        {
+            int ruled = 0;
+            for (int i = 0; i < planner.Candidates; i++)
+                if (float.IsNaN(planner.ScoreOf(i)))
+                    ruled++;
+            return ruled;
+        }
+
+        [Test]
+        public void Plan_Drifts_NonePressedNow_TooSlowForTheGame()
+        {
+            var line = Bend(10f, 90f, BotBends.ARC, 60f);
+            var planner = new BotPlanner { Drifts = true };
+            Assert.IsTrue(Plan(planner, At(0f, 0f, 5f, 0f), line, Corridor(line, RoadHit.Wall, RoadHit.Wall)));
+            for (int i = 0; i < planner.Candidates; i++)
+                Assert.IsTrue(planner.ShapeOf(i).DriftSide == 0 || planner.ShapeOf(i).DriftAt > 0f, "candidate " + i);
         }
 
         [Test]

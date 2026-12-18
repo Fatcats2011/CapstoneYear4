@@ -53,5 +53,5 @@
 ## Task 4: look, full tests, documents
 
 - [x] Pictures: level street, kerb, dock edge, beside a house, from a clashing player's camera and a rival's
-- [ ] Full test run
+- [x] Full test run
 - [x] GDD, TDD, `EDITOR-TODO.md`

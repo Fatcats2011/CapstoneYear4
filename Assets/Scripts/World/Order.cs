@@ -88,6 +88,24 @@ public class Order : MonoBehaviour
         orderMeshObject.transform.localScale = new Vector3(size, size, size);
     }
 
+    // While a stand-in flies in its place (Handovers), its package isn't drawn. Nothing else about the order changes
+    private float unseenUntil;
+    private bool Unseen { get { return Time.time < unseenUntil; } }
+
+    /// <summary>Doesn't draw the package for this long, or until it's next sent out, picked up or dropped</summary>
+    internal void HideFor(float seconds)
+    {
+        unseenUntil = Time.time + seconds;
+        if (meshRenderer != null)
+            meshRenderer.enabled = false;
+    }
+
+    /// <summary>The colour of its light: the flame under its beam, its tier's</summary>
+    internal Color LightColour { get { return beacon != null && beacon.Flame != null ? beacon.Flame.sharedMaterial.color : Color.white; } }
+
+    /// <summary>The golden order and the Mother Lode: worth a bigger show</summary>
+    internal bool IsBig { get { return Look == Constants.OrderValue.Golden; } }
+
     // This order's key, the same on every machine (OrderBook): online, an order change names its order by it
     internal int key;
     public int Key { get { return key; } }
@@ -229,7 +247,7 @@ public class Order : MonoBehaviour
 
     private void Update()
     {
-        meshRenderer.enabled = isActive || stealActive;
+        meshRenderer.enabled = (isActive || stealActive) && !Unseen;
         glow.enabled = meshRenderer.enabled;
 
         beacon.gameObject.SetActive(isActive);
@@ -253,7 +271,7 @@ public class Order : MonoBehaviour
         if (arrowRenderers == null)
             arrowRenderers = arrow.GetComponentsInChildren<Renderer>(true);
 
-        bool inHands = GhostProps.InHands(orderMeshObject.transform);
+        bool inHands = Unseen || GhostProps.InHands(orderMeshObject.transform);
         foreach (Renderer part in arrowRenderers)
             if (part != null && part.enabled == inHands)
                 part.enabled = !inHands;
@@ -301,6 +319,7 @@ public class Order : MonoBehaviour
             OrderManager.Instance.AddOrder(this);
         
         isActive = true;
+        unseenUntil = 0f;
         // A cutout's order leaves its hold (online, a replayed steal too)
         stealActive = false;
         arrow.SetActive(false);
@@ -343,6 +362,7 @@ public class Order : MonoBehaviour
     public void Pickup(OrderHandler player)
     {
         playerHolding = player;
+        unseenUntil = 0f;
 
         ResetMesh();
         arrow.SetActive(true);
@@ -435,6 +455,7 @@ public class Order : MonoBehaviour
     public void Drop(Vector3 newPosition, float height)
     {
         canPickup = false;
+        unseenUntil = 0f;
         ResetMesh();
 
         ReturnHome();

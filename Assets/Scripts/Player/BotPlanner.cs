@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>What the road is like along a stretch: clear, against a wall (or a drop that is not water), or into water</summary>
-public enum RoadHit { Clear, Wall, Water }
+/// <summary>What the road is like along a stretch: clear, against a wall (or a drop that is not water), into water, or over dry
+/// ground beside the road with no water near (only checks that allow it say so, BotTrial.Drift)</summary>
+public enum RoadHit { Clear, Wall, Water, Verge }
 
 /// <summary>
 /// One plan's decision: whether and when to drift and on which side, when to let the drift go (on reaching a tier, judged from
@@ -26,6 +27,8 @@ public struct PlanShape
     public float OpeningSteer, OpeningFor;
     /// <summary>Seconds from now the throttle is lifted (to BotPlanner.DRIFT_LIFT in a drift, else off), whatever the bends say</summary>
     public float LiftFor;
+    /// <summary>Never lifts for the bends ahead (BotTrial.Throttle): only LiftFor lifts</summary>
+    public bool FlatOut;
     /// <summary>Press the horn boost now</summary>
     public bool Boost;
 
@@ -57,7 +60,8 @@ public struct PlanShape
 ///                 drift left or right, pressed at 0, 0.3 or 0.6 s, let go at tier 1, 2, 3 or never .. 2 x 3 x 4 = 24
 ///   drifting:     keep it, let go at tier 1, 2 or 3 (those above the tier it has) or never .......... up to 4
 ///   plus the decision carried from last time ................................................................ 1
-/// So 31 not drifting with the horn ready, 10 drifting. The lifts let it slow sooner than the tail's bend-speed rule would
+/// So 31 not drifting with the horn ready, 10 drifting. The lifts let it slow sooner than the tail's bend-speed rule would.
+/// With Throttle the ones that do not drift stay flat out but for the timed lifts, and one more lifts as the bend speeds say
 /// </summary>
 public sealed class BotPlanner
 {
@@ -89,6 +93,11 @@ public sealed class BotPlanner
     public const float W_OFF_LINE = 0.5f;
     /// <summary>Once, for a plan whose path meets a wall</summary>
     public const float WALL_COST = 30f;
+    /// <summary>Per metre driven over a dry verge, and the most a plan is charged for it (Drifts)</summary>
+    public const float W_VERGE = 0.5f, VERGE_MOST = 8f;
+    /// <summary>For keeping the drift it is in, per point since its last tier (Drifts): so a drift that is nearly paid is not let go
+    /// over a small difference</summary>
+    public const float W_KEEP_DRIFT = 0.2f;
     /// <summary>For the carried decision, so it does not flicker between near-equal plans</summary>
     public const float KEEP_BONUS = 1f;
 
@@ -104,6 +113,8 @@ public sealed class BotPlanner
     /// <summary>It aims at the line this far ahead (metres) of the point it is nearest, plus AIM_TIME seconds at its speed, at most
     /// AIM_MOST metres (further, at speed it turns in early and cuts the inside of a bend)</summary>
     public const float AIM_BASE = 4f, AIM_TIME = 0.45f, AIM_MOST = 10f;
+    /// <summary>AIM_MOST with Throttle: looking further along the line at speed it steers less and scrubs less off</summary>
+    public const float AIM_FAR = 15f;
     /// <summary>Degrees between the heading and the heading wanted at which the stick is at full lock</summary>
     public const float LOCK_DEGREES = 25f;
     /// <summary>The ball keeps its sideways speed, so the heading wanted is past the aim by this share of the angle between
@@ -113,6 +124,9 @@ public sealed class BotPlanner
     public const float DRIFT_BAND = 6f;
     /// <summary>The throttle while lifting for a bend in a drift (a drift ends under 0.05); off when not drifting</summary>
     public const float DRIFT_LIFT = 0.3f;
+    /// <summary>A best plan ending slower than this (m/s) with this much line still ahead (metres) only coasts to a stop: every
+    /// plan that drives on was ruled out, so the driver is told there is no plan</summary>
+    public const float CRAWL_SPEED = 5f, CRAWL_ROAD = 20f;
     /// <summary>The opening stick override's length (seconds)</summary>
     public const float OPENING = 0.25f;
 
@@ -120,6 +134,8 @@ public sealed class BotPlanner
     static readonly float[] DRIFT_STARTS = { 0f, 0.3f, 0.6f };
     /// <summary>How long (seconds) the lifting plans lift the throttle for, to slow for a bend sooner than the bend speeds ask</summary>
     static readonly float[] LIFTS = { 0.3f, 0.6f };
+    /// <summary>The same with Throttle: a lift costs more speed than the bend rule thought, so they are short</summary>
+    static readonly float[] SHORT_LIFTS = { 0.15f, 0.3f };
     /// <summary>The fastest a scooter could add speed in a plan (m/s), boosts included: sizes the stretch of line looked at</summary>
     const float WINDOW_SPEED_SPARE = 40f;
     /// <summary>Metres of line looked at beyond the furthest a plan could reach, its aim point included</summary>
@@ -145,9 +161,13 @@ public sealed class BotPlanner
     // bend speed at each point and the turn it is worked out from
     Vector2[] window = new Vector2[64];
     float[] windowArc = new float[64];
+    float[] windowY = new float[64];
     float[] windowBend = new float[64];
     float[] windowTurn = new float[64];
     int windowStart, windowCount, nearestInWindow;
+
+    // How hard the scooter slows with the throttle off: slowFixed + slowDrag x speed, more under 20 m/s (Throttle)
+    float slowFixed, slowDrag;
 
     BotBends bendsFor;
     Func<float, float> speedAtBend;
@@ -189,6 +209,23 @@ public sealed class BotPlanner
     public int WindowCount => windowCount;
     public Vector2 WindowPoint(int k) => window[k];
     public float WindowBendSpeed(int k) => windowBend[k];
+
+    /// <summary>BotTrial.Hills: road checks are made at the line's height where the plan has got to, not all at the ball's, and
+    /// coasting to a stop on open road is no plan</summary>
+    public bool Hills;
+    /// <summary>BotTrial.Throttle: flat out is always a choice, bend limits use the scooter's real slowing, and it aims further
+    /// ahead at speed (AIM_FAR)</summary>
+    public bool Throttle;
+    /// <summary>BotTrial.Drift: dry verges cost rather than rule out, a drift is held to its boost, none starts too slow to last</summary>
+    public bool Drifts;
+
+    /// <summary>A spot the plans should run through (an order, a drop-off) and how near counts (metres); the driver sets it before
+    /// Plan, null for none. A plan that goes past it further off costs MISS_COST: the order would need a second try</summary>
+    public Vector2? Gate;
+    public float GateReach = 2.5f;
+    /// <summary>Once, for a plan that passes the gate without going through it</summary>
+    public const float MISS_COST = 15f;
+    float gateArc = float.NaN;
 
     public bool HasPlan { get; private set; }
     /// <summary>The chosen plan's score</summary>
@@ -254,7 +291,8 @@ public sealed class BotPlanner
 
     /// <summary>
     /// Chooses a plan from the real state. line is the racing line and nearest its point nearest the scooter; lateral moves it
-    /// sideways (metres, positive right) to pass a rival. road(from, to) says what lies between two points at height roadY:
+    /// sideways (metres, positive right) to pass a rival. road(from, to) says what lies between two points, the first at height
+    /// roadY and the rest at the line's height there (all at roadY without Hills):
     /// water rules a plan out, a wall costs WALL_COST. strength (0..1) sets the horizon, the drift plans and the tier it waits
     /// for. False (and HasPlan false) when the line is too short or every plan is ruled out
     /// </summary>
@@ -279,6 +317,8 @@ public sealed class BotPlanner
         float horizon = Mathf.Lerp(HORIZON_LEAST, Mathf.Min(HORIZON, ScooterFit.TRUSTED_HORIZON), strength);
         int steps = Mathf.Max(1, Mathf.RoundToInt(horizon / STEP));
         Horizon = steps * STEP;
+        slowFixed = fit.Friction;
+        slowDrag = tuning.Drag * fit.DragScale;
         BuildWindow(line, nearest, lateral, now.Velocity.magnitude, Horizon);
         int maxTier = MaxTier(strength);
 
@@ -304,8 +344,8 @@ public sealed class BotPlanner
         count = AddFresh(count, now, maxTier, tuning.DriftBoostThreshold);
         Candidates = count;
 
-        int best = -1;
-        float bestScore = float.NegativeInfinity;
+        int best = -1, bestEnd = 0;
+        float bestScore = float.NegativeInfinity, bestSpeed = 0f;
         for (int i = 0; i < count; i++)
         {
             float endSpeed;
@@ -313,6 +353,9 @@ public sealed class BotPlanner
             float score = Roll(i, steps, now, tuning, fit, road, maxTier, roadY, out endSpeed, out endIndex);
             if (!float.IsNaN(score) && carried && i == 0)
                 score += KEEP_BONUS;
+            // past the last tier there is nothing more to earn: holding on would only put off the boost
+            if (Drifts && now.DriftSide != 0 && shapes[i].DriftSide == now.DriftSide && ScooterModel.Tier(now.DriftPoints, tuning.DriftBoostThreshold) < 3)
+                score += W_KEEP_DRIFT * (now.DriftPoints - ScooterModel.Tier(now.DriftPoints, tuning.DriftBoostThreshold) * tuning.DriftBoostThreshold);
             if (Explain)
                 terms[i].Overspeed = float.IsNaN(score) ? 0f : -W_OVERSPEED * Mathf.Max(0f, endSpeed - BendSpeedAt(endIndex));
             // ending too fast only costs: a plan already no better than the best so far needs no bend speed
@@ -323,10 +366,14 @@ public sealed class BotPlanner
             {
                 bestScore = score;
                 best = i;
+                bestSpeed = endSpeed;
+                bestEnd = endIndex;
             }
         }
 
-        if (best < 0)
+        bool crawls = Hills && best >= 0 && bestSpeed < CRAWL_SPEED
+            && windowArc[windowCount - 1] - windowArc[bestEnd - windowStart] > CRAWL_ROAD;
+        if (best < 0 || crawls)
         {
             Drop();
             return false;
@@ -349,11 +396,19 @@ public sealed class BotPlanner
         shapes[count++] = Decision(0, 0f, 0, 0f, 0f);
         shapes[count++] = Decision(0, 0f, 0, -1f, OPENING);
         shapes[count++] = Decision(0, 0f, 0, 1f, OPENING);
-        for (int l = 0; l < LIFTS.Length; l++)
+        float[] lifts = Throttle ? SHORT_LIFTS : LIFTS;
+        for (int l = 0; l < lifts.Length; l++)
         {
             PlanShape lift = Decision(0, 0f, 0, 0f, 0f);
-            lift.LiftFor = LIFTS[l];
+            lift.LiftFor = lifts[l];
             shapes[count++] = lift;
+        }
+        // (with no bend in reach it would be the first one again)
+        if (Throttle && !float.IsPositiveInfinity(windowBend[nearestInWindow]))
+        {
+            PlanShape eased = Decision(0, 0f, 0, 0f, 0f);
+            eased.FlatOut = false;
+            shapes[count++] = eased;
         }
 
         if (side == 0)
@@ -365,9 +420,11 @@ public sealed class BotPlanner
                 boost.Boost = true;
                 shapes[count++] = boost;
             }
+            // under the game's least speed a drift pressed now would be dropped at once (Drifts)
+            bool tooSlow = Drifts && now.Velocity.magnitude < ScooterModel.DRIFT_MIN_SPEED;
             if (maxTier > 0)
                 for (int d = -1; d <= 1; d += 2)
-                    for (int a = 0; a < DRIFT_STARTS.Length; a++)
+                    for (int a = tooSlow ? 1 : 0; a < DRIFT_STARTS.Length; a++)
                     {
                         for (int tier = 1; tier <= maxTier; tier++)
                             shapes[count++] = Decision(d, DRIFT_STARTS[a], tier, 0f, 0f);
@@ -385,9 +442,9 @@ public sealed class BotPlanner
         return count;
     }
 
-    static PlanShape Decision(int side, float at, int releaseTier, float opening, float openingFor)
+    PlanShape Decision(int side, float at, int releaseTier, float opening, float openingFor)
     {
-        return new PlanShape { DriftSide = side, DriftAt = at, ReleaseTier = releaseTier, OpeningSteer = opening, OpeningFor = openingFor };
+        return new PlanShape { DriftSide = side, DriftAt = at, ReleaseTier = releaseTier, OpeningSteer = opening, OpeningFor = openingFor, FlatOut = Throttle && side == 0 };
     }
 
     // Rolls plan i, its decision then the tail, and scores it, all but the cost of ending too fast for the bends ahead (the
@@ -402,7 +459,9 @@ public sealed class BotPlanner
         paths[row] = s.Position;
         Vector2 checkedTo = s.Position;
         float nextCheck = ROAD_CHECK_EVERY;
+        float checkedY = roadY;
         float travelled = 0f;
+        float verge = 0f;
         bool wall = false, released = false, letGo = false;
         int hint = nearestInWindow;
         endSpeed = 0f;
@@ -435,7 +494,8 @@ public sealed class BotPlanner
             float tEnd = (k + 1) * STEP;
             if (tEnd >= nextCheck - 0.001f || k == steps - 1)
             {
-                RoadHit hit = Check(road, checkedTo, s.Position, s.Velocity, tEnd, released, roadY, ref hint);
+                float fromY = checkedY;
+                RoadHit hit = Check(road, checkedTo, s.Position, s.Velocity, tEnd, released, ref checkedY, ref hint);
                 if (hit == RoadHit.Water)
                 {
                     if (Explain)
@@ -443,13 +503,15 @@ public sealed class BotPlanner
                         terms[i].RuledAt = k + 1;
                         terms[i].RuledWide = explainWide;
                         terms[i].RuledByWater = explainWater;
-                        terms[i].RuledBare = road(Ground(checkedTo, roadY), Ground(s.Position, roadY));
+                        terms[i].RuledBare = road(Ground(checkedTo, fromY), Ground(s.Position, checkedY));
                     }
                     return float.NaN;
                 }
                 if (Explain && hit == RoadHit.Wall && terms[i].WallAt < 0)
                     terms[i].WallAt = k + 1;
                 wall |= hit == RoadHit.Wall;
+                if (hit == RoadHit.Verge)
+                    verge += (s.Position - checkedTo).magnitude;
                 checkedTo = s.Position;
                 nextCheck += ROAD_CHECK_EVERY;
             }
@@ -460,7 +522,8 @@ public sealed class BotPlanner
         {
             Vector2 on = s.Position + s.Velocity.normalized * (BOOST_CLEAR - travelled);
             RoadChecks++;
-            if (road(Ground(s.Position, roadY), Ground(on, roadY)) == RoadHit.Water)
+            RoadHit far = road(Ground(s.Position, checkedY), Ground(on, checkedY));
+            if (far == RoadHit.Water || far == RoadHit.Verge)
             {
                 if (Explain)
                     terms[i].RuledAt = steps;
@@ -480,6 +543,10 @@ public sealed class BotPlanner
         score -= W_OFF_LINE * Mathf.Max(0f, off - OFF_LINE_FREE);
         if (wall)
             score -= WALL_COST;
+        score -= Mathf.Min(W_VERGE * verge, VERGE_MOST);
+
+        if (arc > gateArc && MissesGate(row, steps)) // gateArc is NaN without a gate ahead: never
+            score -= MISS_COST;
         if (Explain)
         {
             terms[i].Progress = arc;
@@ -493,6 +560,20 @@ public sealed class BotPlanner
         return score;
     }
 
+    // Whether the path rolled into this row never comes within GateReach of the gate
+    bool MissesGate(int row, int steps)
+    {
+        for (int k = 0; k < steps; k++)
+        {
+            Vector2 a = paths[row + k], ab = paths[row + k + 1] - a;
+            float length2 = ab.sqrMagnitude;
+            float u = length2 > 1e-8f ? Mathf.Clamp01(Vector2.Dot(Gate.Value - a, ab) / length2) : 0f;
+            if ((a + ab * u - Gate.Value).sqrMagnitude <= GateReach * GateReach)
+                return false;
+        }
+        return true;
+    }
+
     // What the plan asks for t seconds in, from the state it has rolled to: the decision's drift button, opening and horn, and
     // the tail's stick and throttle. letGo turns true (and stays) once the planned drift is let go or has ended
     ScooterInput Tail(in ScooterState s, in PlanShape plan, float t, in ScooterTuning tuning, ref int hint, ref bool letGo)
@@ -502,7 +583,7 @@ public sealed class BotPlanner
         int index;
         Vector2 tangent;
         Project(s.Position, ref hint, out arc, out off, out index, out tangent);
-        Vector2 aim = PointAt(arc + Mathf.Min(AIM_BASE + AIM_TIME * speed, AIM_MOST), hint) - s.Position;
+        Vector2 aim = PointAt(arc + Mathf.Min(AIM_BASE + AIM_TIME * speed, Throttle ? AIM_FAR : AIM_MOST), hint) - s.Position;
 
         // the heading wanted: at the aim, and past it by the angle the slide is off it, to swing the sliding ball round
         float aimAngle = aim.sqrMagnitude > 1e-4f ? Angle(aim) : Angle(tangent);
@@ -537,16 +618,17 @@ public sealed class BotPlanner
 
         // full throttle, lifted while faster than the bends ahead of where it has got to allow; never the brake
         float accelerate = 1f;
-        if (t < plan.LiftFor || speed > BendSpeedAt(index))
+        if (t < plan.LiftFor || (!plan.FlatOut && speed > BendSpeedAt(index)))
             accelerate = s.DriftSide != 0 && drift ? DRIFT_LIFT : 0f;
 
         return new ScooterInput { Steer = steer, Accelerate = accelerate, Drift = drift, Boost = plan.Boost && t < STEP };
     }
 
     // The road check from the last checked point to this one, the end widened away from the line by the model's error by
-    // then: its median error, or for water after a drift release (the boost's landing is less sure) its release error
+    // then: its median error, or for water after a drift release (the boost's landing is less sure) its release error.
+    // checkedY is the height of the last checked point, then of this one
     RoadHit Check(Func<Vector3, Vector3, RoadHit> road, Vector2 from, Vector2 to, Vector2 velocity, float t, bool released,
-                  float roadY, ref int hint)
+                  ref float checkedY, ref int hint)
     {
         float arc, off;
         int index;
@@ -562,7 +644,10 @@ public sealed class BotPlanner
             outward = Vector2.Dot(velocity, right) >= 0f ? right : -right;
         }
 
-        Vector3 start = Ground(from, roadY);
+        Vector3 start = Ground(from, checkedY);
+        if (Hills)
+            checkedY = HeightAt(arc, hint);
+        float roadY = checkedY;
         Vector3 end = Ground(to + outward * Margin(t, false), roadY);
         RoadChecks++;
         explainWide = false;
@@ -570,7 +655,7 @@ public sealed class BotPlanner
         {
             RoadHit hit = road(start, end);
             explainWater = ExplainLastWater;
-            return hit;
+            return hit == RoadHit.Verge ? OnVerge(road, start, to, roadY) : hit;
         }
 
         RoadHit wide = road(start, Ground(to + outward * Margin(t, true), roadY));
@@ -579,11 +664,21 @@ public sealed class BotPlanner
             explainWater = ExplainLastWater;
             explainWide = wide == RoadHit.Water && road(start, end) != RoadHit.Water;
         }
+        if (wide == RoadHit.Verge)
+            return OnVerge(road, start, to, roadY);
         if (wide != RoadHit.Wall)
             return wide;
         // the wider margin is for water only: a wall is judged at the median margin
         RoadChecks++;
-        return road(start, end);
+        RoadHit narrow = road(start, end);
+        return narrow == RoadHit.Verge ? OnVerge(road, start, to, roadY) : narrow;
+    }
+
+    // A widened check met a dry verge: whether the plan itself goes over it, not just its margin
+    RoadHit OnVerge(Func<Vector3, Vector3, RoadHit> road, Vector3 start, Vector2 to, float y)
+    {
+        RoadChecks++;
+        return road(start, Ground(to, y));
     }
 
     /// <summary>
@@ -633,6 +728,7 @@ public sealed class BotPlanner
             if (i == nearest)
                 arcAtNearest = arc;
             window[n] = p;
+            windowY[n] = line[i].y;
             windowArc[n] = arc;
             previous = p;
             n++;
@@ -642,6 +738,25 @@ public sealed class BotPlanner
         windowCount = n;
         for (int k = 0; k < n; k++)
             windowArc[k] -= arcAtNearest;
+        gateArc = float.NaN;
+        if (Gate != null)
+        {
+            // where on the line the gate is: its first point within reach's nearest, if still ahead
+            float nearestGate = (GateReach + 2f) * (GateReach + 2f);
+            for (int k = nearestInWindow; k < n; k++)
+            {
+                float d = (window[k] - Gate.Value).sqrMagnitude;
+                if (d < nearestGate)
+                {
+                    nearestGate = d;
+                    gateArc = windowArc[k];
+                }
+                else if (!float.IsNaN(gateArc))
+                    break;
+            }
+            if (gateArc <= 0f)
+                gateArc = float.NaN;
+        }
         BuildBendSpeeds();
     }
 
@@ -649,6 +764,7 @@ public sealed class BotPlanner
     {
         Array.Resize(ref window, window.Length * 2);
         Array.Resize(ref windowArc, windowArc.Length * 2);
+        Array.Resize(ref windowY, windowY.Length * 2);
         Array.Resize(ref windowBend, windowBend.Length * 2);
         Array.Resize(ref windowTurn, windowTurn.Length * 2);
     }
@@ -700,6 +816,15 @@ public sealed class BotPlanner
         return length > 1e-6f ? Vector2.Lerp(window[k], window[k + 1], (arc - windowArc[k]) / length) : window[k + 1];
     }
 
+    // The line's height at this arc length, on segment k
+    float HeightAt(float arc, int k)
+    {
+        if (k + 1 >= windowCount)
+            return windowY[windowCount - 1];
+        float length = windowArc[k + 1] - windowArc[k];
+        return length > 1e-6f ? Mathf.Lerp(windowY[k], windowY[k + 1], (arc - windowArc[k]) / length) : windowY[k];
+    }
+
     // The fastest (m/s) the bends ahead of this line point allow, from the window's own bend speeds; past the window, none
     float BendSpeedAt(int index)
     {
@@ -733,6 +858,16 @@ public sealed class BotPlanner
         float least = float.PositiveInfinity;
         for (int k = windowCount - 1; k >= 0; k--)
         {
+            if (Throttle)
+            {
+                // least is the speed itself here, worked back a segment at a time with the real slowing
+                if (k + 1 < windowCount && !float.IsPositiveInfinity(least))
+                    least += Slowing(least) / Mathf.Max(least, 1f) * (windowArc[k + 1] - windowArc[k]);
+                if (windowTurn[k] > BotBrain.GENTLE_TURN)
+                    least = Mathf.Min(least, speedAtBend(windowTurn[k]));
+                windowBend[k] = least;
+                continue;
+            }
             if (windowTurn[k] > BotBrain.GENTLE_TURN)
             {
                 float at = speedAtBend(windowTurn[k]);
@@ -740,6 +875,12 @@ public sealed class BotPlanner
             }
             windowBend[k] = float.IsPositiveInfinity(least) ? least : Mathf.Sqrt(Mathf.Max(0f, least - 2f * BotBrain.SLOWING * windowArc[k]));
         }
+    }
+
+    // How hard (m/s2) the scooter slows at this speed with the throttle off, as ScooterModel's friction and drag do
+    float Slowing(float speed)
+    {
+        return slowFixed + slowDrag * speed * (1f + Mathf.Clamp01(1f - speed / 20f));
     }
 
     // How far (metres) the position is from the carried plan's predicted path, and how far along it (seconds) it is

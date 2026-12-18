@@ -39,6 +39,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
     const float WATER_LEAST_LOOK = 6f; // however slow, it watches this far ahead for water (metres): bots crawled off the river bank
     const float EDGE_BACK_IN = 8f;    // how far along and in from an edge it heads, in metres
     const int GIVE_UP_AFTER = 2;      // stuck this many times running, it chooses again
+    const float ROAM_FAR = 50f;       // and one this much further off is worth half as much to be near
     const float ROAM_NEAR = 15f;      // with nothing to do, a rival this close is close enough
     const float OVERRUN = 15f;        // road ending this far past its target counts as an edge to stop short of, in metres
     const float TARGET_TURN = 120f;   // it brakes for such a target as for a corner this sharp
@@ -57,6 +58,14 @@ public class BotDriver : MonoBehaviour, IDriveInput
     const float BOOST_WATER_CLEAR = 70f; // it boosts at no water this near ahead: a boost carries it 40 m and then it can't stop (metres)
     const float BACK_REST = 2f;       // after backing round it drives on for this long before it may again (seconds)
     const float TARGET_HANDOVER = 5f; // within this (m/s) of the speed its target allows, the old block drives, to slow for it
+    const float HILL_SNAP = 5f;       // a road check's point off the NavMesh looks this far above and below too: the line cuts over humps (metres)
+    const float VERGE_REACH = 3f;     // a plan may leave the road over dry ground by this much (metres)...
+    const float VERGE_CLEAR = 10f, VERGE_SIDE = 8f; // ...with no water this near past it and to the far side of it
+    const float VERGE_DROP = 1f;      // ground further below the road than this is a bank down to water, not a verge (metres)
+    const float VERGE_LONGEST = 15f;  // the longest stretch judged for one (metres): longer, off the road is off the road
+    const float VERGE_ROOM = 0.5f;    // and nothing standing this near to the way across it
+    const float VERGE_STEP = 2f;      // looked for this often
+    const float DELIVERED_WITHIN = 10f; // a package gone this near its drop-off was delivered, not stolen (metres)
     const float STOP_LOOK = 2f;       // a wall stops the scooter at an edge if something stands this near past it (metres)
     const float STOP_HEIGHT = 0.6f;   // looked for at about the ball's height above the road (metres)
     const float STOP_INSIDE = 0.5f;   // from this far inside the edge (metres)
@@ -70,7 +79,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
     Rigidbody ballBody;
     readonly Dictionary<Order, float> barredOrders = new Dictionary<Order, float>(); // until when
     OrderHandler handler;
-    readonly BotStuck stuck = new BotStuck();
+    BotStuck stuck = new BotStuck();
     readonly BotChase chase = new BotChase();
     readonly List<BotOption> options = new List<BotOption>();
     // The free orders' spots, and where each one's option is in options (Choose's contest check)
@@ -84,13 +93,61 @@ public class BotDriver : MonoBehaviour, IDriveInput
     readonly List<Component> targets = new List<Component>();     // each option's order, or its victim's OrderHandler
     readonly List<Transform> victimBalls = new List<Transform>(); // a steal's victim's scooter (null for an order)
     readonly List<Vector3> threats = new List<Vector3>();
+    BotSituation situation;           // its own state as it last chose
     Component chosen;                 // the order or victim it's going for, else null: deliver, or nothing to do
     Transform victimBall;
     int victimSeat = -1;
+    bool intercept, golden;           // the trials its seat plays with, with hills
+    // The golden round (BotGoldenTactics)
+    const float GOLDEN_LOOK_EVERY = 0.25f; // how often it looks at who is where on the course, in seconds
+    const float GOLDEN_LEAD = 10f;    // the furthest ahead it meets the golden carrier, in seconds: there is one way to go
+    const float EASE_ON = 60f;        // easing ahead of the carrier, it aims this far along the course (metres)
+    const float WAIT_PAST = 45f, WAIT_NEAR = 12f; // it waits this far past the first jump's landing, within this of it (metres)
+    const float SECOND_JUMP_SPEED = 36f; // without a horn ready, it takes the second jump only this fast (m/s)
+    const float JUMP_SAVE_HORN = 100f; // this near a jump's run-up it keeps its horn for it (metres)
+    const float FLIGHT = 4f;          // the longest it is taken to be in the air after a lip (seconds)
+    static BotCourse course;          // worked out by whichever bot gets there first, and the round (its DrivingFrom) it is for
+    static float courseFor = float.NaN, landingArc;
+    GoldenRole role;
+    Vector3? goldenSpot;
+    float sinceGoldenLook, easeSpeed, jumpUntil;
+    BotJump? routeJump;               // the jump on its way to its target, if any
+    readonly NavMeshPath[] legs = new NavMeshPath[2];
+    readonly List<Vector3> firstLeg = new List<Vector3>();
+    // Chasing (BotIntercept): the way its victim is expected to go, how fast, and where on it they meet
+    const float LOOK_EVERY = 0.2f;    // how often it works that out, in seconds
+    const float CHASE_REPATH = 0.2f;  // and asks for a fresh path to it: the old one still leads along the victim's way
+    const float CROSSING = 60f;       // meeting its victim's way at more than this (degrees), it goes straight over it...
+    const float CROSSING_ROOM = 25f;  // ...with this much road there (metres), else it turns along it
+    const float SIDE_NEAR = 30f, SIDE_MOST = 4f; // this near it, it moves across its line to the victim's side of the road, by this much (metres)
+    const float STRIKE_FOLLOW = 0.25f; // it steers at its victim this long past when the hit was due (seconds)
+    const float STRIKE_WATER = 45f;   // it strikes with no water this near ahead (metres)
+    readonly List<Vector3> victimRoute = new List<Vector3>(), victimNext = new List<Vector3>();
+    NavMeshPath victimPath;
+    float sinceVictimLook, victimSpeed, meetIn, strikeSeen, strikeError, strikeAt, strikeUntil;
+    bool strikePending;               // a strike is on, waiting for its drift to end
+    Transform lookedAt;
+    Rigidbody victimBody;
+    Vector3 meetAt;
     float chaseLimit;
     int chosenWorth;                  // what it chose was worth, and how far away it was (BotStats)
     float chosenDistance;
     int heldBefore;
+    // The trials its seat plays with (BotLab), read when its seat is known
+    int trialSeat = -2;
+    bool guards, picks, packs;
+    readonly BotShield shield = new BotShield();
+    float bankUntil;                  // it stole something: until then (Time.time) it goes nowhere but to the drop-off
+    // The other seats' scooters, looked up every REPATH_EVERY (Rivals)
+    struct Rival
+    {
+        public int Seat;
+        public OrderHandler Handler;
+        public BallDriving Ball;
+        public Rigidbody Body;
+    }
+    readonly List<Rival> rivals = new List<Rival>();
+    float nextRivals;
     bool inRound;
     float sinceChoice = REPATH_EVERY;
     readonly List<Vector3> corners = new List<Vector3>();
@@ -146,6 +203,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
     static int nextBendTable;
 
     readonly BotPlanner planner = new BotPlanner();
+    bool hills, drifts;               // the trials its seat plays with (BotLab), read as it plans
     Func<Vector3, Vector3, RoadHit> roadCheck; // made once: the planner calls it about 150 times a plan
     bool plannerStarted;
     float sincePlan;
@@ -191,9 +249,29 @@ public class BotDriver : MonoBehaviour, IDriveInput
     /// <summary>The scooter as the model sees it now (tests)</summary>
     internal ScooterState ModelStateNow => ModelState(driving.Tuning());
     /// <summary>The planner's road check (tests)</summary>
-    internal RoadHit RoadCheck(Vector3 from, Vector3 to) => Road(from, to);
+    internal RoadHit RoadCheck(Vector3 from, Vector3 to)
+    {
+        ReadTrials();
+        return Road(from, to);
+    }
     /// <summary>A road check in place of the NavMesh one (tests: every plan ruled out); null for the real one</summary>
     internal Func<Vector3, Vector3, RoadHit> RoadForTests;
+
+    // The bot trials its seat plays with (BotLab), read as each round starts
+    bool lineTrial;
+
+    // The Line trial: a line kept while it still serves, carried on through the target to the next likely goal
+    const float NEXT_GOAL_WITHIN = 150f;  // it looks for the goal after this one from this near its target (metres)
+    const float PASSED_REPATH = 0.15f;    // past the end of its line with the target still there: a new one this soon (seconds)
+    const float CRAWL = 8f;               // slower than this (m/s) the planner never coasts
+    const float ARRIVES_AT = 20f;         // the speed it is taken to pass its target at, for the way on (m/s)
+    BotRoute route = new BotRoute(), onward = new BotRoute();
+    readonly List<Vector3> allCorners = new List<Vector3>(), allLine = new List<Vector3>();
+    readonly List<Vector3> beyond = new List<Vector3>(); // the line on from the target, its first point the target's; empty without one
+    readonly List<int> cornerAt = new List<int>();       // where on the line each corner is
+    Vector3? nextGoal;
+    bool keptLine;                    // its line is one of these, not FindPath's
+    bool roaming;                     // nothing to do: its target is a rival's scooter, which moves
 
     /// <summary>Whether it boosts at all (tests, and a bot level that never does)</summary>
     internal bool UsesBoost = true;
@@ -224,6 +302,9 @@ public class BotDriver : MonoBehaviour, IDriveInput
     /// <summary>Who it's chasing to steal from now, else null (tests)</summary>
     public OrderHandler Victim { get; private set; }
 
+    /// <summary>The seat it's chasing now, to steal from or in a game mode, else -1 (MatchRecorder)</summary>
+    internal int ChaseSeat => victimBall != null ? victimSeat : -1;
+
     /// <summary>Where it's heading now (tests, gizmos); null with nothing to do</summary>
     public Vector3? Target { get; private set; }
 
@@ -242,6 +323,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
     /// <summary>Its racing line and the point on it nearest the scooter (-1 with none); tests</summary>
     internal IReadOnlyList<Vector3> Line => line;
     internal int LineNearest => nearest;
+    /// <summary>The line the planner drives: on through the target towards the next goal when it knows one; tests</summary>
+    internal IReadOnlyList<Vector3> PlannerLine => OnLastLeg || beyond.Count > 0 ? RunOn() : line;
     internal int Corners => corners.Count;
 
     /// <summary>Its path, for tests and the log: complete or partial, the corners, which one it's steering at</summary>
@@ -312,6 +395,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
             }
             Forget();
             Target = null;
+            DropLine();
             corners.Clear();
             line.Clear();
             lateral = 0f;
@@ -338,6 +422,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
                 clearedFor = PlayerInstantiate.DrivingFrom;
                 BotClaims.Clear();
             }
+            ReadTrials();
+            stuck = new BotStuck(); // it may have pushed at its frozen scooter since the cutscene
         }
         inRound = true;
 
@@ -346,10 +432,17 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if (held > heldBefore)
         {
             if (Victim != null)
+            {
                 Stats.Stole();
+                bankUntil = Time.time + BANK_SECONDS;
+            }
             else
                 Stats.PickedUp(chosenWorth, chosenDistance);
         }
+        // Delivered (it's at its target): what next, at once; it made for the nearest rival until the next look. Robbed, it
+        // takes its usual moment, or two bots trade one package back and forth, doubling it each time
+        else if (lineTrial && held < heldBefore && Victim == null && Target != null && Flat(Target.Value - driving.transform.position) < DELIVERED_WITHIN)
+            sinceChoice = REPATH_EVERY;
         heldBefore = held;
 
         Vector3 position = driving.transform.position;
@@ -363,11 +456,13 @@ public class BotDriver : MonoBehaviour, IDriveInput
         lastPosition = position;
         hasLastPosition = true;
         sinceUpset += dt;
+        ReadTrials();
         Target = PickTarget(position, dt);
         BotProfile profile = BotPersonality.For(Kind);
 
         if (Target == null)
         {
+            DropLine();
             corners.Clear();
             line.Clear();
             lateral = 0f;
@@ -378,23 +473,35 @@ public class BotDriver : MonoBehaviour, IDriveInput
         }
 
         sincePath += dt;
-        if (sincePath >= REPATH_EVERY || (Target.Value - pathTarget).sqrMagnitude > RETARGET * RETARGET)
+        bool leading = intercept && victimBall != null;
+        // Not in the air off a jump: the nearest road may still be the one it left
+        bool flying = routeJump != null && !driving.Grounded && Time.time < jumpUntil;
+        // The golden round's way goes over its jumps, which a kept line knows nothing of
+        if (lineTrial && victimBall == null && ModeMatch.Current == null && !roaming && !(golden && GoldenRound()))
+            KeepLine(position, Velocity(), Target.Value);
+        else if (!flying && (sincePath >= (leading ? CHASE_REPATH : REPATH_EVERY) || (!leading && (Target.Value - pathTarget).sqrMagnitude > RETARGET * RETARGET)))
         {
             sincePath = 0f;
             pathTarget = Target.Value;
             FindPath(position, Target.Value);
+            if (leading)
+                RunOnVictim();
         }
         corner = BotBrain.NextCorner(position, corners, corner);
         // A corner counts as reached from a few metres off, and paths hug the road's edge. If the straight line on to the
         // next one leaves the road (off a bridge, over the water), it isn't past the one it nearly reached yet
-        if (corner > 1 && ScooterAgent(out int roadAgent) && NavMesh.SamplePosition(position, out NavMeshHit onRoad, EDGE_SNAP, Filter(roadAgent))
+        // A kept line knows which corners are behind it
+        if (keptLine)
+            corner = CornerAhead(position);
+        else if (corner > 1 && ScooterAgent(out int roadAgent) && NavMesh.SamplePosition(position, out NavMeshHit onRoad, EDGE_SNAP, Filter(roadAgent))
             && NavMesh.Raycast(onRoad.position, corners[corner], out NavMeshHit _, Filter(roadAgent)))
             corner--;
         // A complete path's last corner is the target pulled onto the NavMesh: the order itself is the better aim. A
         // partial path ends where the NavMesh does, nearest the target, so that's where it goes
-        // A rival or a place to run to isn't: straight at it can mean straight over the water
+        // A rival or a place to run to isn't: straight at it can mean straight over the water. The crown on the road is: bots
+        // lifted off 15 m short of it, stopped, backed up and tried again, whole matches long (bench, 2026-12-17)
         bool last = corner >= 0 && corner == corners.Count - 1 && path.status == NavMeshPathStatus.PathComplete
-            && victimBall == null && ModeMatch.Current == null;
+            && victimBall == null && (ModeMatch.Current == null || toCrown);
 
         Vector3 velocity = Velocity();
         float speed = new Vector2(velocity.x, velocity.z).magnitude;
@@ -402,7 +509,10 @@ public class BotDriver : MonoBehaviour, IDriveInput
         // Along its racing line: a point ahead on it, further the faster it goes and the better it drives
         bool onLine = corner >= 0 && !last && nearest >= 0;
         Aim = onLine ? LineAim(position, BotLine.LookDistance(speed, DriveSkill)) : Target.Value;
-        if (profile.Dodges && handler != null && handler.HeldCount > 0)
+        bool shielding = Threatened(position, velocity, profile, dt);
+        if (shield.Awake)
+            Aim += Vector3.ClampMagnitude(BotTactics.Dodge(position, Aim, threats) - Aim, DODGE_MOST);
+        else if (!guards && profile.Dodges && handler != null && handler.HeldCount > 0)
             Aim += Vector3.ClampMagnitude(BotTactics.Dodge(position, Aim, BoostingRivals()) - Aim, DODGE_MOST);
 
         // Off the road with no path (thrown clear, a respawn): back to the nearest road before anything else
@@ -422,15 +532,23 @@ public class BotDriver : MonoBehaviour, IDriveInput
 
         // The golden round's gaps: the road stops at a lip with more road across from it. Lined up on the landing, flat out
         // and boosting off the lip, without the water caution that braked bots to a crawl there (playtest, 2026-11-25)
-        bool jumping = JumpAhead(position, out Vector3 landing);
+        bool jumping = golden && GoldenRound() ? OnRouteJump(position, out Vector3 landing) || (routeJump == null && JumpAhead(position, out landing)) : JumpAhead(position, out landing);
         if (jumping)
             Aim = landing;
 
         // About to leave the road (water, a wall): off the pedals and turning back on to it
+        // A boost into its victim is steered at where the victim will be, as a person would
+        bool striking = leading && (driving.Boosting || strikePending) && Time.time < strikeUntil && !jumping;
+        if (striking)
+            Aim = victimBall.position + VictimVelocity(victimBall.position) * Mathf.Clamp(strikeAt - Time.time, 0f, 1f);
         bool edgeAhead = false, water = false;
         Vector3 awayFromEdge = position;
         if (!jumping)
             edgeAhead = EdgeAhead(position, velocity, speed, out awayFromEdge, out water);
+        if (striking && edgeAhead && !water)
+            edgeAhead = false; // a boost goes through walls
+        if (striking && edgeAhead)
+            striking = false;
         if (edgeAhead)
             Aim = awayFromEdge;
 
@@ -440,6 +558,11 @@ public class BotDriver : MonoBehaviour, IDriveInput
         {
             RivalsToPass(dt);
             wanted = BotLine.Avoid(position, driving.transform.forward, speed, rivalPositions);
+            if (leading && wanted == 0f && Flat(victimBall.position - position) < SIDE_NEAR)
+                wanted = Mathf.Clamp(BotIntercept.SideOf(line, nearest, victimBall.position), -SIDE_MOST, SIDE_MOST);
+            // A rival coming at it: over to the other side of the road
+            if (shield.Awake && threats.Count > 0)
+                wanted = Vector3.Dot(threats[0] - position, driving.transform.right) >= 0f ? -DODGE_SIDE : DODGE_SIDE;
         }
         lateral = BotLine.Offset(lateral, wanted, dt);
 
@@ -450,7 +573,12 @@ public class BotDriver : MonoBehaviour, IDriveInput
         // it allows comes within TARGET_HANDOVER of the speed: the old block, which slows for it, drives; the planner knows
         // nothing of the target. (Whenever TargetLimit is finite at all was tried first: the planner then drove 16% of a
         // minute's frames, as the limit is finite for most of the way to most targets; Task 6 fix round 1)
-        float targetLimit = TargetLimit(position);
+        // A line that carries on through the target bends on the road past it, and a victim on the move is driven through:
+        // nothing to slow for
+        float targetLimit = beyond.Count > 0 || (leading && victimSpeed > BotIntercept.STANDING) ? float.PositiveInfinity : TargetLimit(position);
+        // Just ahead of the golden carrier it holds back for it, whatever it's heading for
+        if (role == GoldenRole.Ease && golden && GoldenRound() && victimBall == null && chosen == null)
+            targetLimit = Mathf.Min(targetLimit, easeSpeed);
         TargetSpeedLimit = targetLimit;
         bool forTarget = UsePlanner && targetLimit <= speed + TARGET_HANDOVER;
         if (forTarget && !SlowingForTarget)
@@ -460,7 +588,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         // it too, along its line carried on straight past the target, so it drives through the target rather than easing
         // off for the line's end. A bank-side target's last leg stays the old block's
         bool lastLeg = UsePlanner && last && nearest >= 0 && float.IsPositiveInfinity(targetLimit);
-        if (lastLeg != OnLastLeg)
+        if (lastLeg != OnLastLeg && beyond.Count == 0)
             planner.Drop();
         OnLastLeg = lastLeg;
         WatchPass(position, last);
@@ -487,7 +615,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         }
         // The look-ahead planner drives along its line; off the road, without a usable line, or with every plan ruled out,
         // the block below (the edge code and all) drives this frame
-        else if (UsePlanner && (onLine || lastLeg) && !jumping && !forTarget && PlanDrive(position, plannedBefore, dt))
+        else if (UsePlanner && (onLine || lastLeg) && !jumping && !striking && !forTarget && PlanDrive(position, plannedBefore, dt))
             planned = true;
         else
         {
@@ -503,7 +631,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
             // 2026-12-01: braking while boosting was over a third of all braking)
             if (driving.Boosting && !(edgeAhead && water))
                 brake = 0f;
-            if (jumping)
+            if (jumping || striking)
             {
                 accelerate = 1f;
                 brake = 0f;
@@ -512,7 +640,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
 
         // The planner works the drift button itself
         if (!planned)
-            Drift(onLine && !jumping && !edgeAhead, speed, bearing, dt);
+            Drift(onLine && !jumping && !striking && !edgeAhead, speed, bearing, dt);
         // Whether the game has started the drift since the button went down (a drift the game drops is told from a press
         // still waiting for one)
         sawDrift = driftHeld && (sawDrift || driving.Drifting);
@@ -524,7 +652,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
             dumpDrifting = driving.Drifting;
             dumpUntil = Time.time + BotPlanDump.AFTER;
         }
-        bool plannerWanted = UsePlanner && (onLine || lastLeg) && !jumping && !forTarget && !stuck.Reversing && !backing;
+        bool plannerWanted = UsePlanner && (onLine || lastLeg) && !jumping && !striking && !forTarget && !stuck.Reversing && !backing;
         Stats.Frame(planned, forTarget, plannerWanted);
         if (plannerWanted && !planned)
             Stats.NoPlan(noPlanWhy);
@@ -533,18 +661,28 @@ public class BotDriver : MonoBehaviour, IDriveInput
 
         // Chasing: a boost into the victim when close and lined up, whenever it can (the game's boost rules still apply)
         bool hit = false;
-        if (victimBall != null)
+        if (leading && victimBall != null) // giving up, stuck, drops it mid-frame
+            hit = StrikeNow(position, dt);
+        else if (victimBall != null)
         {
             Vector3 toVictim = victimBall.position - position;
             hit = BotTactics.BoostToHit(BotBrain.Bearing(driving.transform.forward, toVictim), new Vector2(toVictim.x, toVictim.z).magnitude, driving.Boosting);
         }
         sinceBoost += dt;
-        // Its own boosts: lined up on a clear straight with no bend to slow for, not mid-drift, and fewer when it's weaker
-        // The planner's own horn boost stands in for it on its frames
+        // A rival about to hit it: a boost of its own makes it a clash, and it keeps what it holds
+        bool parry = !hit && shielding && driving.BoostReady && !driving.Boosting && !WaterAhead(position, BOOST_WATER_CLEAR);
+        if (shielding && !parry && !hit)
+            Stats.Unparried(!driving.BoostReady || driving.Boosting);
+        bool mayPress = UsesBoost && boostHeld < 0f && driving.BoostReady && !stuck.Reversing;
+        bool waterJustAhead = edgeAhead && water;
+
+        // Its own boosts: lined up on a clear straight with no bend to slow for, not mid-drift, and fewer when it's weaker.
+        // The planner's own horn boost stands in for it on its frames. (Saving the horn for strikes and shields was tried:
+        // no gain; bench, 2026-12-17)
         bool cruise = false;
         // In a game mode it keeps its personality's own spacing (a fleeing crown holder must not get easier to catch)
         float boostEvery = ModeMatch.Current != null ? profile.BoostEvery : BotSkill.BoostEvery(profile.BoostEvery, DriveSkill);
-        if (!planned && sinceBoost >= boostEvery && !driftHeld)
+        if (!planned && sinceBoost >= boostEvery && !driftHeld && !SavesHorn(position))
         {
             if (float.IsNaN(bendSpeed))
                 bendSpeed = BotLine.BendSpeed(line, nearest, BotSkill.CornerSpeed(DriveSkill));
@@ -552,15 +690,21 @@ public class BotDriver : MonoBehaviour, IDriveInput
             cruise = BotBrain.Boosts(bearing, straight) && BotBrain.BoostClear(straight, bendSpeed, speed) && !WaterAhead(position, BOOST_WATER_CLEAR);
         }
         // Its own boosts wait for water ahead to be passed; the planner's has had 70 m of road checked already
-        bool ownBoost = hit || (jumping && Mathf.Abs(bearing) <= JUMP_BOOST_ANGLE && speed >= JUMP_BOOST_SPEED) || cruise;
-        // Only a boost that's ready: pressing a charging one did nothing but drop the plan every 0.2 s
-        if (UsesBoost && boostHeld < 0f && driving.BoostReady && !stuck.Reversing && ((ownBoost && !(edgeAhead && water)) || (planned && planBoost)))
+        bool ownBoost = hit || parry || (jumping && Mathf.Abs(bearing) <= JUMP_BOOST_ANGLE && speed >= JUMP_BOOST_SPEED) || cruise;
+        bool press = mayPress && ((ownBoost && !waterJustAhead) || (planned && planBoost));
+        if (press)
         {
             boostHeld = 0f;
             sinceBoost = 0f;
-            if (hit)
+            if (parry)
             {
-                Stats.Tried();
+                shield.Answered();
+                Stats.Parried();
+            }
+            if (hit || parry)
+            {
+                if (hit)
+                    Stats.Tried();
                 // A boost the plan did not ask for: the next plan starts afresh from where it takes the scooter
                 planner.Drop();
                 replanNow = true;
@@ -569,6 +713,61 @@ public class BotDriver : MonoBehaviour, IDriveInput
         }
         ReleaseBoost(dt);
     }
+
+    const float BANK_SECONDS = 10f;   // how long after a steal it thinks of nothing but the drop-off
+    const float DODGE_SIDE = 3f;      // how far to the side of its line it swerves from a rival about to hit it (metres)
+
+    // Every other seat's scooter
+    List<Rival> Rivals()
+    {
+        if (Time.time < nextRivals && nextRivals - Time.time <= REPATH_EVERY)
+            return rivals;
+        nextRivals = Time.time + REPATH_EVERY;
+        rivals.Clear();
+        PlayerRoster roster = PlayerInstantiate.Instance != null ? PlayerInstantiate.Instance.Roster : null;
+        if (roster == null)
+            return rivals;
+        foreach (PlayerSlot slot in roster.Players)
+        {
+            OrderHandler other = slot.Player != null ? slot.Player.GetComponentInChildren<OrderHandler>(true) : null;
+            BallDriving ball = slot.Player != null ? slot.Player.GetComponentInChildren<BallDriving>(true) : null;
+            if (other != null && other != handler && ball != null && ball != driving)
+                rivals.Add(new Rival { Seat = slot.Index, Handler = other, Ball = ball, Body = ball.Sphere != null ? ball.Sphere.GetComponent<Rigidbody>() : null });
+        }
+        return rivals;
+    }
+
+    // How a rival moves: its ball's velocity, or, moved by position (an online player's), worked out from that
+    static Vector3 MotionOf(Rival rival)
+    {
+        return rival.Body != null && !rival.Body.isKinematic ? rival.Body.velocity
+            : BotClaims.VelocityOf(rival.Seat, rival.Ball.transform.position, Time.time);
+    }
+
+    // Whether it would boost now to parry a rival about to take what it has: a package, or in a game mode the crown or its
+    // freedom (it runs from them). The rivals coming at it are left in threats
+    bool Threatened(Vector3 position, Vector3 velocity, BotProfile profile, float dt)
+    {
+        bool running = ModeMatch.Current != null;
+        if (running ? !packs || runsFrom == 0 : !guards || handler == null || handler.HeldCount == 0 || !HouseRules.Playing.StealsOn)
+            return shield.Tick(false, profile, dt, Roll);
+        threats.Clear();
+        foreach (Rival rival in Rivals())
+        {
+            if (rival.Ball == null || rival.Handler == null || (running ? (runsFrom & 1 << rival.Seat) == 0 : rival.Handler.HeldCount >= 2))
+                continue;
+            Vector3 at = rival.Ball.transform.position;
+            if (BotTactics.Threatens(position, velocity, at, MotionOf(rival), rival.Handler.IsBoosting))
+                threats.Add(at);
+        }
+        bool known = shield.Facing;
+        bool answer = shield.Tick(threats.Count > 0, profile, dt, Roll);
+        if (shield.Facing && !known)
+            Stats.Threatened();
+        return answer;
+    }
+
+    static readonly Func<float> Roll = () => UnityEngine.Random.value;
 
     // Where on its line it steers: the look-ahead point, set off sideways to pass a rival. Just knocked off the line (a
     // bump, a spin-out, a respawn, run wide), it blends back over a second from straight on rather than snapping round
@@ -742,6 +941,15 @@ public class BotDriver : MonoBehaviour, IDriveInput
         }
 
         ScooterInput input = planner.Input(sincePlan);
+        // Every plan that drives on was ruled out or met a wall, and what is left is to roll to a stop: it stood there until
+        // it counted as stuck. The old block turns or backs out of it
+        if (lineTrial && input.Accelerate < 0.05f && PlannedFrom.Velocity.magnitude < CRAWL)
+        {
+            planner.Drop();
+            planFound = true;
+            noPlanWhy = BotStats.NoPlanWhy.Waiting;
+            return false;
+        }
         // The game takes a drift's side from the stick it read last frame when the button goes down: a press with the
         // stick just moved across to the other side would drift the wrong way, so that press waits a frame for the game
         // to read the new stick (0 is fine: the game then waits for the stick itself)
@@ -762,6 +970,24 @@ public class BotDriver : MonoBehaviour, IDriveInput
         return true;
     }
 
+    // Which trials its seat plays with
+    void ReadTrials()
+    {
+        int seat = OrderSync.SeatOf(handler);
+        if (seat == trialSeat)
+            return;
+        trialSeat = seat;
+        guards = BotLab.On(BotTrial.Guard, seat);
+        picks = BotLab.On(BotTrial.Choice, seat);
+        packs = BotLab.On(BotTrial.Modes, seat);
+        lineTrial = BotLab.On(BotTrial.Line, seat);
+        planner.Hills = hills = BotLab.On(BotTrial.Hills, seat);
+        planner.Throttle = BotLab.On(BotTrial.Throttle, seat);
+        planner.Drifts = drifts = BotLab.On(BotTrial.Drift, seat);
+        intercept = BotLab.On(BotTrial.Intercept, seat);
+        golden = BotLab.On(BotTrial.Golden, seat);
+    }
+
     // One plan from the scooter as it is now
     void Plan()
     {
@@ -772,14 +998,26 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if (roadCheck == null)
             roadCheck = Road;
         roadSampled = false;
+        ReadTrials();
 
         ScooterTuning tuning = driving.Tuning();
         BotBends bends = BendsFor(tuning);
         ScooterState now = ModelState(tuning);
+        List<Vector3> along = OnLastLeg || beyond.Count > 0 ? RunOn() : line;
+        planner.Gate = null;
+        if (beyond.Count > 0)
+        {
+            // through the order or the drop-off, not just past it: near enough for its trigger, wherever off the road it is
+            planner.Gate = new Vector2(Target.Value.x, Target.Value.z);
+            planner.GateReach = Mathf.Clamp(Flat(line[line.Count - 1] - Target.Value) + 1f, 2.5f, 4f);
+        }
+        // Near its victim the horn is for the hit: the plans aren't offered it
+        if (now.BoostLeft <= 0f && now.WheelieLeft <= 0f && SavesHorn(driving.transform.position))
+            now.BoostRechargeLeft = Mathf.Max(now.BoostRechargeLeft, BotPlanner.HORIZON + BotPlanner.STEP);
         long started = Stopwatch.GetTimestamp();
         bool found;
         using (PlanMarker.Auto())
-            found = planner.Plan(now, tuning, ScooterFit.Default, OnLastLeg ? RunOn() : line, nearest, lateral, bends, RoadForTests ?? roadCheck, Strength, RoadHeight());
+            found = planner.Plan(now, tuning, ScooterFit.Default, along, nearest, lateral, bends, RoadForTests ?? roadCheck, Strength, RoadHeight());
         long took = Stopwatch.GetTimestamp() - started;
         PlanTicks += took;
         PlanRoadChecks += planner.RoadChecks;
@@ -826,14 +1064,16 @@ public class BotDriver : MonoBehaviour, IDriveInput
     {
         runOn.Clear();
         runOn.AddRange(line);
-        int n = line.Count;
-        Vector3 along = n >= 2 ? line[n - 1] - line[n - 2] : Vector3.zero;
+        for (int i = 1; i < beyond.Count; i++)
+            runOn.Add(beyond[i]);
+        int n = runOn.Count;
+        Vector3 along = n >= 2 ? runOn[n - 1] - runOn[n - 2] : Vector3.zero;
         along.y = 0f;
         if (along.sqrMagnitude < 1e-4f)
             return runOn;
         along.Normalize();
         for (float d = BotLine.SAMPLE; d <= RUN_ON + 0.001f; d += BotLine.SAMPLE)
-            runOn.Add(line[n - 1] + along * d);
+            runOn.Add(runOn[n - 1] + along * d);
         return runOn;
     }
 
@@ -898,7 +1138,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         return s;
     }
 
-    // The height the planner's road checks are made at: the ball's
+    // The height the planner's road checks start from: the ball's
     float RoadHeight()
     {
         return driving.Sphere != null ? driving.Sphere.transform.position.y : driving.transform.position.y;
@@ -921,22 +1161,94 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if (!roadSampled || from != roadFrom)
         {
             roadFrom = from;
-            roadSampled = NavMesh.SamplePosition(from, out roadStart, EDGE_SNAP, filter);
-            if (!roadSampled)
-            {
-                BotPlanner.ExplainLastWater = false;
-                return RoadHit.Water;
-            }
+            roadSampled = OnRoad(from, out roadStart, filter);
+        }
+        if (!roadSampled)
+        {
+            BotPlanner.ExplainLastWater = false;
+            return RoadHit.Water;
         }
         if (!NavMesh.Raycast(roadStart.position, to, out NavMeshHit edge, filter))
             return RoadHit.Clear;
+        // The edge at the road's own height, or the ground past it is looked for too high or too low on a hill
+        if (hills && OnRoad(edge.position, out NavMeshHit level, filter))
+            edge.position = new Vector3(edge.position.x, level.position.y, edge.position.z);
         if (WaterPast(edge))
         {
             BotPlanner.ExplainLastWater = true;
             return RoadHit.Water;
         }
         BotPlanner.ExplainLastWater = false;
-        return StopsAt(edge) ? RoadHit.Wall : RoadHit.Water;
+        if (StopsAt(edge))
+            return RoadHit.Wall;
+        return drifts ? PastEdge(edge.position, to, filter) : RoadHit.Water;
+    }
+
+    // What lies between the road's edge and this spot past it: Verge for dry ground all the way and for VERGE_CLEAR past it,
+    // the road no further than VERGE_REACH from its end, with no water to the far side of that. Wall where something stands
+    // in the way, else Water
+    RoadHit PastEdge(Vector3 edge, Vector3 to, NavMeshQueryFilter filter)
+    {
+        Vector3 way = new Vector3(to.x - edge.x, 0f, to.z - edge.z);
+        float length = way.magnitude;
+        if (length > VERGE_LONGEST)
+            return RoadHit.Water; // the horn's long check: a boost stays on the road
+        way = length > 0.01f ? way / length : Vector3.zero;
+        Vector3 end = edge;
+        if (!DryAlong(edge, way, length, edge.y - VERGE_DROP, ref end))
+            return RoadHit.Water;
+        if (Blocked(edge, end))
+            return RoadHit.Wall;
+        Vector3 far = end;
+        if (!NavMesh.SamplePosition(end, out NavMeshHit road, VERGE_REACH, filter) || !DryAlong(end, way, VERGE_CLEAR, edge.y - VERGE_DROP, ref far))
+            return RoadHit.Water;
+        Vector3 off = new Vector3(end.x - road.position.x, 0f, end.z - road.position.z);
+        far = end;
+        return off.sqrMagnitude < 0.01f || DryAlong(end, off.normalized, VERGE_SIDE, edge.y - VERGE_DROP, ref far) ? RoadHit.Verge : RoadHit.Water;
+    }
+
+    // Whether there is ground all the way along here, none of it below lowest; end is moved to the ground at the far end
+    static bool DryAlong(Vector3 from, Vector3 way, float length, float lowest, ref Vector3 end)
+    {
+        for (float d = VERGE_STEP; d < length; d += VERGE_STEP)
+            if (!GroundAt(from + way * d, lowest, ref end))
+                return false;
+        return GroundAt(from + way * length, lowest, ref end);
+    }
+
+    // Whether there is ground to drive on under this spot, near the height of the last found (at, then moved to it) and not
+    // below lowest
+    static bool GroundAt(Vector3 spot, float lowest, ref Vector3 at)
+    {
+        const int GROUND = (1 << 0) | (1 << 9) | (1 << 29);
+        if (!Physics.Raycast(new Vector3(spot.x, at.y + DROP_ABOVE, spot.z), Vector3.down, out RaycastHit ground, DROP_ABOVE + DROP_DEPTH, GROUND, QueryTriggerInteraction.Ignore)
+            || ground.point.y < lowest)
+            return false;
+        at = ground.point;
+        return true;
+    }
+
+    // Whether something that stays put stands between two spots on a verge, just above the ball's middle (clear of the ground)
+    static bool Blocked(Vector3 from, Vector3 to)
+    {
+        const int SOLID = (1 << 0) | (1 << 9) | (1 << 29);
+        Vector3 start = from + Vector3.up * (STOP_HEIGHT + VERGE_ROOM), way = to - from;
+        float length = way.magnitude;
+        if (length < 0.01f)
+            return false;
+        int hits = Physics.SphereCastNonAlloc(start, VERGE_ROOM, way / length, stopHits, length, SOLID, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < hits; i++)
+            if (stopHits[i].rigidbody == null)
+                return true;
+        return false;
+    }
+
+    // The road at this point, within EDGE_SNAP. On a hill (the trial) it may be further above or below than that
+    bool OnRoad(Vector3 point, out NavMeshHit road, NavMeshQueryFilter filter)
+    {
+        return NavMesh.SamplePosition(point, out road, EDGE_SNAP, filter)
+            || (hills && (NavMesh.SamplePosition(point + Vector3.down * HILL_SNAP, out road, EDGE_SNAP, filter)
+                || NavMesh.SamplePosition(point + Vector3.up * HILL_SNAP, out road, EDGE_SNAP, filter)));
     }
 
     static readonly RaycastHit[] stopHits = new RaycastHit[STOP_HITS];
@@ -1375,13 +1687,166 @@ public class BotDriver : MonoBehaviour, IDriveInput
         }
     }
 
+    // The Line trial's path and line: kept while the target is the same and the scooter still follows it, so it does not
+    // weave between lines made twice a second; a new target that is the goal it carried on towards takes over that stretch
+    void KeepLine(Vector3 position, Vector3 velocity, Vector3 target)
+    {
+        bool moved = (target - pathTarget).sqrMagnitude > RETARGET * RETARGET;
+        bool atEnd = keptLine && nearest >= line.Count - 1;
+        if (!moved && sincePath < (atEnd ? PASSED_REPATH : REPATH_EVERY))
+            return;
+        sincePath = 0f;
+        if (!ScooterAgent(out int agent))
+        {
+            FindPath(position, target);
+            pathTarget = target;
+            return;
+        }
+        NavMeshQueryFilter filter = Filter(agent);
+        if (!moved && keptLine && route.Complete && !stuck.Reversing && !backing && BotLine.StillGood(line, nearest, position, velocity))
+        {
+            // The line serves: only where it goes on to may have changed
+            Vector3? next = Flat(target - position) < NEXT_GOAL_WITHIN ? NextGoal(target) : null;
+            if (next != null ? nextGoal == null || (next.Value - nextGoal.Value).sqrMagnitude > RETARGET * RETARGET : nextGoal != null)
+                CarryOn(next, filter);
+            return;
+        }
+
+        bool takeOver = moved && nextGoal != null && beyond.Count > 1 && (target - nextGoal.Value).sqrMagnitude <= RETARGET * RETARGET
+            && BotLine.StillGood(beyond, BotLine.Nearest(beyond, position, 0), position, velocity);
+        pathTarget = target;
+        if (takeOver)
+            (route, onward) = (onward, route);
+        else if (!NavMesh.SamplePosition(position, out NavMeshHit start, ROAD_REACH, filter)
+            || (!NavMesh.SamplePosition(target, out NavMeshHit end, SNAP, filter) && !NavMesh.SamplePosition(target, out end, ROAD_REACH, filter))
+            || !route.Find(start.position, velocity, end.position, filter) || !route.Complete)
+        {
+            // No way there, or only part of one (a jump, an order over water): as before
+            FindPath(position, target);
+            return;
+        }
+        path = route.Path;
+        corners.Clear();
+        corners.AddRange(route.Corners);
+        nearest = 0;
+        offLine = false;
+        keptLine = true;
+        CarryOn(Flat(target - position) < NEXT_GOAL_WITHIN ? NextGoal(target) : null, filter);
+    }
+
+    // Makes the line through the route's corners and, with a next goal, on through the target towards it
+    void CarryOn(Vector3? next, NavMeshQueryFilter filter)
+    {
+        nextGoal = next;
+        onward.Clear();
+        beyond.Clear();
+        int n = corners.Count;
+        if (next != null && n >= 2 && NavMesh.SamplePosition(next.Value, out NavMeshHit goal, SNAP, filter))
+        {
+            Vector3 arriving = corners[n - 1] - corners[n - 2];
+            arriving.y = 0f;
+            onward.Find(corners[n - 1], arriving.normalized * ARRIVES_AT, goal.position, filter);
+        }
+        allCorners.Clear();
+        allCorners.AddRange(corners);
+        bool on = onward.Complete && onward.Corners.Count >= 2;
+        if (on)
+            for (int i = 1; i < onward.Corners.Count; i++)
+                allCorners.Add(onward.Corners[i]);
+        // Its bends opened up over the road's width, if that stays on the road; else smoothed (BuildLine), else straight
+        // between the corners
+        int through = on ? n - 1 : -1;
+        Func<Vector3, Vector3, bool> clear = (a, b) => !NavMesh.Raycast(a, b, out NavMeshHit _, filter);
+        Vector3 way = nearest == 0 ? Velocity() : Vector3.zero;
+        BotLine.Straight(allCorners, allLine, cornerAt);
+        BotLine.Ease(allLine, way.magnitude >= BotRoute.MOVING ? way : Vector3.zero, on ? cornerAt[through] : -1,
+            (a, b) => NavMesh.Raycast(a, b, out NavMeshHit edge, filter) ? edge.distance : Flat(b - a));
+        lineSmooth = BotLine.OnRoad(allLine, clear);
+        if (!lineSmooth)
+        {
+            BotLine.Build(allCorners, allLine, through, cornerAt);
+            lineSmooth = BotLine.OnRoad(allLine, clear);
+        }
+        if (!lineSmooth)
+            BotLine.Straight(allCorners, allLine, cornerAt);
+        int end = cornerAt[n - 1];
+        line.Clear();
+        for (int i = 0; i <= end; i++)
+            line.Add(allLine[i]);
+        if (on)
+            for (int i = end; i < allLine.Count; i++)
+                beyond.Add(allLine[i]);
+        // its points may be spaced a little differently from the line it had: looked for either side
+        nearest = BotLine.Nearest(line, driving.transform.position, Mathf.Max(0, nearest - 15));
+    }
+
+    // The corner after the point of a kept line it is nearest
+    int CornerAhead(Vector3 position)
+    {
+        nearest = BotLine.Nearest(line, position, nearest);
+        int i = Mathf.Min(1, corners.Count - 1);
+        while (i < corners.Count - 1 && cornerAt[i] <= nearest)
+            i++;
+        return i;
+    }
+
+    // Where it will most likely go once it has what is at this target: with a package picked up, its drop-off (the dearer
+    // one's of two); with one dropped off, the other's, or the free order it would choose from there. Null with none
+    Vector3? NextGoal(Vector3 target)
+    {
+        if (handler == null)
+            return null;
+        Order held = HeldFirst(target);
+        if (chosen is Order order)
+        {
+            Order first = held != null && held.Worth >= order.Worth ? held : order;
+            return first.DropoffPoint != null ? first.DropoffPoint.position : (Vector3?)null;
+        }
+        if (held == null)
+            return null;
+        Order other = handler.order1 == held ? handler.order2 : handler.order1;
+        if (other != null)
+            return other.DropoffPoint != null ? other.DropoffPoint.position : (Vector3?)null;
+        BotSituation empty = situation;
+        empty.Held = 0;
+        Vector3? best = null;
+        float bestScore = float.NegativeInfinity;
+        for (int i = 0; i < options.Count; i++)
+        {
+            if (options[i].Kind != BotOptionKind.Order || targets[i] == null || !FreeToTake((Order)targets[i]))
+                continue;
+            BotOption option = options[i];
+            Vector3 spot = targets[i].transform.position;
+            option.Distance = Flat(spot - target);
+            float score = BotTactics.Score(empty, option);
+            if (nextGoal != null && score > 0f && (spot - nextGoal.Value).sqrMagnitude < 1f)
+                score *= BotTactics.STICKY;
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = spot;
+            }
+        }
+        return best;
+    }
+
+    // Forgets a kept line and where it carried on to
+    void DropLine()
+    {
+        keptLine = false;
+        nextGoal = null;
+        beyond.Clear();
+    }
+
     // A path on the Scooter NavMesh from here to the target, into corners (left empty without one)
     void FindPath(Vector3 from, Vector3 to)
     {
+        DropLine();
         corners.Clear();
         line.Clear();
         nearest = -1;
         corner = 1;
+        routeJump = null;
         if (!ScooterAgent(out int agent))
             return;
         NavMeshQueryFilter filter = new NavMeshQueryFilter { agentTypeID = agent, areaMask = NavMesh.AllAreas };
@@ -1394,10 +1859,91 @@ public class BotDriver : MonoBehaviour, IDriveInput
         // A partial path still gets it closer (a target across water, or off the mesh)
         if (!NavMesh.CalculatePath(start.position, end.position, filter, path) || path.status == NavMeshPathStatus.PathInvalid)
             return;
+        if (golden && GoldenRound() && (JumpRoute(BotGoldenTactics.FirstJump, start.position, end.position, filter, path.status == NavMeshPathStatus.PathPartial)
+            || JumpRoute(BotGoldenTactics.SecondJump, start.position, end.position, filter, TakesSecond(from, to))))
+            return;
         int count = path.GetCornersNonAlloc(cornerBuffer);
         for (int i = 0; i < count; i++)
             corners.Add(cornerBuffer[i]);
         BuildLine(filter);
+    }
+
+    // A path over a jump: to its run-up and lip, straight across, and on from the landing. False when either leg isn't there
+    bool JumpRoute(in BotJump jump, Vector3 from, Vector3 to, NavMeshQueryFilter filter, bool wanted)
+    {
+        if (!wanted)
+            return false;
+        if (legs[0] == null)
+        {
+            legs[0] = new NavMeshPath();
+            legs[1] = new NavMeshPath();
+        }
+        // Straight up the ramp: the second one isn't on the NavMesh
+        bool onIt = jump.OnRunUp(from, jump.Lip - jump.RunUp);
+        if ((!onIt && !Leg(legs[0], from, jump.RunUp, filter)) || !Leg(legs[1], jump.Landing, to, filter))
+            return false;
+
+        int count = 0;
+        if (onIt)
+            corners.Add(from);
+        else
+            count = legs[0].GetCornersNonAlloc(cornerBuffer);
+        for (int i = 0; i < count; i++)
+            corners.Add(cornerBuffer[i]);
+        corners.Add(jump.Lip);
+        BuildLine(filter);
+        firstLeg.Clear();
+        firstLeg.AddRange(line);
+        Vector3 lip = line[line.Count - 1];
+
+        corners.Clear();
+        count = legs[1].GetCornersNonAlloc(cornerBuffer);
+        for (int i = 0; i < count; i++)
+            corners.Add(cornerBuffer[i]);
+        BuildLine(filter);
+        int steps = Mathf.Max(1, Mathf.CeilToInt(Flat(line[0] - lip) / BotLine.SAMPLE));
+        for (int step = 1; step < steps; step++)
+            firstLeg.Add(Vector3.Lerp(lip, line[0], (float)step / steps));
+        line.InsertRange(0, firstLeg);
+        // its corners: the lip, then the second leg's, so the last one is still the target
+        corners.Insert(0, lip);
+        corners.Insert(0, from);
+        (path, legs[1]) = (legs[1], path);
+        routeJump = jump;
+        return true;
+    }
+
+    static bool Leg(NavMeshPath leg, Vector3 from, Vector3 to, NavMeshQueryFilter filter)
+    {
+        return NavMesh.SamplePosition(from, out NavMeshHit a, SNAP, filter) && NavMesh.SamplePosition(to, out NavMeshHit b, SNAP, filter)
+            && NavMesh.CalculatePath(a.position, b.position, filter, leg) && leg.status == NavMeshPathStatus.PathComplete;
+    }
+
+    // The second jump has a way round: it's taken with a horn ready, or fast enough without, by a driver short of it
+    // going somewhere past it
+    bool TakesSecond(Vector3 from, Vector3 to)
+    {
+        BotCourse way = Course(from);
+        BotJump jump = BotGoldenTactics.SecondJump;
+        if (way == null || way.Arc(to) < way.Arc(jump.Landing) || way.Arc(from) > way.Arc(jump.Lip))
+            return false;
+        Vector3 velocity = Velocity();
+        return driving.BoostReady || driving.Boosting || new Vector2(velocity.x, velocity.z).magnitude >= SECOND_JUMP_SPEED;
+    }
+
+    // Whether it's on the run-up of the jump its path takes, or in the air off it: then flat out at the landing
+    bool OnRouteJump(Vector3 position, out Vector3 landing)
+    {
+        landing = position;
+        if (routeJump == null)
+            return false;
+        landing = routeJump.Value.Landing;
+        if (routeJump.Value.OnRunUp(position, driving.transform.forward))
+        {
+            jumpUntil = Time.time + FLIGHT;
+            return true;
+        }
+        return !driving.Grounded && Time.time < jumpUntil;
     }
 
     // The racing line through the path's corners (BotLine), unless that leaves the road somewhere (a narrow bridge, a
@@ -1454,6 +2000,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
     {
         if (WarmingUp())
             return WarmUpTarget(position);
+        roaming = false;
         if (warmUp != null)
         {
             warmUp = null;
@@ -1470,8 +2017,11 @@ public class BotDriver : MonoBehaviour, IDriveInput
                 sinceChoice = 0f;
                 Skill = SkillNow();
             }
-            return ModeTarget(position);
+            return ModeTarget(position, dt);
         }
+
+        if (golden && GoldenRound() && Course(position) != null)
+            return GoldenTarget(position, dt);
 
         chase.Advance(dt);
         sinceChoice += dt;
@@ -1484,11 +2034,351 @@ public class BotDriver : MonoBehaviour, IDriveInput
         if (chosen is Order order)
             return order.transform.position;
         if (victimBall != null)
-            return victimBall.position;
-        Order held = handler != null ? handler.GetBestOrder() : null;
+            return intercept ? MeetVictim(position, dt) : victimBall.position;
+        Order held = HeldFirst(position);
         if (held != null && held.DropoffPoint != null)
             return held.DropoffPoint.position;
+        roaming = true;
         return Roam(position);
+    }
+
+    // Where it meets its victim: on the way the victim is expected to go, as soon as it can be there too (BotIntercept)
+    Vector3 MeetVictim(Vector3 position, float dt)
+    {
+        sinceVictimLook += dt;
+        if (victimBall != lookedAt || sinceVictimLook >= LOOK_EVERY)
+        {
+            if (victimBall != lookedAt)
+            {
+                strikeSeen = 0f;
+                strikePending = false;
+                strikeError = AimError();
+                BallDriving ball = victimBall.GetComponent<BallDriving>();
+                victimBody = ball != null && ball.Sphere != null ? ball.Sphere.GetComponent<Rigidbody>() : null;
+            }
+            sinceVictimLook = 0f;
+            lookedAt = victimBall;
+            LookAtVictim(position);
+        }
+        return meetAt;
+    }
+
+    void LookAtVictim(Vector3 position)
+    {
+        Vector3 at = victimBall.position;
+        Vector3 velocity = VictimVelocity(at);
+        victimSpeed = velocity.magnitude;
+        VictimWay(at, velocity);
+        Vector3 mine = Velocity();
+        meetIn = BotIntercept.MeetTime(position, new Vector2(mine.x, mine.z).magnitude, victimRoute, victimSpeed,
+            golden && GoldenRound() ? GOLDEN_LEAD : BotIntercept.LONGEST);
+        meetAt = BotIntercept.Along(victimRoute, victimSpeed * meetIn, out int _);
+    }
+
+    // The way its victim is expected to go: to where its package goes, else straight on as far as the road does
+    void VictimWay(Vector3 at, Vector3 velocity)
+    {
+        victimRoute.Clear();
+        victimRoute.Add(at);
+        if (golden && GoldenRound() && course != null)
+        {
+            course.Rest(course.Arc(at) + 6f, victimRoute);
+            return;
+        }
+        if (!ScooterAgent(out int agent))
+        {
+            victimRoute.Add(at + velocity * BotIntercept.LONGEST);
+            return;
+        }
+        NavMeshQueryFilter filter = Filter(agent);
+        Order carried = Victim != null ? Victim.GetBestOrder() : null;
+        if (!NavMesh.SamplePosition(at, out NavMeshHit from, SNAP, filter))
+            return;
+        if (carried != null && carried.DropoffPoint != null && NavMesh.SamplePosition(carried.DropoffPoint.position, out NavMeshHit to, ROAD_REACH, filter))
+        {
+            if (victimPath == null)
+                victimPath = new NavMeshPath();
+            if (NavMesh.CalculatePath(from.position, to.position, filter, victimPath))
+            {
+                int count = victimPath.GetCornersNonAlloc(cornerBuffer);
+                for (int i = 1; i < count; i++)
+                    victimRoute.Add(cornerBuffer[i]);
+                if (count > 1 && !BotIntercept.OffRoute(velocity, BotIntercept.Along(victimRoute, 8f, out int _) - at))
+                    return;
+            }
+        }
+        victimRoute.Clear();
+        victimRoute.Add(at);
+        if (velocity.magnitude <= BotIntercept.STANDING)
+            return;
+        Vector3 ahead = from.position + velocity * BotIntercept.LONGEST;
+        victimRoute.Add(NavMesh.Raycast(from.position, ahead, out NavMeshHit edge, filter) ? edge.position : ahead);
+    }
+
+    // Its line carries on past the meeting along the victim's way, or straight over it when it crosses with road there, so
+    // it drives through the victim at full speed rather than easing off for the line's end
+    void RunOnVictim()
+    {
+        if (line.Count < 2 || !ScooterAgent(out int agent))
+            return;
+        NavMeshQueryFilter filter = Filter(agent);
+        Vector3 end = line[line.Count - 1];
+        Vector3 into = end - line[Mathf.Max(0, line.Count - 4)];
+        into.y = 0f;
+        float from = victimSpeed * meetIn;
+        Vector3 way = BotIntercept.Along(victimRoute, from + 8f, out int _) - BotIntercept.Along(victimRoute, from, out int _);
+        way.y = 0f;
+        float across = way.sqrMagnitude < 1f ? 180f : Vector3.Angle(into, way);
+        bool straight = into.sqrMagnitude > 1e-4f && across > CROSSING;
+        if (straight)
+        {
+            into.Normalize();
+            float room = NavMesh.Raycast(end, end + into * RUN_ON, out NavMeshHit edge, filter) ? Flat(edge.position - end) : RUN_ON;
+            if (room >= CROSSING_ROOM || across > 180f - CROSSING) // head on, its way is back the way this one came
+            {
+                for (float d = BotLine.SAMPLE; d <= room; d += BotLine.SAMPLE)
+                    line.Add(end + into * d);
+                return;
+            }
+        }
+        Vector3 last = end;
+        for (float d = BotLine.SAMPLE; d <= RUN_ON; d += BotLine.SAMPLE)
+        {
+            Vector3 next = BotIntercept.Along(victimRoute, from + d, out int _);
+            if (Flat(next - last) < 0.1f)
+                return; // the end of its way
+            line.Add(next);
+            last = next;
+        }
+    }
+
+    // Whether it presses the horn for a hit now: the boost runs into the victim where it will be, seen for as long as its
+    // reaction takes and judged by an aim that's a little out (by personality)
+    bool StrikeNow(Vector3 position, float dt)
+    {
+        if (strikePending)
+        {
+            // The drift is let go: the press, once the game has ended it
+            if (driving.Drifting && Time.time < strikeUntil)
+                return false;
+            strikePending = false;
+            return driving.BoostReady && !driving.Drifting && Flat(victimBall.position - position) <= BotIntercept.STRIKE_DISTANCE;
+        }
+        if (!driving.BoostReady || driving.Boosting || !driving.Grounded || Flat(victimBall.position - position) > BotIntercept.STRIKE_DISTANCE
+            || (Victim != null && Victim.IsBoosting)
+            || !BotIntercept.Strikes(StrikeState(), driving.Tuning(), FromNow(), victimSpeed, strikeError, out float hitIn)
+            || WaterAhead(position, STRIKE_WATER))
+        {
+            strikeSeen = 0f;
+            return false;
+        }
+        strikeSeen += dt;
+        if (strikeSeen < BotIntercept.Reaction(Kind))
+            return false;
+        strikeSeen = 0f;
+        strikeError = AimError();
+        strikeAt = Time.time + hitIn;
+        strikeUntil = strikeAt + STRIKE_FOLLOW;
+        // The horn does nothing in a drift: that goes first
+        strikePending = driftHeld || driving.Drifting;
+        if (strikePending)
+            ReleaseDrift();
+        return !strikePending;
+    }
+
+    // Itself as a strike starts: out of its drift
+    ScooterState StrikeState()
+    {
+        ScooterState now = ModelState(driving.Tuning());
+        now.DriftSide = 0;
+        now.DriftPoints = 0f;
+        now.DriftHeld = now.DriftWanted = false;
+        return now;
+    }
+
+    // The next second of the victim's way for a hit: straight on from where it is this frame, as it's moving (its road
+    // route says where it will be in four seconds, but not which side of the road it's on now)
+    List<Vector3> FromNow()
+    {
+        Vector3 at = victimBall.position;
+        victimNext.Clear();
+        victimNext.Add(at);
+        victimNext.Add(at + VictimVelocity(at) * 2f);
+        return victimNext;
+    }
+
+    // An online scooter's Rigidbody is kinematic and never has a velocity: that one goes by how far it moved
+    Vector3 VictimVelocity(Vector3 at)
+    {
+        Vector3 velocity = victimBody != null && !victimBody.isKinematic ? victimBody.velocity : BotClaims.VelocityOf(victimSeat, at, Time.time);
+        velocity.y = 0f;
+        return velocity;
+    }
+
+    float AimError()
+    {
+        float most = BotIntercept.AimError(Kind);
+        return UnityEngine.Random.Range(-most, most);
+    }
+
+    // Whether it keeps its horn for a hit on the victim near it
+    bool SavesHorn(Vector3 position)
+    {
+        // and for a jump it's coming up to
+        return (intercept && victimBall != null && Flat(victimBall.position - position) <= BotIntercept.SAVE_HORN)
+            || (routeJump != null && Flat(routeJump.Value.RunUp - position) <= JUMP_SAVE_HORN);
+    }
+
+    static bool GoldenRound()
+    {
+        GameManager game = GameManager.Instance;
+        return game != null && game.MainState == GameState.FinalPackage;
+    }
+
+    static Order GoldenOrder()
+    {
+        if (OrderManager.Instance != null)
+            foreach (Order order in OrderManager.Instance.ActiveOrders)
+                if (order != null && order.Value == Constants.OrderValue.Golden && order.DropoffPoint != null)
+                    return order;
+        return null;
+    }
+
+    // The golden round's way from where the first bot to ask stands (the start) to the drop-off, over both jumps. Null
+    // while there's no golden order
+    static BotCourse Course(Vector3 from)
+    {
+        if (courseFor == PlayerInstantiate.DrivingFrom)
+            return course;
+        Order order = GoldenOrder();
+        if (order == null || !ScooterAgent(out int agent))
+            return null;
+        courseFor = PlayerInstantiate.DrivingFrom;
+        course = null;
+        NavMeshQueryFilter filter = new NavMeshQueryFilter { agentTypeID = agent, areaMask = NavMesh.AllAreas };
+        BotJump one = BotGoldenTactics.FirstJump, two = BotGoldenTactics.SecondJump;
+        List<Vector3> points = new List<Vector3>();
+        NavMeshPath leg = new NavMeshPath();
+        foreach ((Vector3 a, Vector3 b) in new[] { (from, one.RunUp), (one.Landing, two.RunUp), (two.Landing, order.DropoffPoint.position) })
+        {
+            if (!Leg(leg, a, b, filter))
+            {
+                // Straight on there: it only tells who's ahead of whom
+                Debug.LogWarning("Bots: no way along the golden course from " + a + " to " + b);
+                points.Add(a);
+                points.Add(b);
+                continue;
+            }
+            points.AddRange(leg.corners);
+        }
+        course = new BotCourse(points);
+        landingArc = course.Arc(one.Landing);
+        return course;
+    }
+
+    // The golden round: the drop-off when it has the order, else its role's goal (BotGoldenTactics)
+    Vector3? GoldenTarget(Vector3 position, float dt)
+    {
+        sinceGoldenLook += dt;
+        if (sinceGoldenLook >= GOLDEN_LOOK_EVERY || (chosen != null && !StillThere(chosen)))
+        {
+            sinceGoldenLook = 0f;
+            Skill = SkillNow();
+            LookAtGolden(position);
+        }
+        if (victimBall != null)
+            return intercept ? MeetVictim(position, dt) : victimBall.position;
+        return goldenSpot;
+    }
+
+    void LookAtGolden(Vector3 position)
+    {
+        chosen = null;
+        victimBall = null;
+        Victim = null;
+        victimSeat = -1;
+        Order order = GoldenOrder();
+        if (order == null)
+        {
+            goldenSpot = null;
+            return;
+        }
+        OrderHandler holder = order.PlayerHolding;
+        if (holder == handler)
+        {
+            goldenSpot = order.DropoffPoint.position;
+            role = GoldenRole.Fetch;
+            return;
+        }
+        BallDriving ball = holder != null ? holder.GetComponent<BallDriving>() : null;
+        float myArc = course.Arc(position), orderArc = course.Arc(ball != null ? ball.transform.position : order.transform.position);
+        role = BotGoldenTactics.Role(Kind, ball == null, orderArc, myArc, landingArc, role);
+        switch (role)
+        {
+            case GoldenRole.Fetch:
+                goldenSpot = order.transform.position;
+                if (FreeToTake(order))
+                {
+                    chosen = order;
+                    chosenWorth = order.Worth;
+                    chosenDistance = Flat(order.transform.position - position);
+                }
+                break;
+            case GoldenRole.Chase:
+            case GoldenRole.Meet:
+                chosen = Victim = holder;
+                victimBall = ball.transform;
+                victimSeat = OrderSync.SeatOf(holder);
+                break;
+            case GoldenRole.Ease:
+                Vector3 velocity = BotClaims.VelocityOf(OrderSync.SeatOf(holder), ball.transform.position, Time.time);
+                easeSpeed = Mathf.Max(BotGoldenTactics.EASE_LEAST, new Vector2(velocity.x, velocity.z).magnitude * BotGoldenTactics.EASE);
+                goldenSpot = course.At(myArc + EASE_ON);
+                break;
+            case GoldenRole.Post:
+                goldenSpot = course.At(BotGoldenTactics.PostFor(course, myArc));
+                break;
+            case GoldenRole.Wait:
+                Vector3 spot = course.At(landingArc + WAIT_PAST);
+                goldenSpot = Flat(spot - position) > WAIT_NEAR ? spot : (Vector3?)null;
+                break;
+        }
+    }
+
+    // The package it holds that it drops off first; null with none
+    Order HeldFirst(Vector3 position)
+    {
+        return handler == null ? null : picks ? FirstDrop(position) : handler.GetBestOrder();
+    }
+
+    // Which package it drops off first: holding two, the order of drops that gets the worth home soonest
+    Order FirstDrop(Vector3 position)
+    {
+        Order a = handler.order1, b = handler.order2;
+        if (a == null || b == null || a.DropoffPoint == null || b.DropoffPoint == null)
+            return handler.GetBestOrder();
+        Vector3 toA = a.DropoffPoint.position, toB = b.DropoffPoint.position;
+        return BotTactics.DropFirst(a.Worth, Flat(toA - position), b.Worth, Flat(toB - position), Flat(toB - toA)) ? a : b;
+    }
+
+    // With nothing to go for, the rival worth most to be near: the biggest package for the way there, else none
+    Vector3? RichestCarrier(Vector3 position)
+    {
+        Vector3? richest = null;
+        float best = 0f;
+        foreach (Rival rival in Rivals())
+        {
+            Order carried = rival.Handler != null && rival.Ball != null ? rival.Handler.GetBestOrder() : null;
+            if (carried == null || chase.Barred(rival.Seat))
+                continue;
+            float worth = carried.Worth / (Flat(rival.Ball.transform.position - position) + ROAM_FAR);
+            if (worth > best)
+            {
+                best = worth;
+                richest = rival.Ball.transform.position;
+            }
+        }
+        return richest;
     }
 
     // Nothing to go for (every order taken, none due yet): it keeps moving, towards the nearest rival, so it's in the thick
@@ -1498,6 +2388,9 @@ public class BotDriver : MonoBehaviour, IDriveInput
         PlayerRoster roster = PlayerInstantiate.Instance != null ? PlayerInstantiate.Instance.Roster : null;
         if (roster == null || handler == null)
             return null;
+        Vector3? richest = picks ? RichestCarrier(position) : null;
+        if (richest != null)
+            return richest;
         Vector3? nearest = null;
         float best = float.MaxValue;
         foreach (PlayerSlot slot in roster.Players)
@@ -1516,16 +2409,138 @@ public class BotDriver : MonoBehaviour, IDriveInput
     }
 
     // A timed mode's goal: a seat to chase and boost into, or a place to drive to
-    Vector3? ModeTarget(Vector3 position)
+    Vector3? ModeTarget(Vector3 position, float dt)
     {
         chosen = null;
         Victim = null;
-        ModeGoal goal = BotModeTactics.Choose(ModeMatch.Current, OrderSync.SeatOf(handler), position, SeatBallPosition);
+        ModeGoal goal = packs ? BotModeTactics.ChooseAsPack(ModeMatch.Current, OrderSync.SeatOf(handler), position, BallOfSeat, VelocityOfSeat, BotInSeat)
+            : BotModeTactics.Choose(ModeMatch.Current, OrderSync.SeatOf(handler), position, SeatBallPosition);
         victimSeat = goal.Chase;
         victimBall = SeatBall(goal.Chase);
+        runsFrom = goal.RunsFrom;
+        toCrown = packs && victimBall == null && runsFrom == 0 && goal.Place != null;
         if (victimBall != null)
-            return victimBall.position;
+        {
+            // Where it meets it: the way to cut it off is in that already
+            if (intercept)
+                return MeetVictim(position, dt);
+            return goal.Place != null && ScooterAgent(out int agent) && NavMesh.SamplePosition(goal.Place.Value, out NavMeshHit cutOff, CUT_OFF_SNAP, Filter(agent))
+                ? cutOff.position : victimBall.position;
+        }
+        if (runsFrom != 0 && RunFrom(position) is Vector3 road)
+            return road;
+        // The crown on the road: straight to it. (RoadTowards moves a spot beside the water, so one on a bridge was never reached)
+        if (toCrown)
+            return goal.Place;
         return goal.Place != null ? RoadTowards(position, goal.Place.Value) : goal.Place;
+    }
+
+    const float CUT_OFF_SNAP = 25f;   // a cut-off point this far off the road is moved on to it, in metres
+    const float RUN_LEG = 110f;       // how far off the spots are it may run to, in metres
+    const float RUN_LEFT = 45f;       // it looks for the next one with this much of the road left
+    const float RUN_KEEP = 2.5f;      // it stays with a road this long (seconds)...
+    const float RUN_LOOK_EVERY = 0.5f; // ...unless a chaser cuts it off, which it looks for this often
+    const float RUN_WORSE = 0.5f;     // a road with less lead than this (seconds) is cut off
+    const float RUN_STAY = 0.4f;      // the road it's on counts this much better (seconds), so it doesn't dither
+    const int RUN_WAYS = 12;          // spots looked at, all round
+
+    // made once: the mode's goal is asked for every frame
+    static readonly Func<int, Vector3?> BallOfSeat = SeatBallPosition;
+    static readonly Func<int, Vector3> VelocityOfSeat = SeatVelocity;
+    static readonly Func<int, bool> BotInSeat = SeatIsBot;
+    bool toCrown;                     // Kings Crown: its target is the crown on the road
+    int runsFrom;                     // a mode: the seats it runs from (a mask), else 0
+    Vector3? runTo;
+    float nextRunLook, keepRunUntil;
+    NavMeshPath runPath;
+    readonly List<Vector3> runCorners = new List<Vector3>();
+    readonly List<Vector3> chasers = new List<Vector3>(), chaserMotion = new List<Vector3>();
+
+    // Running from chasers along the roads: of spots all round, the one whose road keeps the most lead on all of them
+    // (BotModeTactics.Lead). Null without one: then straight away from the nearest, as before
+    Vector3? RunFrom(Vector3 position)
+    {
+        if (!ScooterAgent(out int agent))
+            return null;
+        if (runTo != null && Time.time < nextRunLook && nextRunLook - Time.time <= RUN_LOOK_EVERY)
+            return runTo;
+        nextRunLook = Time.time + RUN_LOOK_EVERY;
+        chasers.Clear();
+        chaserMotion.Clear();
+        foreach (Rival rival in Rivals())
+        {
+            if (rival.Ball == null || (runsFrom & 1 << rival.Seat) == 0)
+                continue;
+            chasers.Add(rival.Ball.transform.position);
+            chaserMotion.Add(MotionOf(rival));
+        }
+        NavMeshQueryFilter filter = Filter(agent);
+        if (!NavMesh.SamplePosition(position, out NavMeshHit here, ROAD_REACH, filter))
+            return null;
+        Vector3 facing = Velocity();
+        if (Flat(facing) < 3f)
+            facing = driving.transform.forward;
+
+        float best = float.NegativeInfinity;
+        if (runTo != null)
+        {
+            float lead = RunLead(here.position, runTo.Value, facing, filter, out float left);
+            if (left < RUN_LEFT)
+                runTo = null;
+            else if (lead >= RUN_WORSE && Time.time < keepRunUntil)
+                return runTo;
+            else
+                best = lead + RUN_STAY;
+        }
+        Vector3? found = runTo;
+        for (int i = 0; i < RUN_WAYS; i++)
+        {
+            Vector3 spot = position + Quaternion.Euler(0f, 360f / RUN_WAYS * i, 0f) * Vector3.forward * RUN_LEG;
+            if (!NavMesh.SamplePosition(spot, out NavMeshHit road, CUT_OFF_SNAP, filter))
+                continue;
+            float lead = RunLead(here.position, road.position, facing, filter, out float _);
+            if (lead > best)
+            {
+                best = lead;
+                found = road.position;
+            }
+        }
+        keepRunUntil = Time.time + RUN_KEEP;
+        return runTo = found;
+    }
+
+    float RunLead(Vector3 from, Vector3 to, Vector3 facing, NavMeshQueryFilter filter, out float length)
+    {
+        length = 0f;
+        if (runPath == null)
+            runPath = new NavMeshPath();
+        if (!NavMesh.CalculatePath(from, to, filter, runPath) || runPath.status != NavMeshPathStatus.PathComplete)
+            return float.NegativeInfinity;
+        runCorners.Clear();
+        int count = runPath.GetCornersNonAlloc(cornerBuffer);
+        for (int i = 0; i < count; i++)
+        {
+            runCorners.Add(cornerBuffer[i]);
+            if (i > 0)
+                length += Flat(cornerBuffer[i] - cornerBuffer[i - 1]);
+        }
+        return BotModeTactics.Lead(runCorners, facing, chasers, chaserMotion);
+    }
+
+    static Vector3 SeatVelocity(int seat)
+    {
+        Transform ball = SeatBall(seat);
+        if (ball == null)
+            return Vector3.zero;
+        BallDriving scooter = ball.GetComponent<BallDriving>();
+        Rigidbody body = scooter.Sphere != null ? scooter.Sphere.GetComponent<Rigidbody>() : null;
+        return body != null && !body.isKinematic ? body.velocity : BotClaims.VelocityOf(seat, ball.position, Time.time);
+    }
+
+    static bool SeatIsBot(int seat)
+    {
+        Transform ball = SeatBall(seat);
+        return ball != null && ball.GetComponent<BallDriving>().DriveInput is BotDriver;
     }
 
     Vector3 fleeTo;
@@ -1615,6 +2630,10 @@ public class BotDriver : MonoBehaviour, IDriveInput
         }
         Skill = SkillNow();
 
+        // What it holds and where that goes: what turning aside costs
+        Order mine = handler != null ? handler.GetBestOrder() : null;
+        Vector3 myDrop = mine != null && mine.DropoffPoint != null ? mine.DropoffPoint.position : position;
+
         OrderManager orders = OrderManager.Instance;
         orderSpots.Clear();
         orderOptions.Clear();
@@ -1634,7 +2653,9 @@ public class BotDriver : MonoBehaviour, IDriveInput
                     Kind = BotOptionKind.Order,
                     Worth = order.Worth,
                     Golden = order.Value == Constants.OrderValue.Golden || order.IsLode,
-                    Distance = Flat(order.transform.position - position)
+                    Distance = Flat(order.transform.position - position),
+                    Haul = order.DropoffPoint != null ? Flat(order.DropoffPoint.position - order.transform.position) : 0f,
+                    ToMyDrop = Flat(myDrop - order.transform.position)
                 });
                 targets.Add(order);
                 victimBalls.Add(null);
@@ -1642,6 +2663,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
         }
         // A package taken or gone rolls afresh the next time it appears
         BotClaims.Sweep(freeKeys);
+        if (picks)
+            MarkBeaten(mySeat);
         MarkContested(position, mySeat, roster);
 
         if (roster != null)
@@ -1655,8 +2678,13 @@ public class BotDriver : MonoBehaviour, IDriveInput
                 Order best = other != null ? other.GetBestOrder() : null;
                 if (best == null || ball == null || other == handler)
                     continue;
+                Rival rival = new Rival { Seat = slot.Index, Ball = ball, Body = ball.Sphere != null ? ball.Sphere.GetComponent<Rigidbody>() : null };
                 options.Add(new BotOption
                 {
+                    Haul = best.DropoffPoint != null ? Flat(best.DropoffPoint.position - ball.transform.position) : 0f,
+                    ToMyDrop = Flat(myDrop - ball.transform.position),
+                    StolenWorth = best.Value == Constants.OrderValue.Golden || best.IsLode ? best.Worth : best.Worth * 2,
+                    Closing = BotTactics.Closing(ball.transform.position - position, MotionOf(rival), BotModeTactics.HUNT_PACE),
                     Kind = BotOptionKind.Steal,
                     Worth = best.Worth,
                     Golden = best.Value == Constants.OrderValue.Golden || best.IsLode,
@@ -1671,13 +2699,21 @@ public class BotDriver : MonoBehaviour, IDriveInput
             }
         }
 
-        BotSituation situation = new BotSituation
+        situation = new BotSituation
         {
             Profile = BotPersonality.For(Kind),
             MyScore = myScore,
             LeaderScore = leader,
             Held = handler != null ? handler.HeldCount : 0,
-            StealsOn = HouseRules.Playing.StealsOn
+            StealsOn = HouseRules.Playing.StealsOn,
+            Guards = guards,
+            HeldWorth = mine != null ? mine.Worth : 0,
+            DropDistance = Flat(myDrop - position),
+            Banking = Time.time < bankUntil,
+            TimeLeft = TimeLeft(),
+            ByRate = picks,
+            HornIn = driving.BoostReady ? 0f : Mathf.Max(0f, driving.BoostTimerMaxTime - driving.BoostElapsedTime),
+            NothingFree = orderSpots.Count == 0
         };
         int pick = BotTactics.Choose(situation, options, chosen != null ? targets.IndexOf(chosen) : -1);
         chosen = pick >= 0 ? targets[pick] : null;
@@ -1687,7 +2723,30 @@ public class BotDriver : MonoBehaviour, IDriveInput
         Victim = chosen as OrderHandler;
         victimSeat = Victim != null ? OrderSync.SeatOf(Victim) : -1;
         chaseLimit = BotTactics.ChaseSeconds(situation);
+        if (picks)
+            chaseLimit = Mathf.Max(chaseLimit, LEAST_CHASE); // every personality steals now and then
         ClaimPick(pick, mySeat, roster);
+    }
+
+    const float LEAST_CHASE = 3f;     // a chase lasts at least this long, whoever chases (seconds)
+
+    // Seconds left in the main round; no clock in the golden one
+    static float TimeLeft()
+    {
+        OrderManager orders = OrderManager.Instance;
+        bool main = GameManager.Instance != null && GameManager.Instance.MainState == GameState.Begin;
+        return main && orders != null && !orders.FinalOrderActive && orders.GameTimer > 0f ? orders.GameTimer : float.PositiveInfinity;
+    }
+
+    // The packages another bot will clearly reach first
+    void MarkBeaten(int mySeat)
+    {
+        foreach (int index in orderOptions)
+        {
+            BotOption option = options[index];
+            option.Beaten = BotClaims.BeatenTo(((Order)targets[index]).Key, mySeat, Time.time + option.Distance / BotTactics.PACE);
+            options[index] = option;
+        }
     }
 
     // The orders a human is making for: HumanHeading; Full when two other bots race for it already; Contested when this bot
@@ -1729,6 +2788,8 @@ public class BotDriver : MonoBehaviour, IDriveInput
             return;
         if (BotClaims.ClaimsPlace(options[pick]) && targets[pick] is Order order)
             BotClaims.Join(order.Key, mySeat);
+        if (targets[pick] is Order going)
+            BotClaims.GoFor(mySeat, going.Key, Time.time + options[pick].Distance / BotTactics.PACE);
         if (options[pick].VictimHuman && victimSeat >= 0)
             BotClaims.Hound(mySeat, victimSeat);
     }

@@ -28,6 +28,7 @@ namespace DoA.Tests
         public IEnumerator TearDown()
         {
             HouseRules.Current = HouseRules.Playing = HouseRules.Normal;
+            BotLab.Set(null);
             BotDriver.UsePlanner = true;
             BotDriver.Strength = 1f;
             if (Application.isPlaying)
@@ -276,24 +277,34 @@ namespace DoA.Tests
             if (anyFree)
                 Assert.IsNotNull(bot.Target, "it has an order to go for");
 
-            // The courier never chases
+            // The courier only chases with no package free
             bot.Kind = BotKind.Courier;
             deadline = Time.realtimeSinceStartup + 30;
             while (!GiveOrder(carrier) && Time.realtimeSinceStartup < deadline)
                 yield return null;
             Assert.IsTrue(GiveOrder(carrier), "player 2 carries an order again");
-            chased = false;
+            float chasedFor = 0f, longest = 0f;
             deadline = Time.realtimeSinceStartup + WATCH;
             while (Time.realtimeSinceStartup < deadline)
             {
-                chased |= bot.Victim != null;
+                bool free = false;
+                foreach (Order order in OrderManager.Instance.ActiveOrders)
+                    free |= order != null && order.IsActive && order.CanPickup && order.PlayerHolding == null;
+                // It chooses twice a second, so a package that appears ends its chase within that
+                chasedFor = free && bot.Victim != null ? chasedFor + Time.deltaTime : 0f;
+                longest = Mathf.Max(longest, chasedFor);
                 yield return null;
             }
-            Assert.IsFalse(chased, "the courier doesn't steal");
+            Assert.Less(longest, 1f, "the courier doesn't steal with a package free");
 
             // Steals off: the thief only collects
             HouseRules.Playing = new HouseRules(MatchLength.Normal, false, true);
             bot.Kind = BotKind.Thief;
+            // The courier may have been after someone: that chase ends as soon as it next chooses (not while it respawns)
+            deadline = Time.realtimeSinceStartup + 15;
+            while (bot.Victim != null && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsNull(bot.Victim, "the chase it was on ends");
             deadline = Time.realtimeSinceStartup + 30;
             while (!GiveOrder(carrier) && Time.realtimeSinceStartup < deadline)
                 yield return null;
@@ -489,7 +500,7 @@ namespace DoA.Tests
         // The most the line turns (degrees) from the nearest point over the next metres
         static float LineTurnAhead(BotDriver bot, float metres)
         {
-            IReadOnlyList<Vector3> line = bot.Line;
+            IReadOnlyList<Vector3> line = bot.PlannerLine; // a U-turn just past the order is a bend too
             int from = bot.LineNearest;
             if (from < 0 || from >= line.Count - 1)
                 return 180f;
@@ -976,6 +987,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotLab.Set(BotTrial.Hills + "=0"); // dry verges off: every open edge is ruled out
             yield return IntoMatch(1);
             NavMeshQueryFilter filter = ScooterFilter();
             BotDriver checker = RoadChecker();

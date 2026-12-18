@@ -36,6 +36,7 @@ public class TrailHandler : MonoBehaviour
         BoostFlare.AttachTo(ball); // the wisps round it while boosting, which the boosting player's own view doesn't draw
         SpiritTears.AttachTo(ball); // the walls it boosts through tear open, for everyone else
         ClashRings.Ready(); // the shockwave where two boosting players hit each other, made before the first one
+        Handovers.Ready(); // what a pickup and a drop-off look like, too
     }
 
     /// <summary>

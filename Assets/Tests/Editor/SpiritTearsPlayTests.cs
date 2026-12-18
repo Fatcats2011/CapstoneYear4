@@ -55,6 +55,7 @@ namespace DoA.Tests
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            Time.captureDeltaTime = 0f;
             RenderPipelineManager.beginCameraRendering -= Watch;
             HouseRules.Current = HouseRules.Playing = HouseRules.Normal;
             if (Application.isPlaying)
@@ -134,20 +135,22 @@ namespace DoA.Tests
             Assert.AreEqual(2 * SpiritTears.POOL, sheets.Count, "both scooters' sheets are ready");
             RenderPipelineManager.beginCameraRendering += Watch;
 
+            // Steady steps: on a busy machine one slow frame can cross a whole house, and phasing is looked for once a frame
+            Time.captureDeltaTime = 1f / 30f;
             button.Press();
             Assert.IsTrue(ghost.Boosting, "boosting");
             string trace = wall.wall.name + " at " + wall.point.ToString("0.0") + ": ";
             bool wasInside = false;
-            deadline = Time.realtimeSinceStartup + 8;
-            float began = Time.realtimeSinceStartup;
-            while (Time.realtimeSinceStartup < deadline && (ghost.Boosting || ghost.Phasing || Time.realtimeSinceStartup < began + 1f))
+            deadline = Time.realtimeSinceStartup + 60;
+            float began = Time.time;
+            while (Time.realtimeSinceStartup < deadline && Time.time < began + 8f && (ghost.Boosting || ghost.Phasing || Time.time < began + 1f))
             {
                 yield return null;
                 wasInside |= ghost.Phasing;
-                if (opened.Count > 0 && frame < 16 && Time.realtimeSinceStartup > nextPicture)
+                if (opened.Count > 0 && frame < 16 && Time.time > nextPicture)
                 {
                     // For a look (Logs/spirit-tear-live)
-                    nextPicture = Time.realtimeSinceStartup + 0.08f;
+                    nextPicture = Time.time + 0.08f;
                     Save(otherPicture, System.IO.Path.Combine(folder, "rival_" + frame.ToString("00") + ".png"));
                     Save(ownPicture, System.IO.Path.Combine(folder, "own_" + frame.ToString("00") + ".png"));
                     frame++;
@@ -158,6 +161,7 @@ namespace DoA.Tests
                         trace += "tear " + sheet.transform.position.ToString("0.0") + " x" + sheet.transform.localScale.x.ToString("0.0") + " with the ghost at " + ghost.Sphere.transform.position.ToString("0.0") + "; ";
                 }
             }
+            Time.captureDeltaTime = 0f;
             RenderPipelineManager.beginCameraRendering -= Watch;
             own.referenceCam.targetTexture = null;
             other.referenceCam.targetTexture = null;

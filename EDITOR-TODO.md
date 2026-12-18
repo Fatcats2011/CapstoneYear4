@@ -204,6 +204,42 @@ Nothing here has been played yet.
   - Options → DISPLAY: FULLSCREEN STYLE is dimmed. Switch to windowed with A: the window fits with its title bar showing. Go to a match and back: the window keeps its size.
   - Send the log. Mac: `~/Library/Logs/The Boo Crew/Dead on Arrival/Player.log`. Linux: `~/.config/unity3d/The Boo Crew/Dead on Arrival/Player.log`.
 
+## 16ze. Pickup rings and happy poof (5 minutes, two players)
+
+- **Pick up:** the beam shoots up, a ring bursts along the ground, the package tumbles onto your seat, and three rings rise round you as you drive off.
+- **Drop off:** the package flies to the customer, hearts float up, and the customer goes in a puff of smoke.
+- **At speed:** you can tell both happened without looking back.
+- **Colour:** the light matches the package.
+- **Mother Lode and golden order:** bigger.
+- **While boosting:** you see the other player's in the purple view.
+- **Smoke in the road:** it never hides your own ghost when you drive through it.
+- **Steal a package:** neither effect plays.
+- **Reduce motion on:** no ground ring, no sparks, no tumbling.
+- **Online:** the same on two PCs.
+
+## 16zf. Mode effects (10 minutes, two players, one match of each mode)
+
+- **Hot Potato, the package goes off:** a pink and purple blast with smoke and a ring along the road. The player's own hat flies up and a ghost in their colour rises out of the smoke.
+- **Infection, someone is caught:** their colour spirals out of them in wisps, then they turn white, with one pale ring on the road.
+- **Kings Crown, the crown is taken:** a beam of light comes down on the new holder and the crown floats down onto their head, with gold rays behind it.
+- **Kings Crown, your own beam:** it's faint enough that you can still see the road.
+- **Gold Rush, a Mother Lode appears:** the pillar and the package slam down, the road cracks with gold light and nuggets bounce out.
+- **From far away:** you can tell each one happened.
+- **While boosting:** you see them in the purple view.
+- **Highlight reel:** a blast, a catch and a crown taken each replay with their effect.
+- **Reduce motion on:** no flash, no flying hat, no nuggets, and the rays don't turn.
+- **Online:** the same on two PCs.
+
+## 16zd. Smarter CPU drivers (15 minutes, one PC)
+
+- **Solo against 3 bots, Standard:** they keep their speed through corners, over hills and after a pickup. Nobody stops for no reason.
+- **Carry something valuable:** a bot comes at you from ahead or the side and hits at full speed. A swerve at the last moment still shakes it.
+- **Steal from a bot:** it heads straight home with stolen packages and sometimes swerves or boosts back. Most of your steals should still work.
+- **Two rounds in a row:** the thief, hunter and courier aren't the same bots each match.
+- **Golden round:** bots take both jumps, the order changes hands, and you can still win it alone against three.
+- **King's Crown, Infection, Hot Potato:** bots run away well. Check you can still catch them.
+- **Too hard or too easy?** Tell me which mode, and whether it's their speed, their steals or how they run away. Each is a separate setting.
+
 ## 16s. Matchmaking queue: rebuild the Dispatch board (2 minutes, main editor)
 
 - **Setup:** run **Tools → Dead on Arrival → Dispatch → Build Board In Menu Scene → Replace**. Save the scene.

@@ -51,6 +51,12 @@ public class ModeVisuals : MonoBehaviour
     float nextTick;
     int shownCrown = ModeMatch.NONE, shownPotato = ModeMatch.NONE, shownInfected, shownOut;
 
+    // The moments' effects (ModeEffects). What was already so when this machine first saw the match gets none
+    bool watching;
+    int quietInfected, quietOut;
+    Order shownLode;
+    readonly Dictionary<int, float> dressAt = new Dictionary<int, float>(); // seats turning infected, and when (Time.time)
+
     // What changed on each seat, to put back
     readonly Dictionary<int, Material> ghostWas = new Dictionary<int, Material>();
     readonly Dictionary<Renderer, bool> hidden = new Dictionary<Renderer, bool>();
@@ -119,11 +125,16 @@ public class ModeVisuals : MonoBehaviour
             return;
         }
 
+        bool late = Watch(match);
         ShowPlayers(match);
         if (match.Mode == GameMode.KingsCrown && match.CrownSeat != shownCrown)
         {
             if (match.CrownSeat != ModeMatch.NONE)
+            {
                 Play("pickup");
+                if (!late)
+                    ModeEffects.Crowned(BallOf(match.CrownSeat), HeadOf(match.CrownSeat));
+            }
             SetSlowBoost(shownCrown, false);
             SetSlowBoost(match.CrownSeat, true);
             shownCrown = match.CrownSeat;
@@ -131,9 +142,27 @@ public class ModeVisuals : MonoBehaviour
         shownPotato = match.PotatoSeat;
     }
 
+    // The first sight of a match: who is infected or out already is shown with no effect. True that once
+    bool Watch(ModeMatch match)
+    {
+        if (watching)
+            return false;
+        watching = true;
+        quietInfected = match.Infected;
+        quietOut = match.Out;
+        return true;
+    }
+
+    static Transform HeadOf(int seat)
+    {
+        Transform torso = Find(PlayerOf(seat), "Torso");
+        return torso != null ? torso.Find("Head") : null;
+    }
+
     // Infected and out players. A seat whose player isn't here yet is tried again next frame
     void ShowPlayers(ModeMatch match)
     {
+        Watch(match);
         if (match.Mode == GameMode.Infection && (match.Infected & ~shownInfected) != 0)
             ShowInfected(match);
         if (match.Mode == GameMode.HotPotato && (match.Out & match.Players & ~shownOut) != 0)
@@ -168,10 +197,17 @@ public class ModeVisuals : MonoBehaviour
 
         // Gold Rush's Mother Lode gets the same pillar of light, wherever it is
         Order lode = Order.CurrentLode;
+        if (lode != shownLode)
+        {
+            // It has just appeared: one that's already carried (a late look) only shows
+            if (lode != null && lode.PlayerHolding == null)
+                ModeEffects.Strike(lode.PickupPoint.position, lode);
+            shownLode = lode;
+        }
         if (lode != null)
         {
             Show(ref beacon, MakeBeacon);
-            beacon.transform.position = lode.transform.position;
+            beacon.transform.position = lode.transform.position + Vector3.up * ModeEffects.PillarDrop();
         }
         else if (beacon != null && !crownShows)
             beacon.SetActive(false);
@@ -186,6 +222,7 @@ public class ModeVisuals : MonoBehaviour
 
         if (match != null)
             ShowPlayers(match);
+        DressDue();
         if (match != null && match.Mode == GameMode.HotPotato)
         {
             KeepOut();
@@ -251,9 +288,19 @@ public class ModeVisuals : MonoBehaviour
                 hiddenHat.enabled = false;
         }
 
+        return Crown(crown, head, ModeEffects.CrownDrop());
+    }
+
+    /// <summary>Puts a crown on this head (a ghost's, or a highlight reel stand-in's), this far over it. False without a torso under the head</summary>
+    internal static bool Crown(GameObject crown, Transform head, float over)
+    {
+        Transform torso = head != null ? head.parent : null;
+        if (torso == null)
+            return false;
+        Transform hat = head.Find("Hat Object");
         float headSize = Vector3.Distance(torso.position, head.position);
         Vector3 spot = hat != null ? hat.position : head.position;
-        crown.transform.position = spot + Vector3.up * (CROWN_ON_HEAD * headSize);
+        crown.transform.position = spot + Vector3.up * (CROWN_ON_HEAD * headSize + over);
         crown.transform.localScale = Vector3.one * (CROWN_HAT_WIDE * headSize / (2f * CROWN_RADIUS));
         Vector3 facing = head.forward;
         facing.y = 0f;
@@ -412,13 +459,13 @@ public class ModeVisuals : MonoBehaviour
     // A package's look from the scene's orders (their materials are in the build), or a plain one
     internal static Order AnyOrder() => FindObjectOfType<Order>(true);
 
-    GameObject MakeCrown()
+    /// <summary>The crown itself, standing on its base: the ring, its gold balls and its jewels and the light that makes it
+    /// shine (the one in a ghost's hands too: GhostProps)</summary>
+    internal static GameObject CrownModel(string name)
     {
         Order order = AnyOrder();
         Material gold = Matte(Glowing(order != null ? order.MaterialOf(3) : null, CROWN_GOLD, CROWN_GOLD * 0.35f, "Crown Gold"));
-        GameObject root = new GameObject("Crown", typeof(MeshFilter), typeof(MeshRenderer));
-        DontDestroyOnLoad(root);
-        root.transform.localScale = Vector3.one * CROWN_SCALE;
+        GameObject root = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
         root.GetComponent<MeshFilter>().sharedMesh = CrownMesh();
         if (gold != null)
             root.GetComponent<MeshRenderer>().sharedMaterial = gold;
@@ -438,6 +485,14 @@ public class ModeVisuals : MonoBehaviour
         light.range = 6f;
         light.intensity = 1.8f;
         light.shadows = LightShadows.None;
+        return root;
+    }
+
+    GameObject MakeCrown()
+    {
+        GameObject root = CrownModel("Crown");
+        DontDestroyOnLoad(root);
+        root.transform.localScale = Vector3.one * CROWN_SCALE;
 
         crownMarker = root.AddComponent<CompassMarker>();
         crownMarker.icon = ModeIcons.Crown();
@@ -653,7 +708,10 @@ public class ModeVisuals : MonoBehaviour
     static void Part(PrimitiveType type, Transform parent, Vector3 at, Vector3 scale, Quaternion rotation, Material material)
     {
         GameObject part = GameObject.CreatePrimitive(type);
-        Destroy(part.GetComponent<Collider>());
+        if (Application.isPlaying)
+            Destroy(part.GetComponent<Collider>());
+        else
+            DestroyImmediate(part.GetComponent<Collider>());
         part.transform.SetParent(parent, false);
         part.transform.localPosition = at;
         part.transform.localRotation = rotation;
@@ -696,11 +754,51 @@ public class ModeVisuals : MonoBehaviour
                 continue;
             if (!ghostWas.ContainsKey(seat))
                 ghostWas[seat] = ghost.sharedMaterials[0];
-            Dress(seat, InfectedCopy(ghostWas[seat]));
+            // Caught just now: the colour is pulled out of them first (ModeEffects), and they wear the infected one after
+            if ((quietInfected & 1 << seat) == 0 && Application.isPlaying)
+            {
+                Transform ball = BallOf(seat);
+                ModeEffects.Drain(ball != null ? ball : ghost.transform, SpiritTears.ColourOf(ghost));
+                dressAt[seat] = Time.time + ModeEffects.DRAINS;
+            }
+            else
+                Dress(seat, InfectedCopy(ghostWas[seat]));
             AddInfectedMarker(seat);
             Play("whoosh");
             shownInfected |= 1 << seat;
         }
+    }
+
+    readonly List<int> dressed = new List<int>();
+
+    // The ghosts whose colour has drained wear the infected one
+    void DressDue()
+    {
+        if (dressAt.Count == 0)
+            return;
+        dressed.Clear();
+        foreach (KeyValuePair<int, float> due in dressAt)
+        {
+            if (Time.time >= due.Value)
+                dressed.Add(due.Key);
+        }
+        foreach (int seat in dressed)
+        {
+            dressAt.Remove(seat);
+            if (ghostWas.TryGetValue(seat, out Material was))
+                Dress(seat, InfectedCopy(was));
+        }
+    }
+
+    /// <summary>The seat's own colour while it's infected (null: it isn't), and the infected one for a colour: the highlight reel's stand-ins wear them</summary>
+    internal static Material ColourBefore(int seat)
+    {
+        return instance != null && instance.ghostWas.TryGetValue(seat, out Material was) ? was : null;
+    }
+
+    internal static Material InfectedLook(Material original)
+    {
+        return instance != null ? instance.InfectedCopy(original) : null;
     }
 
     // In the same material as the ghost wore, its colours moved: the shader and its other settings stay
@@ -775,6 +873,14 @@ public class ModeVisuals : MonoBehaviour
             if (player == null)
                 continue;
             Play("death");
+            if ((quietOut & 1 << seat) == 0 && Application.isPlaying)
+            {
+                // Out just now: the blast, with their own hat and a ghost of their own, while they can still be copied
+                Transform from = BallOf(seat), hat = Find(player, "Hat Object");
+                SkinnedMeshRenderer ghost = GhostOf(seat);
+                ModeEffects.Blast(from != null ? from.position : player.transform.position, ghost != null && ghost.enabled ? ghost : null,
+                    hat != null ? hat.GetComponent<Renderer>() : null);
+            }
             TakeOut(seat, player);
             OrderHandler handler = OrderSync.HandlerIn(seat);
             BallDriving ball = handler != null ? handler.GetComponent<BallDriving>() : null;
@@ -928,6 +1034,9 @@ public class ModeVisuals : MonoBehaviour
 
     void PutEverythingBack()
     {
+        watching = false;
+        quietInfected = quietOut = 0;
+        dressAt.Clear();
         foreach (KeyValuePair<int, Material> was in ghostWas)
             Dress(was.Key, was.Value);
         ghostWas.Clear();

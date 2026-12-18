@@ -29,13 +29,12 @@ FINAL_IN = FINAL_GO - LEAD * BEAT2
 
 # Before the drop: (from, shot, seconds into the shot, the game sound's level)
 OPENING = [
-    (0.0, 'hook', 0.80, 1.2),
-    (0.95, 'hook_slow2', 1.95, 1.2),
-    (2.15, 'open_player', 0.38, 1.1),
+    (0.0, 'open_chase', 0.00, 1.2),
+    (2.5 * BEAT, 'open_wall', 0.92, 1.2),
 ]
 # From the drop on, one after the other: (beats, shot, seconds into the shot, the game sound's level)
 BODY = [
-    (3, 'open_exit', 2.55, 1.2),
+    (3, 'open_out', 2.60, 1.2),
     (2, 'chase', 0.00, 1.0),
     (2, 'job_pickup', 0.30, 1.0),
     (2, 'job_drift', 1.55, 1.0),
@@ -46,7 +45,7 @@ BODY = [
     (1, 'chain2', 0.62, 1.1),
     (1, 'chain3', 0.30, 1.1),
     (2, 'steal_p5', 0.30, 1.1),
-    (2, 'steal_p3', 0.22, 1.1),
+    (2, 'steal_p3', 0.15, 1.1),
     (2, 'clash', 0.15, 1.1),
     (2, 'line_a', 0.20, 1.0),
     (2, 'line_b', 0.20, 1.0),
@@ -84,7 +83,7 @@ FINALE = [
     (2, 'go_street', 0.40, 1.0),
     (2, 'go_deliver', 0.00, 1.1),
     (3, 'podium', 3.40, 0.8),
-    (3, 'podium_close', 0.95, 0.8),
+    (3, 'podium_close', 5.25, 0.8),
 ]
 SWITCH = DROP + sum(cut[0] for cut in BODY) * BEAT
 CARD = SWITCH + sum(cut[0] for cut in FINALE) * BEAT2
@@ -112,7 +111,7 @@ def at(shot, turn=0):
 MINT, GOLD, CROWN, SICK, CURSED, ICE = (44, 217, 154), (255, 176, 0), (255, 224, 70), (190, 240, 255), (255, 70, 200), (90, 190, 255)
 # (from, to, words, height on the screen 0..1, size[, colour of the edge and glow[, colour of the letters]])
 WORDS = [
-    (2.45, DROP + BEAT * 1.4, 'BOOST THROUGH WALLS', 0.86, 1.1),
+    (2.45, DROP + BEAT * 1.4, 'WALLS ARE JUST A SUGGESTION IN', 0.86, 0.8),
     (at('job_pickup'), at('job_drift'), 'GRAB THE ORDER', 0.17, 1.0),
     (at('job_drift'), at('job_deliver2'), 'DRIFT FOR SPEED', 0.17, 1.0),
     (at('job_deliver2'), at('smug'), 'DELIVER. GET PAID.', 0.17, 1.0),

@@ -84,5 +84,55 @@ namespace DoA.Tests
         {
             Assert.IsNull(BotModeTactics.Choose(null, 0, Vector3.zero, BallOf).Place);
         }
+
+        static ModeGoal Pack(ModeMatch match, int me, Vector3 velocity)
+        {
+            return BotModeTactics.ChooseAsPack(match, me, balls[me], BallOf, seat => velocity, seat => true);
+        }
+
+        [Test]
+        public void Pack_TheNearestChasesTheCrown_TheOthersCutItOff()
+        {
+            ModeMatch match = ModeMatch.Begin(GameMode.KingsCrown, FOUR, Vector3.zero, 0f);
+            balls[0] = Vector3.zero;
+            balls[1] = new Vector3(0f, 0f, -35f);
+            balls[2] = new Vector3(30f, 0f, 35f);
+            balls[3] = new Vector3(-50f, 0f, 20f);
+            match.Tick(0f, 0.1f, BallOf, Nothing);
+            Vector3 way = new Vector3(0f, 0f, 20f);
+
+            ModeGoal first = Pack(match, 1, way), second = Pack(match, 2, way), third = Pack(match, 3, way);
+            Assert.AreEqual(0, first.Chase);
+            Assert.IsNull(first.Place);
+            Assert.AreEqual(0, second.Chase);
+            Assert.Greater(second.Place.Value.z, 30f, "ahead of it");
+            Assert.Less(third.Place.Value.x, -10f, "on its own side");
+            Assert.AreEqual(0b1110, Pack(match, 0, way).RunsFrom);
+        }
+
+        [Test]
+        public void Pack_InfectionHunters_TakeAThiefEach()
+        {
+            ModeMatch match = ModeMatch.Begin(GameMode.Infection, FOUR, Vector3.zero, 0f, new System.Random(7));
+            int first = match.FirstHunter, second = (first + 1) % 4, near = (first + 2) % 4, far = (first + 3) % 4;
+            match.Strike(first, second, 1f);
+            balls[first] = Vector3.zero;
+            balls[second] = new Vector3(5f, 0f, 0f);
+            balls[near] = new Vector3(0f, 0f, 40f);
+            balls[far] = new Vector3(60f, 0f, 40f);
+            Assert.AreNotEqual(Pack(match, first, Vector3.zero).Chase, Pack(match, second, Vector3.zero).Chase);
+        }
+
+        [Test]
+        public void Lead_ARoadAwayFromEveryChaser_BeatsOneAwayFromTheNearest()
+        {
+            Vector3[] chasers = { new Vector3(0f, 0f, -20f), new Vector3(0f, 0f, 60f) };
+            Vector3[] still = { Vector3.zero, Vector3.zero };
+            float ahead = BotModeTactics.Lead(new[] { Vector3.zero, new Vector3(0f, 0f, 140f) }, Vector3.forward, chasers, still);
+            float aside = BotModeTactics.Lead(new[] { Vector3.zero, new Vector3(140f, 0f, 0f) }, Vector3.forward, chasers, still);
+            float deadEnd = BotModeTactics.Lead(new[] { Vector3.zero, new Vector3(40f, 0f, 0f) }, Vector3.forward, chasers, still);
+            Assert.Greater(aside, ahead);
+            Assert.Greater(aside, deadEnd);
+        }
     }
 }

@@ -8,7 +8,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJECT = os.path.abspath(os.path.join(HERE, '..', '..'))
-COPY = os.path.abspath(os.path.join(PROJECT, '..', '_doa_capture', 'CapstoneYear4'))
+# DOA_CAPTURE: another folder beside the project for the copy, when two sessions film at once
+COPY = os.path.abspath(os.path.join(PROJECT, '..', os.environ.get('DOA_CAPTURE') or '_doa_capture', 'CapstoneYear4'))
 MIRROR = os.path.abspath(os.path.join(PROJECT, '..', '_doa_test_mirror', 'CapstoneYear4'))
 UNITY = r'C:\Program Files\Unity\Hub\Editor\2022.3.62f3\Editor\Unity.exe'
 
@@ -68,10 +69,17 @@ def main():
     shutil.copy(os.path.join(HERE, 'TrailerBuild.cs'), editor)
 
     log = os.path.join(COPY, 'build.log')
-    code = subprocess.call([UNITY, '-batchmode', '-quit', '-projectPath', COPY, '-buildTarget', 'Win64',
-                            '-executeMethod', 'TrailerBuild.Windows', '-logFile', log])
+    sys.path.insert(0, os.path.join(HERE, '..'))
+    import slots
+    with slots.hold('unity', 2):
+        code = build(log)
     print('build exit', code, 'log', log)
     sys.exit(code)
+
+
+def build(log):
+    return subprocess.call([UNITY, '-batchmode', '-quit', '-projectPath', COPY, '-buildTarget', 'Win64',
+                            '-executeMethod', 'TrailerBuild.Windows', '-logFile', log])
 
 
 if __name__ == '__main__':

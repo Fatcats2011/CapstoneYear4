@@ -1,0 +1,13 @@
+[Copy of Ryan's unsaved edit, read from the Steamworks tab on 2026-12-17. Changed passages only; everything else matches about_this_game_steam_bbcode.txt.]
+
+Card 1: You are a ghost courier with a souped-up scooter, working a ghostly city full of hungry customers, and up to three rivals are trying to take your tips. Pick up orders, race them across Necropolis, drive through walls to get there first, and steal whatever your competition is carrying.
+
+Card 2: Short on players? Short on people, No Problem,  CPU couriers fill the empty seats.
+
+Card 5: ...so the whole lobby can see exactly who is worth chasing. The longer a fight...
+
+"Rivals with personality" section: removed.
+
+Make it yours: colour -> color.
+
+Blank lines added around cards 1-5, after card 7, and before "Make it yours" and "Languages"; none around card 6.

@@ -45,6 +45,83 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void Build_ThroughACorner_PassesRightOverIt_AndSaysWhereCornersAre()
+        {
+            var corners = new List<Vector3> { Vector3.zero, new Vector3(0, 0, 30), new Vector3(30, 0, 30), new Vector3(30, 0, 60) };
+            var line = new List<Vector3>();
+            var at = new List<int>();
+            BotLine.Build(corners, line, 1, at);
+
+            Assert.AreEqual(corners.Count, at.Count);
+            Assert.AreEqual(corners[1], line[at[1]], "the order it runs through is on the line");
+            Assert.AreNotEqual(corners[2], line[at[2]], "any other corner is still kept off");
+            Assert.AreEqual(line.Count - 1, at[3]);
+
+            BotLine.Straight(corners, line, at);
+            for (int i = 0; i < corners.Count; i++)
+                Assert.AreEqual(corners[i], line[at[i]]);
+            for (int i = 1; i < line.Count; i++)
+                Assert.LessOrEqual((line[i] - line[i - 1]).magnitude, BotLine.SAMPLE + 0.01f);
+        }
+
+        [Test]
+        public void Ease_OpensTheBend_InsideTheRoad_AndStillRunsThroughTheOrder()
+        {
+            // a street 12 m wide turning right, the line close to its inside corner
+            bool Road(Vector3 p) => (Mathf.Abs(p.x - -4f) <= 6f && p.z <= 46f) || (Mathf.Abs(p.z - 40f) <= 6f && p.x >= -10f);
+            float Room(Vector3 a, Vector3 b)
+            {
+                float far = (b - a).magnitude;
+                for (float d = 0f; d < far; d += 0.1f)
+                    if (!Road(a + (b - a) * (d / far)))
+                        return d;
+                return far;
+            }
+            float Sharpest(List<Vector3> l)
+            {
+                float most = 0f;
+                for (int i = 4; i < l.Count - 4; i++)
+                    most = Mathf.Max(most, Vector3.Angle(l[i] - l[i - 4], l[i + 4] - l[i]));
+                return most;
+            }
+            var line = new List<Vector3>();
+            var at = new List<int>();
+            var corners = new List<Vector3> { Vector3.zero, new Vector3(1, 0, 35), new Vector3(50, 0, 35), new Vector3(80, 0, 40) };
+            BotLine.Build(corners, line, 2, at);
+            float before = Sharpest(line);
+            BotLine.Straight(corners, line, at);
+            BotLine.Ease(line, Vector3.forward, at[2], Room);
+
+            Assert.Less(Sharpest(line), before - 8f, "a wider bend than the smoothed line's");
+            Assert.LessOrEqual((line[at[2]] - new Vector3(50, 0, 35)).magnitude, BotLine.THROUGH_CLEAR + 1e-3f);
+            foreach (Vector3 p in line)
+                Assert.IsTrue(Road(p), "on the road at " + p);
+        }
+
+        [Test]
+        public void StillGood_OnlyNearTheLine_GoingItsWay_BeforeItsEnd()
+        {
+            var line = new List<Vector3>();
+            BotLine.Build(new List<Vector3> { Vector3.zero, new Vector3(0, 0, 40) }, line);
+            Vector3 along = new Vector3(0, 0, 20), across = new Vector3(20, 0, 0);
+
+            Assert.IsTrue(BotLine.StillGood(line, 5, line[5] + Vector3.right * 4f, along));
+            Assert.IsFalse(BotLine.StillGood(line, 5, line[5] + Vector3.right * 6f, along), "knocked off it");
+            Assert.IsFalse(BotLine.StillGood(line, 5, line[5], across * 0.5f - along), "going back along it");
+            Assert.IsTrue(BotLine.StillGood(line, 5, line[5], Vector3.back), "barely moving: any way");
+            Assert.IsFalse(BotLine.StillGood(line, line.Count - 1, line[line.Count - 1], along), "past its end");
+        }
+
+        [Test]
+        public void TurnCost_NothingForAGentleTurn_MostForFacingAbout_LessWhenSlow()
+        {
+            Assert.AreEqual(0f, BotLine.TurnCost(-25f, 25f));
+            Assert.AreEqual(BotLine.ABOUT_TURN, BotLine.TurnCost(180f, 25f), 1e-3f);
+            Assert.Less(BotLine.TurnCost(90f, 25f), BotLine.TurnCost(-150f, 25f));
+            Assert.Less(BotLine.TurnCost(180f, 5f), BotLine.TurnCost(180f, 15f));
+        }
+
+        [Test]
         public void Build_NearlyStraightCorner_BarelyMoves()
         {
             List<Vector3> line = new List<Vector3>();

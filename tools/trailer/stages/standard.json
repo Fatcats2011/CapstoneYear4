@@ -30,6 +30,262 @@
  },
  "shots": [
   {
+   "name": "open_chase",
+   "seconds": 3,
+   "pre": 0.8,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 35.2,
+     "z": 79,
+     "yaw": 180,
+     "speed": 21,
+     "path": [
+      35.2,
+      10
+     ],
+     "cues": [
+      {
+       "t": 0.5,
+       "act": "emote",
+       "name": "Quick Peek"
+      }
+     ],
+     "max": 21,
+     "hold": [
+      "Hard"
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 32.9,
+     "z": 80.2,
+     "yaw": 180,
+     "speed": 21,
+     "path": [
+      32.9,
+      10
+     ],
+     "cues": [],
+     "max": 21.1
+    },
+    {
+     "seat": 2,
+     "x": 37.6,
+     "z": 80.6,
+     "yaw": 180,
+     "speed": 21,
+     "path": [
+      37.6,
+      10
+     ],
+     "cues": [],
+     "max": 21.1
+    },
+    {
+     "seat": 3,
+     "x": 39.6,
+     "z": 82.5,
+     "yaw": 180,
+     "speed": 21,
+     "path": [
+      39.4,
+      10
+     ],
+     "cues": [],
+     "max": 21.2
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 0,
+    "lookseat": 0,
+    "look": [
+     0,
+     1.2,
+     0
+    ],
+    "fov": 62,
+    "from": [
+     1.0,
+     1.8,
+     4.4
+    ],
+    "to": [
+     -0.8,
+     1.7,
+     4.2
+    ]
+   }
+  },
+  {
+   "name": "open_wall",
+   "seconds": 3.4,
+   "pre": 0.1,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 47.5,
+     "z": 115,
+     "yaw": 270,
+     "speed": 21,
+     "path": [
+      16,
+      115,
+      0,
+      115,
+      -12,
+      112,
+      -20,
+      114,
+      -25,
+      140
+     ],
+     "cues": [
+      {
+       "t": 1.05,
+       "act": "boost"
+      }
+     ],
+     "max": 21,
+     "hold": [
+      "Hard"
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 51.5,
+     "z": 111.8,
+     "yaw": 270,
+     "speed": 21,
+     "path": [
+      10,
+      111.8
+     ],
+     "cues": [
+      {
+       "t": 1.0,
+       "act": "stop"
+      },
+      {
+       "t": 1.75,
+       "act": "emote",
+       "name": "Shrug"
+      }
+     ],
+     "max": 21
+    },
+    {
+     "seat": 2,
+     "x": 55.5,
+     "z": 118.3,
+     "yaw": 270,
+     "speed": 21,
+     "path": [
+      10,
+      118.3
+     ],
+     "cues": [
+      {
+       "t": 0.8,
+       "act": "stop"
+      }
+     ],
+     "max": 21
+    },
+    {
+     "seat": 3,
+     "x": 52.5,
+     "z": 114.6,
+     "yaw": 270,
+     "speed": 21,
+     "path": [
+      10,
+      114.4
+     ],
+     "cues": [
+      {
+       "t": 0.92,
+       "act": "stop"
+      },
+      {
+       "t": 1.7,
+       "act": "emote",
+       "name": "Double Take"
+      }
+     ],
+     "max": 21
+    }
+   ],
+   "camera": {
+    "type": "fixed",
+    "from": [
+     28.5,
+     1.9,
+     121.7
+    ],
+    "look": [
+     14.5,
+     2.1,
+     114.2
+    ],
+    "lookseat": -1,
+    "fov": 66
+   }
+  },
+  {
+   "name": "open_out",
+   "seconds": 5.5,
+   "pre": 1.7,
+   "slow": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 97,
+     "z": 111,
+     "yaw": 270,
+     "speed": 23,
+     "path": [
+      20,
+      111,
+      0,
+      111,
+      -12,
+      112,
+      -20,
+      120,
+      -23,
+      145
+     ],
+     "cues": [
+      {
+       "t": -0.75,
+       "act": "boost"
+      }
+     ],
+     "max": 0,
+     "hold": [
+      "Hard"
+     ]
+    }
+   ],
+   "camera": {
+    "type": "fixed",
+    "from": [
+     -11,
+     1.5,
+     113.6
+    ],
+    "look": [
+     0,
+     1,
+     0
+    ],
+    "lookseat": 0,
+    "fov": 50
+   }
+  },
+  {
    "name": "open_front",
    "seconds": 3.5,
    "pre": 1,
@@ -1582,7 +1838,7 @@
       {
        "t": 0.1,
        "act": "emote",
-       "name": "BigWave"
+       "name": "Overhead Wave"
       }
      ],
      "colour": 0,
@@ -1603,7 +1859,7 @@
       {
        "t": 0,
        "act": "emote",
-       "name": "HatShowOff"
+       "name": "Hat Flip"
       }
      ],
      "colour": 4,
@@ -1624,7 +1880,7 @@
       {
        "t": 0.2,
        "act": "emote",
-       "name": "Victory"
+       "name": "Raise The Roof"
       }
      ],
      "colour": 3,
@@ -1645,7 +1901,7 @@
       {
        "t": 0.1,
        "act": "emote",
-       "name": "Raspberry"
+       "name": "Neck Crack"
       }
      ],
      "colour": 2,
@@ -1693,7 +1949,7 @@
       {
        "t": 0.1,
        "act": "emote",
-       "name": "Taunt"
+       "name": "Arm Pump Dance"
       }
      ],
      "colour": 1,
@@ -1714,7 +1970,7 @@
       {
        "t": 0,
        "act": "emote",
-       "name": "Cackle"
+       "name": "Shoulder Shake"
       }
      ],
      "colour": 2,
@@ -1735,7 +1991,7 @@
       {
        "t": 0.2,
        "act": "emote",
-       "name": "KnuckleCrack"
+       "name": "Neck Crack"
       }
      ],
      "colour": 4,
@@ -1756,7 +2012,7 @@
       {
        "t": 0.1,
        "act": "emote",
-       "name": "BigWave"
+       "name": "Overhead Wave"
       }
      ],
      "colour": 5,

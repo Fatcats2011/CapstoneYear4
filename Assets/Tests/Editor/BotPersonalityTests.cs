@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 
 namespace DoA.Tests
@@ -63,6 +64,20 @@ namespace DoA.Tests
             Assert.AreEqual(1f, BotPersonality.For(BotKind.Hunter).HumanBigAppetite);
             Assert.AreEqual(0f, BotPersonality.For(BotKind.Thief).HumanBigAppetite);
             Assert.AreEqual(0f, BotPersonality.For(BotKind.Courier).HumanBigAppetite);
+        }
+
+        [Test]
+        public void Deal_OneOfEach_InAnyOrder()
+        {
+            HashSet<BotKind> firsts = new HashSet<BotKind>();
+            for (int seed = 0; seed < 30; seed++)
+            {
+                BotKind[] dealt = BotPersonality.Deal(new System.Random(seed));
+                CollectionAssert.AreEquivalent(new[] { BotKind.Thief, BotKind.Hunter, BotKind.Courier }, dealt);
+                firsts.Add(BotPersonality.ForRank(0, dealt));
+                Assert.AreEqual(BotKind.Courier, BotPersonality.ForRank(3, dealt), "never a second thief");
+            }
+            Assert.AreEqual(3, firsts.Count);
         }
     }
 }

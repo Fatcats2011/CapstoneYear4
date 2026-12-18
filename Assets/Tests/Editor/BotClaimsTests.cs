@@ -209,5 +209,18 @@ namespace DoA.Tests
             Assert.IsFalse(BotClaims.ClaimsPlace(Package(100, 20f)), "no human heads for it");
             Assert.IsFalse(BotClaims.ClaimsPlace(new BotOption { Kind = BotOptionKind.Steal, HumanHeading = true }));
         }
+
+        [Test]
+        public void BeatenTo_OnlyByAnotherBotClearlyFirst()
+        {
+            BotClaims.Clear();
+            BotClaims.GoFor(1, 7, 10f);
+            Assert.IsTrue(BotClaims.BeatenTo(7, 2, 12f));
+            Assert.IsFalse(BotClaims.BeatenTo(7, 2, 11f), "near enough to race");
+            Assert.IsFalse(BotClaims.BeatenTo(8, 2, 12f), "another package");
+            Assert.IsFalse(BotClaims.BeatenTo(7, 1, 12f), "its own");
+            BotClaims.Leave(1);
+            Assert.IsFalse(BotClaims.BeatenTo(7, 2, 12f));
+        }
     }
 }

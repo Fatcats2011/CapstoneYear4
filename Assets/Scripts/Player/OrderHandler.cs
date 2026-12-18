@@ -116,7 +116,7 @@ public class OrderHandler : MonoBehaviour
     /// This method checks if the player can carry an order and adds it to their bike if they can.
     /// </summary>
     /// <param name="inOrder">Order the player is trying to pick up</param>
-    public void AddOrder(Order inOrder)
+    public void AddOrder(Order inOrder, bool stolen = false)
     {
         // Online, the host decides pickups: a client shows the host's
         if (!OrderSync.MayChange)
@@ -137,6 +137,9 @@ public class OrderHandler : MonoBehaviour
                 // This player's pad: a tick for a package, big for the golden order or the Mother Lode (Haptics)
                 Haptics.Feel(this, inOrder.Value == Constants.OrderValue.Golden ? HapticKind.GoldenPickup
                     : inOrder.IsLode ? HapticKind.LodeGrab : HapticKind.Pickup);
+                // Where it was, for its way to the seat (Handovers; a steal has a look of its own): the pickup moves its beam
+                bool drawn = !stolen && inOrder.orderMeshObject != null && inOrder.beacon != null;
+                Vector3 from = drawn ? inOrder.orderMeshObject.transform.position : default, beam = drawn ? inOrder.beacon.transform.position : default;
                 inOrder.Pickup(this);
                 hasOrder = true;
                 
@@ -154,6 +157,8 @@ public class OrderHandler : MonoBehaviour
                     order1.transform.parent = order1Position;
                     order1.SetMeshPosition(order1Position.position);
                 }
+                if (drawn)
+                    Handovers.PickedUp(inOrder, this, from, beam);
             }
 
             SetDrivingIndicators();
@@ -187,6 +192,7 @@ public class OrderHandler : MonoBehaviour
                 ReportDropOff(rightOrder);
             }
             AnnounceDelivery(order1);
+            Handovers.DroppedOff(order1);
             order1.DeliverOrder();
             order1 = null;
             ScoreManager.Instance.UpdatePlacement();
@@ -204,6 +210,7 @@ public class OrderHandler : MonoBehaviour
                 ReportDropOff(rightOrder);
             }
             AnnounceDelivery(order2);
+            Handovers.DroppedOff(order2);
             order2.DeliverOrder();
             order2 = null;
             ScoreManager.Instance.UpdatePlacement();
@@ -568,7 +575,7 @@ public class OrderHandler : MonoBehaviour
         playerAnimator.SetTrigger(HashReference._stealLeftTrigger);
         soundPool.PlayOrderTheft();
         victim.LoseOrder(order);
-        AddOrder(order);
+        AddOrder(order, true);
         if (StealsCount)
         {
             // The order is worth more now, here and on every machine that replays this steal (twice in Gold Rush's rush hour)
