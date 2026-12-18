@@ -129,7 +129,7 @@ Nothing here has been played yet.
 
 Nothing here has been played yet.
 
-- **Options:** GENERAL has Language and Units. DISPLAY starts with Fullscreen and Resolution: left / right only changes the shown value; A applies it and a "Keep these settings? 10" box appears. Let it run out: it goes back. Choose KEEP: kept after a restart. Mash A right after applying: nothing breaks. AUDIO has Music, Effects and In the background, no Master; an old save that had Master low is now full volume.
+- **Options:** GENERAL has Language, Units, Split-screen (moved from DISPLAY, which now has six rows), Button prompts, Player names and Pause on focus loss. Button prompts: XBOX / PLAYSTATION change every pad prompt on screen at once (pause, results, lobby, page header), KEYBOARD shows keys even with a pad in hand, AUTO goes back. Player names OFF: no Steam picture over remote ghosts online and no name tags in the highlight reel (scoreboard, results cards and colourblind badges stay). Pause on focus loss ON: alt-tab in an offline match opens the pause menu; not in menus, the countdown, the reel, results or online. DISPLAY starts with Fullscreen and Resolution: left / right only changes the shown value; A applies it and a "Keep these settings? 10" box appears. Let it run out: it goes back. Choose KEEP: kept after a restart. Mash A right after applying: nothing breaks. AUDIO has Music, Effects and In the background, no Master; an old save that had Master low is now full volume.
 - **Lobby:** Main menu ↔ online lobby is one calm fade, no flash. The HOLD FIND PLAYERS text on empty podiums is smaller. The READY stamp has no inner ring. Vote to start, then press B / Circle: your vote comes off, you stay. Ready up: the LEAVE prompt reads UNREADY.
 - **Spin:** in both lobbies and the Customize pop-up, the right stick or Q / E spins your scooter. Online, A / D and the left stick spin it too while the colour/hat pickers are closed (offline they still move the pickers; say if you want that changed). Check the spin direction.
 - **Loading:** going into a match you never see the local lobby before the loading screen; the wipe is faster.
@@ -145,6 +145,64 @@ Nothing here has been played yet.
 - **Results:** Kings Crown cards show crown time, Infection shows points, Hot Potato shows time; the mode name is under the title; no money breakdown outside Standard and Gold Rush. In the highlight reel packages look like real packages, not pink cubes.
 - **Linux, joined player:** no white blob flashing over the screen.
 - **Linux, cutscenes:** the opening and golden cutscenes show, not black.
+- **Lobby entrance:** from the title screen pick Local Play, then Multiplayer (and back out and in again): your ghost plays its Materialise entrance once the screen has faded in or the Dispatch room is in view, and Dispatch's tickets light up then. Two local pads: they enter one after another. A friend joining later still gets theirs once; coming back to the Dispatch lobby after a match plays none.
+- **Controls screen:** Options → CONTROLS → CHANGE CONTROLS, and Pause → CONTROLS. It should look like the Options pages: big white names on the left, the key or button on the right, a white arrow beside the picked row, the page header and B RETURN still showing over Options (a dimmed screen with its own title and B RETURN from the pause menu), and a short fade-in. A, B, X, Y, LB, RB show their button art (PlayStation art on a PlayStation pad); other buttons and keys show their names. Check all 12 keyboard rows fit and the arrow lines up with each row (if not: `CURSOR_OFFSET` / row spacing in `ControlsPanel`). Rebind, swap, reset and B still work.
+
+## 16y. Boosting through players (5 minutes)
+
+- **Through, not into:** boost at a rival. You go straight through at full speed, and they still lose their package and get thrown aside.
+- **Both boosting:** boost head-on at someone who is boosting too. The clash ring (16za) and a shake, nobody steals, nobody stops.
+- **Ends inside someone:** let the boost run out while you overlap them. Neither of you should be flung away.
+- **No boost:** plain driving into someone still bumps.
+- **Online:** the same three checks on two PCs.
+
+## 16z. Spirit tears on walls (5 minutes, two players)
+
+- **Going in:** watch someone boost into a house. The wall tears open in their colour, with sparks.
+- **Coming out:** same on the far side, a little bigger. No warning before it.
+- **Your own screen:** boost through a house yourself. You see no tear.
+- **Small things:** boost through carts, stalls and fences. Nothing tears.
+- **Joined houses:** one tear in, one tear out, none between.
+- **Windows and lamps:** none poke through the tear.
+- **Size and length:** say if it's too big, small, short or long.
+- **Online:** the same on two PCs.
+
+## 16za. Clash ring (5 minutes, two players)
+
+- **The ring:** boost head-on at someone who is boosting too. A ring races out along the road, half in each colour, with a white flash.
+- **Once:** one ring per clash, on both your screens.
+- **Can you read it now:** as one of the two (in the purple boost view), and as a third player driving past. The first version couldn't be seen.
+- **The ground:** try it on a slope, next to a house and at a dock's edge. It bends with the ground and stops at the wall and the edge.
+- **Reduce motion on:** no white flash, the ring stays.
+- **Size, length, brightness:** say what to change.
+- **Online:** the same on two PCs.
+
+## 16zb. Spirit wisps (5 minutes, two players)
+
+- **Read it:** watch someone boost. Three lights in their colour spiral round the scooter, with the tail and the wheelie as before.
+- **From anywhere:** coming at you, overtaking you, and far down a street.
+- **The ghost stays clear:** you can still see its face, hat and package.
+- **Corners:** the ribbons bend round them.
+- **Your own boost:** you see no wisps on yourself.
+- **Both boosting:** you still see the other one's wisps in the purple view.
+- **Hot Potato:** you can tell the potato's pink flame from a boost.
+- **Highlight reel:** ghosts have the wisps while boosting there too.
+- **Size, speed and brightness:** say what to change.
+- **Online:** the same on two PCs.
+
+## 16zc. Local Play fixes from 16 December (10 minutes, one PC)
+
+- **Tutorial on (local, 2+ players):** everyone starts in their own tutorial lane and stays there. Drive it through: the first wave starts once all of you are out.
+- **CPU drivers:** while you do the tutorial they drive round the city. At the first wave they go for orders.
+- **Tutorial off (MATCH RULES, new row):** no tutorial walls, arrows or cutouts anywhere, in the opening cutscene too. The match goes straight to the first wave.
+- **Local player select:** turn your scooter (right stick, or Q / E). It turns on the spot and the light stays put. MATCH RULES now sits at the top under TONIGHT'S SHIFT, off the hat pickers.
+- **Hold prompts:** hold A (Space) to skip the cutscene and on Dispatch. The ring stays on the button and covers no words.
+- **Keyboard in 4-player split-screen:** the SPACE key under your scooter and the other keys read easily. If the size is off, tell me.
+- **Highlight reel:** no purple boxes round the buildings.
+- **Mac and Linux (needs a new build from main, uploaded to Steam: the 11 December upload has none of the Linux fixes):**
+  - The opening and other cutscenes show, not black. Join someone else's game: no bright blob or broken lighting.
+  - Options → DISPLAY: FULLSCREEN STYLE is dimmed. Switch to windowed with A: the window fits with its title bar showing. Go to a match and back: the window keeps its size.
+  - Send the log. Mac: `~/Library/Logs/The Boo Crew/Dead on Arrival/Player.log`. Linux: `~/.config/unity3d/The Boo Crew/Dead on Arrival/Player.log`.
 
 ## 16s. Matchmaking queue: rebuild the Dispatch board (2 minutes, main editor)
 

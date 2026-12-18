@@ -37,6 +37,8 @@ public class HighlightReel : MonoBehaviour
     {
         public GameObject Body;
         public TrailRenderer Trail;
+        public SpiritWisps Wisps;
+        public Renderer Ghost;
         public GameObject Parcel;
         public MeshFilter ParcelFilter;
         public MeshRenderer ParcelRenderer;
@@ -262,6 +264,7 @@ public class HighlightReel : MonoBehaviour
         if (!shown)
         {
             standIn.Parcel.SetActive(false);
+            standIn.Wisps.PutOut();
             standIn.WasHidden = true;
             return;
         }
@@ -274,6 +277,9 @@ public class HighlightReel : MonoBehaviour
                 standIn.Trail.Clear(); // no streak across a cut or a respawn
             standIn.Trail.emitting = sample.Flags.Boosting;
         }
+        if (cut || standIn.WasHidden)
+            standIn.Wisps.PutOut();
+        standIn.Wisps.Show(body.position, body.forward, SpiritTears.ColourOf(standIn.Ghost), sample.Flags.Boosting, Time.deltaTime);
         standIn.WasHidden = false;
 
         bool carrying = sample.Carrying > 0;
@@ -508,6 +514,12 @@ public class HighlightReel : MonoBehaviour
         madeMaterials.Clear();
     }
 
+    /// <summary>
+    /// What the reel's camera doesn't draw: the Phase layer, the purple boxes round the buildings that only a boosting
+    /// player's own view shows (playtest, 2026-12-16), as the players' everyday cameras leave it out (drivingMask)
+    /// </summary>
+    internal const int HIDDEN_LAYERS = 1 << 8;
+
     void BuildCamera()
     {
         GameObject holder = new GameObject("Reel Camera");
@@ -516,6 +528,7 @@ public class HighlightReel : MonoBehaviour
         Camera.depth = CameraBudget.COVER_DEPTH + 20f;
         Camera.clearFlags = CameraClearFlags.Skybox;
         Camera.fieldOfView = ShotDirector.FOV;
+        Camera.cullingMask = ~HIDDEN_LAYERS;
         Camera.rect = new Rect(0f, 0f, 1f, 1f);
     }
 
@@ -565,6 +578,9 @@ public class HighlightReel : MonoBehaviour
             standIn.Trail.widthCurve = AnimationCurve.Linear(0f, TRAIL_WIDTH, 1f, 0f);
             standIn.Trail.emitting = false;
         }
+        standIn.Wisps = SpiritWisps.Make(transform);
+        Transform ghost = body.transform.Find(GHOST_IN_MODEL);
+        standIn.Ghost = ghost != null ? ghost.GetComponent<Renderer>() : null;
 
         // The parcel is drawn as the game's own package of its tier (the scene's orders hold the mesh and material, which
         // are in the build; ShowParcelLook), not a primitive: a primitive's default material is pink under URP

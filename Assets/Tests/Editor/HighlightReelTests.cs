@@ -741,6 +741,7 @@ namespace DoA.Tests
             Assert.AreEqual(105.5, reel.Clock, 1e-6, "a hard cut to the second clip");
             Assert.IsTrue(recording.TryGet(1, 105.0, out ReelSample subject));
             Vector3 expected = subject.Pose.Ball + Quaternion.Euler(0, subject.Pose.Heading, 0) * new Vector3(0, 3, -7);
+            Assert.AreEqual(0, reel.Camera.cullingMask & 1 << LayerMask.NameToLayer("Phase"), "no boxes round the buildings (a boosting player's view only)");
             Assert.Less(Vector3.Distance(expected, reel.Camera.transform.position), 0.01f, "the camera sits behind its subject's place at the cut");
             now = START_AT + 3.0;
             yield return null;

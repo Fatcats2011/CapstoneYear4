@@ -36,7 +36,7 @@ public struct PlayerHit : INetworkSerializable
         };
     }
 
-    /// <summary>Both were boosting: each bounces off the other</summary>
+    /// <summary>Both were boosting: nobody steals, and they go through each other</summary>
     public static PlayerHit Clash(int attacker, int victim)
     {
         return new PlayerHit { Kind = HitKind.Clash, Attacker = attacker, Victim = victim };

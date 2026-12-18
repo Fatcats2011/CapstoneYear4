@@ -7,8 +7,8 @@ using UnityEngine;
 /// - Host: judges each hit with its own view (StealRules), and takes a machine's request only for that machine's own
 ///   seat. A steal moves the victim's best order to the thief and drops the rest: order changes every client replays
 ///   (OnlineOrders). Then every machine hears the hit (PlayerHit), with what the bump did and what the thief was paid.
-/// - Every machine: for each hit, the players it drives bounce (Show): a robbed player away from the thief, both
-///   players in a clash. A steal's hit is announced for the callouts (StealFeedback). On a client the host's hits wait with its other messages (OnlineGame).
+/// - Every machine: for each hit, the players it drives react (Show): a robbed player bounces away from the thief, and
+///   a clash is felt in both pads while they go through each other (BoostThrough). A steal's hit is announced for the callouts (StealFeedback). On a client the host's hits wait with its other messages (OnlineGame).
 /// OnlineGame adds it next to OnlineTutorial. See docs/online.md
 /// </summary>
 public class OnlineSteals : MonoBehaviour
@@ -106,9 +106,9 @@ public class OnlineSteals : MonoBehaviour
     }
 
     /// <summary>
-    /// A steal or clash the host decided, on this machine: each player this machine drives bounces. A robbed player
-    /// bounces away from the thief; in a clash each bounces off the other, unless phasing, and the clash bursts between them. A player who isn't here is
-    /// skipped
+    /// A steal or clash the host decided, on this machine. A robbed player this machine drives bounces away from the
+    /// thief. In a clash they go through each other: the clash bursts between them, and their pads feel it. A player who
+    /// isn't here is skipped
     /// </summary>
     public void Show(PlayerHit hit)
     {
@@ -131,8 +131,7 @@ public class OnlineSteals : MonoBehaviour
             return;
         }
 
-        if (PeterSparker.Instance != null)
-            PeterSparker.Instance.CreateClashBurst(BallOf(attacker), BallOf(victim));
+        ClashRings.Show(attacker.GetComponent<BallDriving>(), victim.GetComponent<BallDriving>());
         if (!RemoteAvatar.IsRemote(attacker))
             attacker.ClashWith(victim);
         if (!RemoteAvatar.IsRemote(victim))

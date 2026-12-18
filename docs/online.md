@@ -180,7 +180,7 @@ Online multiplayer is being built in steps (roadmap Phase 3: `docs/superpowers/p
 
 - **Steals and clashes work between machines, as in a local match.** Boosting into another player's scooter steals their best order if they aren't boosting, and clashes if they are. Every machine sees the same result:
   - A steal: the order moves to the thief's scooter, and the robbed player drops the rest, spins out and bounces away from the thief.
-  - A clash: both players bounce off each other.
+  - A clash: nobody steals, and both players go through each other (`BoostThrough`), with a shockwave in both their colours between them (`ClashRings`).
 - **Two players trying to steal from each other at the same moment make one steal**, the same on every machine.
 - **The golden order can be stolen online.** A player robbed of it isn't slowed any more (a 2024 bug, fixed in local play too).
 - **Two players who fall in the water never rise on the same point**, and each one's orders land on their own point.

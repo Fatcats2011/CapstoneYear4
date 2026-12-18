@@ -46,6 +46,7 @@ public class OptionsPageHeader : MonoBehaviour
         header.text.richText = true;
         header.Show(0);
         LastDevice.Changed += header.OnDeviceChanged;
+        GlyphRules.ModeChanged += header.OnModeChanged;
         return header;
     }
 
@@ -69,8 +70,15 @@ public class OptionsPageHeader : MonoBehaviour
             Show(current);
     }
 
+    void OnModeChanged()
+    {
+        if (text != null)
+            Show(current);
+    }
+
     void OnDestroy()
     {
         LastDevice.Changed -= OnDeviceChanged;
+        GlyphRules.ModeChanged -= OnModeChanged;
     }
 }

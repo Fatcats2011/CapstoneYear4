@@ -31,7 +31,7 @@ public class RespawnManager : SingletonMonobehaviour<RespawnManager>
     private bool hullKnown;
 
     /// <summary>
-    /// Whether a place is off the map (a player flung past its edge): outside the box round this scene's respawn points
+    /// Whether a place is off the map (a player flung past its edge): outside the box round this scene's respawn points and starts
     /// (OutOfBoundsRules). False when the scene has no points
     /// </summary>
     internal bool IsOutOfBounds(Vector3 place)
@@ -45,6 +45,11 @@ public class RespawnManager : SingletonMonobehaviour<RespawnManager>
             foreach (RespawnPoint point in all)
                 if (point != null)
                     places.Add(point.PlayerSpawn);
+            // The tutorial's lanes, far south of the road
+            if (SpawnManager.Instance != null && places.Count > 0)
+                foreach (GameObject start in SpawnManager.Instance.gameSpawnPositions)
+                    if (start != null)
+                        places.Add(start.transform.position);
             hull = OutOfBoundsRules.Hull(places);
             hullKnown = places.Count > 0;
             if (!hullKnown)

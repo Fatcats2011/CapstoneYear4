@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace DoA.Tests
 {
-    /// <summary>The burst where two boosting players clash (PeterSparker.CreateClashBurst)</summary>
+    /// <summary>A spark burst made bigger (PeterSparker.ScaleBurst: the boost's flare and the wall tears)</summary>
     public class ClashBurstTests
     {
         [Test]
@@ -17,8 +17,8 @@ namespace DoA.Tests
             main.scalingMode = ParticleSystemScalingMode.Local;
             try
             {
-                PeterSparker.ScaleBurst(burst, PeterSparker.CLASH_SCALE);
-                Assert.AreEqual(Vector3.one * PeterSparker.CLASH_SCALE, burst.transform.localScale);
+                PeterSparker.ScaleBurst(burst, 3f);
+                Assert.AreEqual(Vector3.one * 3f, burst.transform.localScale);
                 Assert.AreEqual(ParticleSystemScalingMode.Hierarchy, sparks.main.scalingMode, "the particles grow with it");
             }
             finally

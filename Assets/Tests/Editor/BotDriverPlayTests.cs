@@ -192,7 +192,7 @@ namespace DoA.Tests
         const float WATCH = 1.5f; // a bot chooses afresh every half second: three choices
 
         // Gives a player a free order to carry; false with none free
-        static bool GiveOrder(OrderHandler player)
+        internal static bool GiveOrder(OrderHandler player)
         {
             if (player.GetBestOrder() != null)
                 return true;
@@ -793,6 +793,21 @@ namespace DoA.Tests
             return edges;
         }
 
+        // A wall from the road up: at 2 m (IsBuildingEdge), and at a scooter's height a metre to each side too. A tree is
+        // solid at 2 m but no wall: the road check's ray passes its trunk. Nor the tutorial's leftovers under the map
+        static bool IsWallEdge(NavMeshHit edge)
+        {
+            if (edge.position.y < -5f || !IsBuildingEdge(edge))
+                return false;
+            const int SOLID = (1 << 0) | (1 << 9) | (1 << 29);
+            Vector3 outward = new Vector3(-edge.normal.x, 0f, -edge.normal.z).normalized;
+            Vector3 along = Vector3.Cross(Vector3.up, outward);
+            foreach (float side in new[] { -1f, 0f, 1f })
+                if (!Physics.Raycast(edge.position - outward * 0.5f + along * side + Vector3.up * 0.6f, outward, 2.5f, SOLID, QueryTriggerInteraction.Ignore))
+                    return false;
+            return true;
+        }
+
         static bool IsWaterEdge(NavMeshHit edge) => BotDriver.WaterPast(edge);
 
         // A building or fence: something standing just past the edge well above any kerb, at 2 m
@@ -922,7 +937,7 @@ namespace DoA.Tests
             yield return IntoMatch(1);
             NavMeshQueryFilter filter = ScooterFilter();
             BotDriver checker = RoadChecker();
-            List<NavMeshHit> walls = EdgesWhere(filter, IsBuildingEdge, 10);
+            List<NavMeshHit> walls = EdgesWhere(filter, IsWallEdge, 10);
             string seen = "";
             int checkedWalls = 0, asWalls = 0;
             foreach (NavMeshHit edge in walls)

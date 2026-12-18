@@ -41,6 +41,15 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void ABot_LapsTheCity_WhileThePlayersDoTheTutorial()
+        {
+            Assert.IsFalse(BotDriver.WarmingUp(GameState.Tutorial, 10f, 12f), "during the 3, 2, 1");
+            Assert.IsTrue(BotDriver.WarmingUp(GameState.Tutorial, 12f, 12f), "they stood still (playtest, 2026-12-16)");
+            Assert.IsFalse(BotDriver.WarmingUp(GameState.Begin, 50f, 12f), "then it's the round");
+            Assert.IsFalse(BotDriver.InRound(GameState.Tutorial, 50f, 12f), "a warm-up is no round");
+        }
+
+        [Test]
         public void Desperation_ZeroWhenLeadingOrLevel_OneAtFullGap()
         {
             Assert.AreEqual(0f, BotTactics.Desperation(100, 100));

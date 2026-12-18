@@ -1,5 +1,5 @@
 /// <summary>A row of MATCH RULES</summary>
-public enum Rule { Speed, Gravity, Bounce, Waves, WaveLength, RoundTimer, Steals, GoldenOrder, Bots }
+public enum Rule { Speed, Gravity, Bounce, Waves, WaveLength, RoundTimer, Steals, GoldenOrder, Bots, Tutorial }
 
 /// <summary>How a mode treats a rule: shown, hidden (off / not used), or locked on (the mode needs it)</summary>
 public enum RuleShow { Shown, Hidden, LockedOn }
@@ -21,6 +21,7 @@ public static class ModeRules
                 return RuleShow.Shown;
             case Rule.Waves:
             case Rule.WaveLength:
+            case Rule.Tutorial: // it teaches deliveries
                 return HasDeliveries(mode) ? RuleShow.Shown : RuleShow.Hidden;
             case Rule.GoldenOrder:
                 // Only Standard ends in the golden round (playtest, 2026-11-25): Gold Rush's big moments are its Mother Lodes

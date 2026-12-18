@@ -272,5 +272,113 @@ namespace DoA.Tests
             Assert.AreEqual(0, listens);
             Assert.AreEqual(1, saves);
         }
+
+        // The look: Options' rows (the arrow cursor on the picked row, drawn buttons where there is art)
+
+        [Test]
+        public void TheArrowCursor_IsOnThePickedRow_AndFollowsIt()
+        {
+            Open(BindingSet.Controller);
+            Assert.AreEqual(0, panel.CursorRow);
+            float top = CursorY();
+
+            panel.Move(true);
+            panel.Move(true);
+
+            Assert.AreEqual(2, panel.CursorRow);
+            Assert.Less(CursorY(), top, "lower rows are lower down");
+        }
+
+        float CursorY()
+        {
+            return panel.transform.Find("Rows/Cursor").GetComponent<RectTransform>().anchoredPosition.y;
+        }
+
+        [Test]
+        public void AButtonWithDrawnArt_ShowsIt_OtherKeysAndButtonsShowTheirNames()
+        {
+            if (ButtonArtSet.Results() == null)
+                Assert.Ignore("no button art in this project");
+            Open(BindingSet.Controller);
+            Assert.IsFalse(panel.RowHasGlyph(0), "RT has no art: its name shows");
+
+            Select("BOOST");
+            panel.Confirm();
+            NextFrame();
+            Press("<Gamepad>/buttonWest");
+
+            Assert.IsTrue(panel.RowHasGlyph(2), "X is drawn");
+            Assert.AreEqual("X", panel.RowValue(2), "and its name is still the row's value");
+        }
+
+        [Test]
+        public void AKey_ShowsItsName_ASpaceBarKeepsItsArt()
+        {
+            if (ButtonArtSet.Results() == null)
+                Assert.Ignore("no button art in this project");
+            Open(BindingSet.Keyboard);
+
+            Assert.IsFalse(panel.RowHasGlyph(0), "W");
+            panel.Confirm();
+            NextFrame();
+            Press("<Keyboard>/k");
+            Assert.IsFalse(panel.RowHasGlyph(0), "K has no art");
+            Assert.IsNotNull(ControlsPanel.GlyphFor("<Keyboard>/space", GlyphStyle.Keyboard));
+        }
+
+        [Test]
+        public void Waiting_ShowsTheWords_NotTheArt()
+        {
+            Open(BindingSet.Controller);
+            Select("DRIFT");
+            Assert.IsTrue(panel.RowHasGlyph(3) || ButtonArtSet.Results() == null);
+
+            panel.Confirm();
+
+            Assert.IsFalse(panel.RowHasGlyph(3));
+            Assert.AreEqual("PRESS A BUTTON...", panel.RowValue(3));
+        }
+
+        [Test]
+        public void ThePadsStyle_PicksItsArt()
+        {
+            ButtonArtSet art = ButtonArtSet.Results();
+            if (art == null || art.glyphs == null || art.glyphs.Length == 0)
+                Assert.Ignore("no button art in this project");
+
+            Sprite xbox = ControlsPanel.GlyphFor("<Gamepad>/buttonSouth", GlyphStyle.Xbox);
+            Sprite playStation = ControlsPanel.GlyphFor("<Gamepad>/buttonSouth", GlyphStyle.PlayStation);
+
+            Assert.IsNotNull(xbox);
+            Assert.IsNotNull(playStation);
+            Assert.AreNotSame(xbox, playStation);
+            Assert.IsNull(ControlsPanel.GlyphFor("<Gamepad>/rightTrigger", GlyphStyle.Xbox));
+            Assert.IsNull(ControlsPanel.GlyphFor("", GlyphStyle.Xbox));
+        }
+
+        [Test]
+        public void InAPauseMenu_ItHasItsOwnDimmedScreen_AndBReturn()
+        {
+            Open(BindingSet.Controller);
+
+            Assert.IsFalse(panel.OverOptions);
+            Assert.IsNotNull(panel.transform.Find("Backdrop"));
+            Transform prompt = panel.transform.Find("Return");
+            Assert.IsNotNull(prompt);
+            Assert.IsTrue(prompt.gameObject.activeSelf);
+            Assert.AreEqual(Loc.Get("word.return"), prompt.GetComponentInChildren<TMPro.TMP_Text>(true).text);
+        }
+
+        [Test]
+        public void OverTheOptionsScreen_ItKeepsItsPromptsAndHeader_NoScreenOfItsOwn()
+        {
+            RectTransform screen = objects.NewGameObject("Options Screen").AddComponent<RectTransform>();
+            screen.gameObject.AddComponent<OptionsPageHeader>(); // the screen's header, built by OptionsMenu
+            ControlsPanel over = ControlsPanel.Build(screen, null);
+
+            Assert.IsTrue(over.OverOptions);
+            Assert.IsNull(over.transform.Find("Backdrop"));
+            Assert.IsNull(over.transform.Find("Return"));
+        }
     }
 }

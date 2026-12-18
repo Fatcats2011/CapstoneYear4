@@ -130,15 +130,15 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
 
         OptionSetting language = LanguageSetting();
         book = new OptionsBook(
-            OptionsPage.Keyed("options.page.general", language, UnitsSetting()),
-            OptionsPage.Keyed("options.page.display", FullscreenSetting(), ResolutionSetting(), FullscreenStyleSetting(), VSyncSetting(), FrameCapSetting(), QualitySetting(), SplitScreenSetting()),
+            OptionsPage.Keyed("options.page.general", language, UnitsSetting(), SplitScreenSetting(), ButtonPromptsSetting(), PlayerNamesSetting(), PauseOnFocusSetting()),
+            OptionsPage.Keyed("options.page.display", FullscreenSetting(), ResolutionSetting(), FullscreenStyleSetting(), VSyncSetting(), FrameCapSetting(), QualitySetting()),
             OptionsPage.Keyed("options.page.audio", MusicSetting(), EffectsSetting(), BackgroundSetting()),
             OptionsPage.Keyed("options.page.accessibility", ReduceMotionSetting(), RumbleSetting(), ColourblindSetting(), TextSizeSetting()),
             OptionsPage.Keyed("pause.controls", controlsRow = new OptionSetting("options.controls.open", new[] { 0 }, choice => ">", 0) { LabelKey = "options.controls.open" }));
 
         TMP_Text style = positions.GetComponentInChildren<TMP_Text>(true);
         float rowX = lastRow.anchoredPosition.x;
-        float topY = firstRow.anchoredPosition.y;
+        float topY = firstRow.anchoredPosition.y + ROWS_UP; // the smaller logo leaves room higher up
         for (int page = 0; page < book.Pages.Count; page++)
         {
             GameObject holder = new GameObject("Page " + book.Pages[page].Name, typeof(RectTransform));
@@ -154,7 +154,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
             IReadOnlyList<OptionSetting> settings = book.Pages[page].Settings;
             for (int i = 0; i < settings.Count; i++)
             {
-                OptionRow row = OptionRow.Create(rect, style, settings[i], new Vector2(rowX, topY - i * ResolutionRow.ROW_SPACING));
+                OptionRow row = OptionRow.Create(rect, style, settings[i], new Vector2(rowX, topY - i * RowSpacing(settings.Count)));
                 if (settings[i] == language)
                     LanguageFlag.Create((RectTransform)row.transform, new Vector2(0.5f, 0.5f), new Vector2(FLAG_X, 0f), FLAG_HEIGHT);
                 rowsHere.Add(row);
@@ -175,6 +175,15 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
             names[i] = book.Pages[i].Name;
         header = OptionsPageHeader.Create(screen, style, names, HEADER_BELOW_TOP, HEADER_RIGHT);
         Loc.Changed += OnLanguage;
+    }
+
+    // A page's row gap: the drawn spacing, closed up on a page with more rows than fit, so its last row
+    // ends where the FIT_ROWS'th would and never goes below the screen
+    internal const int FIT_ROWS = 7;
+    internal const float ROWS_UP = 140f; // the built rows start this far above the drawn first row, under the smaller logo
+    internal static float RowSpacing(int rows)
+    {
+        return rows <= FIT_ROWS ? ResolutionRow.ROW_SPACING : ResolutionRow.ROW_SPACING * (FIT_ROWS - 1) / (rows - 1);
     }
 
     // The scene's drawn rows and sliders: the built pages replace them
@@ -269,7 +278,8 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
     OptionSetting FullscreenStyleSetting()
     {
         OptionSetting setting = OptionSetting.KeyedToggle("options.fullscreenstyle", "options.borderless", "options.exclusive", current.exclusiveFullscreen);
-        setting.Dimmed = () => current.fullscreenPosition == 0; // windowed: no fullscreen to style
+        // windowed: no fullscreen to style. Off Windows always borderless (DisplayRules.ExclusiveWorks)
+        setting.Dimmed = () => current.fullscreenPosition == 0 || !DisplayRules.ExclusiveWorks;
         setting.Changed += value => { current.exclusiveFullscreen = value; DisplaySettings.Apply(current); };
         return setting;
     }
@@ -310,6 +320,32 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
             if (PlayerInstantiate.Instance != null)
                 PlayerInstantiate.Instance.RefreshCameraRects();
         };
+        return setting;
+    }
+
+    // GENERAL's BUTTON PROMPTS: AUTO follows the device in use; XBOX and PLAYSTATION show that pad's art for every pad; KEYBOARD
+    // shows keys everywhere. Every prompt on screen shows its art again at once (GlyphRules.ModeChanged)
+    OptionSetting ButtonPromptsSetting()
+    {
+        string[] words = { "options.prompts.auto", "options.prompts.xbox", "options.prompts.playstation", "options.prompts.keyboard" };
+        OptionSetting setting = OptionSetting.Keyed("options.prompts", new[] { 0, 1, 2, 3 }, mode => words[mode], current.promptMode);
+        setting.Changed += value => { current.promptMode = value; GlyphRules.Mode = (PromptMode)value; };
+        return setting;
+    }
+
+    // GENERAL's PLAYER NAMES: off hides the Steam picture over remote ghosts and the highlight reel's name tags
+    OptionSetting PlayerNamesSetting()
+    {
+        OptionSetting setting = OptionSetting.KeyedToggle("options.playernames", "word.off", "word.on", current.playerNames);
+        setting.Changed += value => { current.playerNames = value; PlayerNames.Floating = value == 1; };
+        return setting;
+    }
+
+    // GENERAL's PAUSE ON FOCUS LOSS: on, an offline match pauses when the window loses focus (PauseOnFocusLoss)
+    OptionSetting PauseOnFocusSetting()
+    {
+        OptionSetting setting = OptionSetting.KeyedToggle("options.pausefocus", "word.off", "word.on", current.pauseOnFocusLoss);
+        setting.Changed += value => { current.pauseOnFocusLoss = value; PauseOnFocusLoss.Enabled = value == 1; };
         return setting;
     }
 
@@ -553,9 +589,30 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         ExitMenu();
     }
 
+    // The canvas opens from scale 0, where a world-space move puts the arrow nowhere (it stayed at the scene's old first row
+    // until a page turn, 2026-12-13): once it has size, the arrow follows the picked row
+    void LateUpdate()
+    {
+        if (book == null || selector == null || !selector.activeInHierarchy || pageRows == null || book.Page >= pageRows.Count)
+            return;
+        if (Mathf.Approximately(selector.transform.lossyScale.y, 0f))
+            return;
+        var rows = pageRows[book.Page];
+        if (book.Row < rows.Count)
+            MoveSelectorTo(rows[book.Row].transform);
+    }
+
     void MoveSelectorTo(Transform row)
     {
-        selector.transform.position = new Vector3(selector.transform.position.x, row.position.y, selector.transform.position.z);
+        // Local when they share a parent: the canvas opens from scale 0, where world heights all collapse to its centre and the
+        // arrow stayed between rows until a page turn (2026-12-13)
+        if (selector.transform.parent == row.parent)
+        {
+            Vector3 local = selector.transform.localPosition;
+            selector.transform.localPosition = new Vector3(local.x, row.localPosition.y, local.z);
+        }
+        else
+            selector.transform.position = new Vector3(selector.transform.position.x, row.position.y, selector.transform.position.z);
     }
 
     ///<summary>
@@ -609,7 +666,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         current.fullscreenPosition = appliedFullscreen;
         current.width = sizes[appliedSize].Width;
         current.height = sizes[appliedSize].Height;
-        DisplaySettings.Apply(current);
+        DisplaySettings.Apply(current, true);
         lastDisplayApply = Time.unscaledTime;
 
         if (selector != null)
@@ -642,7 +699,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         current.height = undoHeight;
         fullscreenSetting.SetValue(appliedFullscreen);
         resolutionSetting.SetValue(appliedSize);
-        DisplaySettings.Apply(current);
+        DisplaySettings.Apply(current, true);
         lastDisplayApply = Time.unscaledTime;
         RefreshRows();
     }
@@ -727,6 +784,9 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         Colourblind.On = settings.colourblind == 1;
         TextSize.Set(settings.textSize);
         Units.Imperial = settings.units == 1;
+        GlyphRules.Mode = (PromptMode)settings.promptMode;
+        PlayerNames.Floating = settings.playerNames == 1;
+        PauseOnFocusLoss.Enabled = settings.pauseOnFocusLoss == 1;
         HouseRules.LoadSaved(settings);
         Hints.Seen = settings.hintsSeen;
         BoostPrompts.OnlineMatches = settings.onlineMatches;

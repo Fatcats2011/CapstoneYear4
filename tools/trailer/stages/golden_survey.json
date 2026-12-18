@@ -1,0 +1,11 @@
+{
+ "take": {
+  "goldenstage": 1
+ },
+ "shots": [
+  {
+   "name": "golden_survey",
+   "survey": true
+  }
+ ]
+}

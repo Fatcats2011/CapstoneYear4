@@ -72,6 +72,14 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void Ring_AtItsBiggest_StaysInsideThePromptsGap()
+        {
+            // Full and swollen, the ring reaches past the button by less than the 12 units before the word beside it
+            const float BUTTON = 100f, GAP = 12f;
+            Assert.LessOrEqual(BUTTON * (HoldRing.RING_SIZE * (1f + HoldRing.SWELL) - 1f) * 0.5f, GAP);
+        }
+
+        [Test]
         public void EveryHold_IsAsLongAsACutsceneSkip()
         {
             Assert.AreEqual(SkipHold.HOLD, HoldRule.FIND_HOLD);

@@ -171,6 +171,226 @@ namespace DoA.Tests
             notes.AppendLine("clock set to " + seconds + " s in " + State());
         }
 
+        /// <summary>Options only: every page, the lift picture moving, and the controls screen over Options, to Logs/screen-tour</summary>
+        [UnityTest, Explicit]
+        public IEnumerator ScreenTourCapture_FilmsOptions()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            folder = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Logs", "screen-tour");
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, true);
+            Directory.CreateDirectory(folder);
+            notes.Clear();
+            shot = 0;
+            yield return Until(() => State() == GameState.Menu, 60f, "the title screen", (Gamepad)null, GamepadButton.South);
+            TestPlayers.Add();
+            yield return Until(() => Players() >= 1, 10f, "player 1 to join", (Gamepad)null, GamepadButton.South);
+            Gamepad host = TestPlayers.Pads[0];
+            yield return Wait(1f);
+            yield return Until(() => State() == GameState.Options, 15f, "Options", host,
+                () => MainMenu.Instance.Selected == TitleEntry.Options ? GamepadButton.South : GamepadButton.DpadDown);
+            yield return Wait(1.5f);
+            yield return Burst("options-lift", 6, 0.35f);
+            for (int page = 0; page < 5 && OptionsMenu.Instance != null; page++)
+            {
+                yield return Shoot("options-page" + page + "-" + OptionsMenu.Instance.Book.Current.Name);
+                OptionsMenu.Instance.TurnPage(true);
+                yield return Wait(0.6f);
+            }
+            typeof(OptionsMenu).GetMethod("OpenControls", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(OptionsMenu.Instance, null);
+            yield return Wait(1f);
+            yield return Shoot("options-controls");
+            File.WriteAllText(Path.Combine(folder, "tour.txt"), notes.ToString());
+        }
+
+        /// <summary>
+        /// The 2026-12-16 playtest items, to Logs/screen-tour: a scooter turned round in the local lobby, the hold ring on the
+        /// cutscene's skip, the tutorial driven flat out by every player (where each gets to is in tour.txt), and the HUD
+        /// with a keyboard player in 4-player split-screen
+        /// </summary>
+        [UnityTest, Explicit]
+        public IEnumerator ScreenTourCapture_FilmsLobbySpinAndTutorial()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            folder = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Logs", "screen-tour");
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, true);
+            Directory.CreateDirectory(folder);
+            notes.Clear();
+            shot = 0;
+            // A keyboard reaches the game only with focus, which a batch run never has (KeyboardPlayerTests)
+            InputSettings.EditorInputBehaviorInPlayMode focus = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSettings.BackgroundBehavior background = InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            keys = InputSystem.AddDevice<Keyboard>("DoA Tour Keyboard");
+            yield return Until(() => State() == GameState.Menu, 60f, "the title screen", (Gamepad)null, GamepadButton.South);
+            TestPlayers.Add();
+            yield return Until(() => Players() >= 1, 10f, "player 1 to join", (Gamepad)null, GamepadButton.South);
+            Gamepad host = TestPlayers.Pads[0];
+            yield return Wait(1f);
+            yield return Until(() => State() == GameState.PlayerSelect, 15f, "player select", host,
+                () => MainMenu.Instance.Selected == TitleEntry.Local ? GamepadButton.South : GamepadButton.DpadUp);
+            yield return Wait(3f);
+            TestPlayers.Add();
+            TestPlayers.Add();
+            for (float until = Time.realtimeSinceStartup + 15f; Players() < 4 && Time.realtimeSinceStartup < until;)
+            {
+                InputSystem.QueueStateEvent(keys, new KeyboardState(Key.Space));
+                yield return Wait(0.2f);
+                InputSystem.QueueStateEvent(keys, new KeyboardState());
+                yield return Wait(0.5f);
+            }
+            yield return Wait(3f);
+            NoteLights();
+            yield return Shoot("lobby-before");
+            for (int turn = 1; turn <= 4; turn++)
+            {
+                for (float turned = 0f; turned < 90f;)
+                {
+                    InputSystem.QueueStateEvent(host, new GamepadState { rightStick = new Vector2(1f, 0f) });
+                    turned += LobbySpin.DEGREES_PER_SECOND * Time.unscaledDeltaTime;
+                    yield return null;
+                }
+                InputSystem.QueueStateEvent(host, new GamepadState());
+                yield return Wait(0.3f);
+                yield return Shoot("lobby-turned-" + turn * 90);
+            }
+
+            // Into the match; the opening cutscene's skip held halfway (a pad, then the keyboard)
+            Gamepad[] pads = TestPlayers.Pads.ToArray();
+            for (float until = Time.realtimeSinceStartup + 240f; State() != GameState.MainLoop && State() != GameState.StartingCutscene && Time.realtimeSinceStartup < until;)
+            {
+                PressOnAll(pads, GamepadButton.South);
+                TapKey(Key.Space);
+                yield return Wait(PRESS_EVERY);
+            }
+            yield return Wait(SkipHold.SHOW_AFTER + 1.5f);
+            InputSystem.QueueStateEvent(host, new GamepadState().WithButton(GamepadButton.South));
+            yield return Wait(0.3f);
+            yield return Shoot("hold-ring-pad");
+            InputSystem.QueueStateEvent(host, new GamepadState());
+            yield return Wait(0.5f);
+            InputSystem.QueueStateEvent(keys, new KeyboardState(Key.Space));
+            yield return Wait(0.3f);
+            yield return Shoot("hold-ring-keyboard");
+            InputSystem.QueueStateEvent(keys, new KeyboardState());
+            yield return Until(() => State() == GameState.Tutorial, 60f, "the tutorial", (Gamepad)null, GamepadButton.South);
+
+            // Everyone flat out down their lane, boosting whenever the ring is full
+            float started = Time.realtimeSinceStartup, nextNote = 0f;
+            int second = 0;
+            while (State() == GameState.Tutorial && Time.realtimeSinceStartup < started + 60f)
+            {
+                second = (int)((Time.realtimeSinceStartup - started) * 2f);
+                bool boost = second % 4 < 2;
+                foreach (Gamepad pad in pads)
+                {
+                    GamepadState held = new GamepadState { rightTrigger = 1f };
+                    InputSystem.QueueStateEvent(pad, boost ? held.WithButton(GamepadButton.South) : held);
+                }
+                InputSystem.QueueStateEvent(keys, boost ? new KeyboardState(Key.W, Key.Space) : new KeyboardState(Key.W));
+                if (Time.realtimeSinceStartup >= nextNote)
+                {
+                    nextNote = Time.realtimeSinceStartup + 5f;
+                    NoteSeats();
+                    yield return Shoot("tutorial-" + (int)(Time.realtimeSinceStartup - started));
+                }
+                yield return null;
+            }
+            NoteSeats();
+            foreach (Gamepad pad in pads)
+                InputSystem.QueueStateEvent(pad, new GamepadState());
+            InputSystem.QueueStateEvent(keys, new KeyboardState());
+            yield return Wait(10f);
+            NoteSeats();
+            yield return Shoot("round-hud");
+            File.WriteAllText(Path.Combine(folder, "tour.txt"), notes.ToString());
+            if (keys != null && keys.added)
+                InputSystem.RemoveDevice(keys);
+            InputSystem.settings.editorInputBehaviorInPlayMode = focus;
+            InputSystem.settings.backgroundBehavior = background;
+        }
+
+        /// <summary>
+        /// A local match with MATCH RULES' Tutorial off and its bots: the tutorial's area is gone before the opening
+        /// cutscene, the match goes straight to the first wave, and every bot drives
+        /// </summary>
+        [UnityTest, Explicit]
+        public IEnumerator ScreenTourCapture_PlaysWithTheTutorialOff()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            folder = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Logs", "screen-tour");
+            Directory.CreateDirectory(folder);
+            shot = 100;
+            yield return Until(() => State() == GameState.Menu, 60f, "the title screen", (Gamepad)null, GamepadButton.South);
+            TestPlayers.Add();
+            yield return Until(() => Players() >= 1, 10f, "player 1 to join", (Gamepad)null, GamepadButton.South);
+            Gamepad host = TestPlayers.Pads[0];
+            yield return Wait(1f);
+            yield return Until(() => State() == GameState.PlayerSelect, 15f, "player select", host,
+                () => MainMenu.Instance.Selected == TitleEntry.Local ? GamepadButton.South : GamepadButton.DpadUp);
+            yield return Wait(2f);
+            RulesPanel.Instance.Open(HouseRules.Normal);
+            yield return Wait(0.5f);
+            yield return Shoot("rules");
+            RulesPanel.Instance.Close();
+            HouseRules.Current = new HouseRules(MatchLength.Short, true, true, tutorial: false);
+            Gamepad[] pads = TestPlayers.Pads.ToArray();
+            for (float until = Time.realtimeSinceStartup + 240f; State() != GameState.MainLoop && State() != GameState.Begin && Time.realtimeSinceStartup < until;)
+            {
+                PressOnAll(pads, GamepadButton.South);
+                yield return Wait(PRESS_EVERY);
+            }
+            yield return Wait(1f);
+            Assert.IsNull(GameObject.Find("TutorialAreaParent"), "the area is gone");
+            Assert.AreEqual(0, Object.FindObjectsOfType<CutoutHandler>().Length, "with its cutouts");
+            Assert.AreEqual(0, Object.FindObjectsOfType<TutorialTrigger>().Length, "and its triggers");
+            yield return Shoot("off-cutscene");
+            yield return Until(() => State() == GameState.Begin || State() == GameState.MainLoop, 90f, "the first wave", (Gamepad)null, GamepadButton.South);
+            yield return Wait(4f);
+            notes.Clear();
+            NoteSeats();
+            yield return Wait(8f);
+            NoteSeats();
+            yield return Shoot("off-round");
+            File.WriteAllText(Path.Combine(folder, "off.txt"), notes.ToString());
+        }
+
+        static Keyboard keys;
+
+        static void TapKey(Key key)
+        {
+            InputSystem.QueueStateEvent(keys, new KeyboardState(key));
+            InputSystem.QueueStateEvent(keys, new KeyboardState());
+        }
+
+        static void NoteSeats()
+        {
+            notes.AppendLine("seats at " + Time.realtimeSinceStartup.ToString("F1") + " in " + State());
+            foreach (PlayerSlot slot in PlayerInstantiate.Instance.Roster.Players)
+            {
+                BallDriving ball = slot.Player.GetComponentInChildren<BallDriving>(true);
+                TutorialHandler handler = slot.Player.GetComponentInChildren<TutorialHandler>(true);
+                OrderHandler orders = slot.Player.GetComponentInChildren<OrderHandler>(true);
+                notes.AppendLine("  seat " + slot.Index + (slot.IsBot ? " CPU" : "") + " at " + ball.transform.position + " learnt " + (handler != null && handler.HasLearnt)
+                    + " holds " + (orders != null ? orders.HeldCount : 0));
+            }
+        }
+
+        static void NoteLights()
+        {
+            foreach (Light light in Object.FindObjectsOfType<Light>())
+                notes.AppendLine("light " + light.transform.root.name + "/../" + light.name + " " + light.type + " on " + light.isActiveAndEnabled + " intensity " + light.intensity
+                    + " range " + light.range + " at " + light.transform.position + " facing " + light.transform.forward + " mask " + light.cullingMask);
+        }
+
         static IEnumerator Wait(float seconds)
         {
             for (float until = Time.realtimeSinceStartup + seconds; Time.realtimeSinceStartup < until;)

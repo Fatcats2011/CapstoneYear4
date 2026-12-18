@@ -1,0 +1,9 @@
+{
+ "take": {},
+ "shots": [
+  {
+   "name": "survey",
+   "survey": true
+  }
+ ]
+}

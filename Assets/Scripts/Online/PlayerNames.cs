@@ -6,6 +6,13 @@ using Unity.Collections;
 /// </summary>
 public static class PlayerNames
 {
+    /// <summary>
+    /// Options, GENERAL, PLAYER NAMES: off hides what floats over other players' ghosts that tells who they are (the Steam
+    /// picture over a remote scooter, the highlight reel's name tags). Not the scoreboard, the results, or the colourblind
+    /// badge (an accessibility aid). On by default; saved as the "playernames" line
+    /// </summary>
+    public static bool Floating { get; set; } = true;
+
     /// <summary>The name for a seat with no name of its own: seat 0 is "Player 1"</summary>
     public static string Fallback(int seat)
     {

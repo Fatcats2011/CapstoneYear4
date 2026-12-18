@@ -127,12 +127,12 @@ public class Respawn : MonoBehaviour
     {
         if (isRespawning || RespawnManager.Instance == null || GameManager.Instance == null || RemoteAvatar.IsRemote(this))
             return;
-        GameState state = GameManager.Instance.MainState;
-        if (state != GameState.Begin && state != GameState.MainLoop && state != GameState.Tutorial && state != GameState.FinalPackage)
+        if (!OutOfBoundsRules.Watched(GameManager.Instance.MainState, Time.time, PlayerInstantiate.DrivingFrom))
             return;
         if (!RespawnManager.Instance.IsOutOfBounds(transform.position))
             return;
 
+        Debug.Log("Off the map: seat " + OrderSync.SeatOf(this) + " at " + transform.position + ", respawned");
         StartRespawnCoroutine();
         if (ballDriving == null || !ballDriving.DrivenByBot) // a bot's fall isn't this PC's player's
             FeatSync.Fall();
@@ -271,6 +271,18 @@ public class Respawn : MonoBehaviour
         rsp.InitPoint();
 
         StopRespawnCoroutine();
+        LeaveTutorial();
+    }
+
+    // Every point to rise from is in the city: whoever rises during the tutorial is past it, and must count as done or the
+    // match waits for them for ever
+    private void LeaveTutorial()
+    {
+        if (GameManager.Instance == null || GameManager.Instance.MainState != GameState.Tutorial || (ballDriving != null && ballDriving.DrivenByBot))
+            return;
+        TutorialHandler tutorial = control.GetComponent<TutorialHandler>();
+        if (tutorial != null)
+            tutorial.TeachHandler(TutorialType.Final);
     }
 
     /// <summary>

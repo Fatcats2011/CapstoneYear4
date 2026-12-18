@@ -88,6 +88,16 @@ namespace DoA.Tests
             Assert.IsTrue(OutOfBoundsRules.Outside(hull, new Vector3(float.NaN, 5, 100)));
         }
 
+        [Test]
+        public void OutOfBounds_IsWatchedOnlyWhilePlayersDrive()
+        {
+            Assert.IsFalse(OutOfBoundsRules.Watched(GameState.MainLoop, 50f, 0f), "the opening cutscene: still being placed");
+            Assert.IsFalse(OutOfBoundsRules.Watched(GameState.Tutorial, 10f, 12f), "during the 3, 2, 1");
+            Assert.IsTrue(OutOfBoundsRules.Watched(GameState.Tutorial, 12f, 12f));
+            Assert.IsTrue(OutOfBoundsRules.Watched(GameState.Begin, 50f, 12f));
+            Assert.IsTrue(OutOfBoundsRules.Watched(GameState.FinalPackage, 50f, 12f));
+        }
+
         // The crown drops when its holder falls off
 
         static ModeMatch KingsCrown(float now = 0f)

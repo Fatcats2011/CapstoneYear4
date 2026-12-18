@@ -296,7 +296,7 @@ public class BotDriver : MonoBehaviour, IDriveInput
         bool plannedBefore = PlannerDriving;
         PlannerDriving = PlannerInAir = false;
 
-        if (OnlyInRound && !InRound())
+        if (OnlyInRound && !InRound() && !WarmingUp())
         {
             if (inRound)
             {
@@ -1299,6 +1299,55 @@ public class BotDriver : MonoBehaviour, IDriveInput
         return run;
     }
 
+    // While the people are in the tutorial: in their own area, with orders that aren't a bot's to take
+    static bool WarmingUp()
+    {
+        GameManager game = GameManager.Instance;
+        return game != null && WarmingUp(game.MainState, Time.time, PlayerInstantiate.DrivingFrom);
+    }
+
+    /// <summary>
+    /// Whether a bot warms up: it laps the city while the people do the tutorial, once the 3, 2, 1 is over. They stood
+    /// where they started until everyone finished it, and looked broken (playtest, 2026-12-16). Not a round: no orders, no
+    /// steals, and nothing recorded (InRound)
+    /// </summary>
+    internal static bool WarmingUp(GameState state, float now, float drivingFrom)
+    {
+        return state == GameState.Tutorial && now >= drivingFrom;
+    }
+
+    /// <summary>A warm-up leg is at least this long (metres), and done this near its end</summary>
+    internal const float WARM_UP_LEG = 60f, WARM_UP_NEAR = 15f;
+
+    /// <summary>A warm-up leg not driven by then (seconds) is dropped for another: its end can't be reached</summary>
+    const float WARM_UP_GIVE_UP = 20f;
+
+    Vector3? warmUp;
+    float warmUpFrom;
+
+    // From respawn point to respawn point round the city, picked at random. It chases nobody and holds nothing
+    Vector3? WarmUpTarget(Vector3 position)
+    {
+        Forget();
+        RespawnPoint[] points = RespawnManager.Instance != null ? RespawnManager.Instance.Points : null;
+        if (points == null || points.Length == 0)
+            return null;
+        if (warmUp == null || Flat(warmUp.Value - position) < WARM_UP_NEAR || Time.time > warmUpFrom + WARM_UP_GIVE_UP)
+        {
+            int from = UnityEngine.Random.Range(0, points.Length);
+            for (int i = 0; i < points.Length; i++)
+            {
+                RespawnPoint point = points[(from + i) % points.Length];
+                if (point == null || Flat(point.PlayerSpawn - position) < WARM_UP_LEG)
+                    continue;
+                warmUp = point.PlayerSpawn;
+                warmUpFrom = Time.time;
+                break;
+            }
+        }
+        return warmUp;
+    }
+
     static bool InRound()
     {
         GameManager game = GameManager.Instance;
@@ -1403,6 +1452,14 @@ public class BotDriver : MonoBehaviour, IDriveInput
     // chase runs out: a free order, a victim's scooter, else where its best held order goes
     Vector3? PickTarget(Vector3 position, float dt)
     {
+        if (WarmingUp())
+            return WarmUpTarget(position);
+        if (warmUp != null)
+        {
+            warmUp = null;
+            Stats = new BotStats(); // the round's own figures
+        }
+
         // Kings Crown, Infection, Hot Potato: no orders, the mode's own goal (BotModeTactics)
         if (ModeMatch.Current != null)
         {

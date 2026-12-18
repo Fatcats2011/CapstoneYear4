@@ -596,8 +596,8 @@ public class OrderHandler : MonoBehaviour
     }
 
     /// <summary>
-    /// This player clashed with another (both were boosting): they bounce off each other, unless phasing. Only the machine
-    /// that drives them does this (online, when the host says so)
+    /// This player clashed with another (both were boosting): nobody steals, and they go through each other,
+    /// feeling it in the pad. Only the machine that drives them does this (online, when the host says so)
     /// </summary>
     public void ClashWith(OrderHandler other)
     {
@@ -747,9 +747,7 @@ public class OrderHandler : MonoBehaviour
             if (!ClashPairs.TooSoon(seat, otherSeat, BumpWatcher.Clock(), 0f))
             {
                 FeatSync.Strike(seat, otherSeat, false, false);
-                if (PeterSparker.Instance != null)
-                    PeterSparker.Instance.CreateClashBurst(GetComponent<BallDriving>().Sphere.transform.position,
-                        other.GetComponent<BallDriving>().Sphere.transform.position);
+                ClashRings.Show(GetComponent<BallDriving>(), other.GetComponent<BallDriving>());
             }
         }
     }

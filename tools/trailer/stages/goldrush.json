@@ -1,0 +1,256 @@
+{
+ "take": {
+  "mode": "GoldRush"
+ },
+ "common": {
+  "hide": [
+   "Compass Mask",
+   "Wave Timer Dynamic",
+   "Scoreboard",
+   "Goal Tag",
+   "Rival Warning",
+   "ModeInfoBox",
+   "Info Box",
+   "Clock",
+   "Board",
+   "Hint"
+  ]
+ },
+ "cast": {
+  "0": {
+   "colour": 0,
+   "hat": 0
+  },
+  "1": {
+   "colour": 4,
+   "hat": 6
+  },
+  "2": {
+   "colour": 3,
+   "hat": 2
+  },
+  "3": {
+   "colour": 2,
+   "hat": 1
+  }
+ },
+ "shots": [
+  {
+   "name": "gr_grab",
+   "seconds": 6,
+   "pre": 1,
+   "lode": 3,
+   "mode": true,
+   "actors": [
+    {
+     "seat": 0,
+     "x": -22,
+     "z": -15,
+     "yaw": 90,
+     "speed": 22,
+     "path": [
+      12.5,
+      -12.5,
+      17,
+      -22,
+      30,
+      -30,
+      60,
+      -33
+     ],
+     "cues": []
+    },
+    {
+     "seat": 1,
+     "x": -30,
+     "z": -12,
+     "yaw": 90,
+     "speed": 20,
+     "path": [
+      6,
+      -13,
+      17,
+      -21,
+      30,
+      -30,
+      60,
+      -33
+     ],
+     "cues": [],
+     "max": 19
+    },
+    {
+     "seat": 2,
+     "x": -30,
+     "z": -18,
+     "yaw": 90,
+     "speed": 20,
+     "path": [
+      6,
+      -16,
+      17,
+      -21,
+      30,
+      -30,
+      60,
+      -33
+     ],
+     "cues": [],
+     "max": 19
+    }
+   ]
+  },
+  {
+   "name": "gr_cash",
+   "seconds": 5,
+   "pre": 1,
+   "lode": 16,
+   "mode": true,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 76,
+     "z": -42,
+     "yaw": 262,
+     "speed": 22,
+     "path": [
+      54,
+      -48.4,
+      30,
+      -48.8,
+      16,
+      -38,
+      -10,
+      -32
+     ],
+     "cues": [],
+     "hold": [
+      "16"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "gr_cash_free",
+   "seconds": 5,
+   "pre": 1,
+   "lode": 16,
+   "mode": true,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 70,
+     "z": -30,
+     "yaw": 250,
+     "speed": 22,
+     "path": [
+      50,
+      -42,
+      36,
+      -48.6
+     ],
+     "cues": [
+      {
+       "t": 2.4,
+       "act": "stop"
+      }
+     ],
+     "hold": [
+      "16"
+     ]
+    }
+   ],
+   "camera": {
+    "type": "fixed",
+    "look": [
+     0,
+     1.2,
+     0
+    ],
+    "lookseat": 0,
+    "fov": 50,
+    "fov2": 0,
+    "from": [
+     31,
+     2.2,
+     -43
+    ]
+   }
+  },
+  {
+   "name": "gr_front",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 3,
+     "x": 74,
+     "z": -49,
+     "yaw": 284,
+     "speed": 24,
+     "path": [
+      10,
+      -32,
+      -38,
+      -19,
+      -60,
+      -12
+     ],
+     "cues": [
+      {
+       "t": -0.4,
+       "act": "slice",
+       "seat": 0,
+       "v": 0.5,
+       "length": 0
+      },
+      {
+       "t": 0.05,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 0,
+     "x": 56,
+     "z": -29.5,
+     "yaw": 250,
+     "speed": 17,
+     "path": [
+      26,
+      -40,
+      0,
+      -34,
+      -20,
+      -26,
+      -38,
+      -16
+     ],
+     "cues": [],
+     "max": 17,
+     "hold": [
+      "3"
+     ]
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 0,
+    "lookseat": 0,
+    "look": [
+     0,
+     1.6,
+     0
+    ],
+    "fov": 60,
+    "from": [
+     -1.8,
+     1.7,
+     5.4
+    ]
+   },
+   "lode": 3,
+   "mode": true
+  }
+ ]
+}

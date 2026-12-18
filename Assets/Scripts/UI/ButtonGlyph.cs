@@ -19,6 +19,18 @@ public enum GlyphStyle
 }
 
 /// <summary>
+/// Options, GENERAL, BUTTON PROMPTS: Auto follows the device in use; Xbox and PlayStation show that pad art for every pad
+/// (a keyboard still shows keys); Keyboard shows keys for every device. Saved as the "prompts" line
+/// </summary>
+public enum PromptMode
+{
+    Auto,
+    Xbox,
+    PlayStation,
+    Keyboard,
+}
+
+/// <summary>
 /// Picks button art by device: DualShock 4 and DualSense show PlayStation buttons, a Switch Pro controller Nintendo
 /// ones, a keyboard (or mouse) keys, and anything else Xbox. A style with no art yet falls back to the Xbox sprite, so
 /// a prompt looks as it always did until its art exists. Note: with Steam Input on, Steam hands the game a virtual
@@ -41,7 +53,51 @@ public static class GlyphRules
         return HintName(face, StyleFor(LastDevice.Current));
     }
 
+    static PromptMode mode;
+
+    /// <summary>The BUTTON PROMPTS pick: every prompt's art follows it (StyleFor)</summary>
+    public static PromptMode Mode
+    {
+        get => mode;
+        set
+        {
+            if (mode == value)
+                return;
+            mode = value;
+            ModeChanged?.Invoke();
+        }
+    }
+
+    /// <summary>The pick changed: every prompt on screen shows its art again (ButtonGlyph, the page header)</summary>
+    public static event Action ModeChanged;
+
+    /// <summary>The art for a device under the pick made in Options</summary>
     public static GlyphStyle StyleFor(InputDevice device)
+    {
+        return StyleFor(device, mode);
+    }
+
+    /// <summary>
+    /// The art for a device under a pick: Auto is the device's own; Keyboard is keys for all; Xbox and PlayStation replace
+    /// any pad's art (a keyboard or mouse still shows keys; no device yet is a pad)
+    /// </summary>
+    public static GlyphStyle StyleFor(InputDevice device, PromptMode pick)
+    {
+        GlyphStyle own = OwnStyle(device);
+        switch (pick)
+        {
+            case PromptMode.Keyboard:
+                return GlyphStyle.Keyboard;
+            case PromptMode.Xbox:
+                return own == GlyphStyle.Keyboard ? own : GlyphStyle.Xbox;
+            case PromptMode.PlayStation:
+                return own == GlyphStyle.Keyboard ? own : GlyphStyle.PlayStation;
+            default:
+                return own;
+        }
+    }
+
+    static GlyphStyle OwnStyle(InputDevice device)
     {
         switch (device)
         {
@@ -58,6 +114,12 @@ public static class GlyphRules
             default:
                 return GlyphStyle.Xbox;
         }
+    }
+
+    internal static void ResetMode()
+    {
+        mode = PromptMode.Auto;
+        ModeChanged = null;
     }
 
     public static Sprite Pick(GlyphStyle style, Sprite xbox, Sprite playStation, Sprite nintendo, Sprite keyboard)
@@ -114,6 +176,7 @@ public static class LastDevice
     {
         Current = null;
         Changed = null;
+        GlyphRules.ResetMode();
         if (listening)
             InputSystem.onActionChange -= OnActionChange;
         listening = false;
@@ -170,6 +233,7 @@ public class ButtonGlyph : MonoBehaviour
             LastDevice.Changed += Show;
             Show(LastDevice.Current);
         }
+        GlyphRules.ModeChanged += Refresh; // BUTTON PROMPTS changed in Options
     }
 
     void OnDisable()
@@ -177,6 +241,7 @@ public class ButtonGlyph : MonoBehaviour
         if (player != null)
             player.onControlsChanged -= OnControlsChanged;
         LastDevice.Changed -= Show;
+        GlyphRules.ModeChanged -= Refresh;
     }
 
     /// <summary>

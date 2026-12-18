@@ -1,0 +1,172 @@
+{
+ "take": {
+  "goldenstage": 1,
+  "lowgravity": 1
+ },
+ "cast": {
+  "0": {
+   "colour": 0,
+   "hat": 0
+  },
+  "1": {
+   "colour": 4,
+   "hat": 6
+  },
+  "2": {
+   "colour": 3,
+   "hat": 2
+  },
+  "3": {
+   "colour": 2,
+   "hat": 1
+  }
+ },
+ "shots": [
+  {
+   "name": "lg_jump",
+   "seconds": 5,
+   "pre": 0.5,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 94,
+     "z": -561,
+     "yaw": 266,
+     "speed": 24,
+     "path": [
+      60,
+      -561,
+      48,
+      -556,
+      38,
+      -560
+     ],
+     "cues": [],
+     "y": 18
+    },
+    {
+     "seat": 1,
+     "x": 102,
+     "z": -557,
+     "yaw": 258,
+     "speed": 23,
+     "path": [
+      62,
+      -557,
+      48,
+      -553,
+      38,
+      -558
+     ],
+     "cues": [],
+     "y": 18
+    },
+    {
+     "seat": 2,
+     "x": 101,
+     "z": -564,
+     "yaw": 268,
+     "speed": 23,
+     "path": [
+      62,
+      -564,
+      48,
+      -559,
+      38,
+      -562
+     ],
+     "cues": [],
+     "y": 18
+    }
+   ]
+  },
+  {
+   "name": "lg_jump_side",
+   "seconds": 5,
+   "pre": 0.5,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 94,
+     "z": -561,
+     "yaw": 266,
+     "speed": 24,
+     "path": [
+      60,
+      -561,
+      48,
+      -556,
+      38,
+      -560
+     ],
+     "cues": [],
+     "y": 18
+    },
+    {
+     "seat": 1,
+     "x": 102,
+     "z": -557,
+     "yaw": 258,
+     "speed": 23,
+     "path": [
+      62,
+      -557,
+      48,
+      -553,
+      38,
+      -558
+     ],
+     "cues": [],
+     "y": 18
+    },
+    {
+     "seat": 2,
+     "x": 101,
+     "z": -564,
+     "yaw": 268,
+     "speed": 23,
+     "path": [
+      62,
+      -564,
+      48,
+      -559,
+      38,
+      -562
+     ],
+     "cues": [],
+     "y": 18
+    }
+   ],
+   "camera": {
+    "type": "fixed",
+    "from": [
+     62,
+     19,
+     -546
+    ],
+    "look": [
+     -1,
+     0.5,
+     0
+    ],
+    "lookseat": 0,
+    "fov": 52,
+    "ease": 0.06
+   }
+  }
+ ],
+ "common": {
+  "hide": [
+   "Compass Mask",
+   "Wave Timer Dynamic",
+   "Scoreboard",
+   "Goal Tag",
+   "Rival Warning",
+   "ModeInfoBox",
+   "Info Box",
+   "Clock",
+   "Board",
+   "Hint"
+  ]
+ }
+}

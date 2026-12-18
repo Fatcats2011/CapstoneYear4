@@ -295,10 +295,37 @@ ROWS = {
     "hud.goldenin": ["Commande en or dans...", "Goldene Bestellung in...", "Ordine d'oro tra...", "Gouden bestelling over...", "Pedido dorado en...", "Pedido dourado em...", "Złote zamówienie za...", "Altın sipariş...", "Zlatá zakázka za...", "Comanda de aur în...", "Aranyrendelés...", "Guldbeställning om...", "Guldordre om..."],
     "menu.enabletutorial": ["Activer le tutoriel", "Tutorial einschalten", "Attiva il tutorial", "Tutorial aanzetten", "Activar tutorial", "Ativar tutorial", "Włącz samouczek", "Öğreticiyi aç", "Zapnout výuku", "Activează tutorialul", "Oktatóanyag bekapcsolása", "Slå på handledningen", "Slå vejledningen til"],
     "menu.credits": ["Crédits", "Mitwirkende", "Riconoscimenti", "Credits", "Créditos", "Créditos", "Twórcy", "Emeği Geçenler", "Titulky", "Credite", "Stáb", "Medverkande", "Medvirkende"],
+    # Playtest round 2026-12-12/13
+    "options.keep.title": ["Garder ces réglages ? {0}", "Diese Einstellungen behalten? {0}", "Mantenere queste impostazioni? {0}", "Deze instellingen houden? {0}", "¿Mantener estos ajustes? {0}", "Manter estas configurações? {0}", "Zachować te ustawienia? {0}", "Bu ayarlar kalsın mı? {0}", "Ponechat toto nastavení? {0}", "Păstrezi aceste setări? {0}", "Megtartod ezeket a beállításokat? {0}", "Behålla de här inställningarna? {0}", "Beholde disse indstillinger? {0}"],
+    "options.keep.keep": ["GARDER", "BEHALTEN", "MANTIENI", "HOUDEN", "MANTENER", "MANTER", "ZACHOWAJ", "KALSIN", "PONECHAT", "PĂSTREAZĂ", "MEGTART", "BEHÅLL", "BEHOLD"],
+    "options.keep.revert": ["ANNULER", "ZURÜCK", "RIPRISTINA", "TERUGZETTEN", "REVERTIR", "REVERTER", "PRZYWRÓĆ", "GERİ AL", "VRÁTIT", "REVINO", "VISSZA", "ÅNGRA", "FORTRYD"],
+    "options.prompts": ["BOUTONS AFFICHÉS", "TASTENSYMBOLE", "ICONE DEI TASTI", "KNOPPICTOGRAMMEN", "ICONOS DE BOTONES", "ÍCONES DE BOTÕES", "IKONY PRZYCISKÓW", "TUŞ SİMGELERİ", "IKONY TLAČÍTEK", "PICTOGRAME BUTOANE", "GOMBIKONOK", "KNAPPIKONER", "KNAPIKONER"],
+    "options.prompts.auto": ["AUTO", "AUTO", "AUTO", "AUTO", "AUTO", "AUTO", "AUTO", "OTOMATİK", "AUTO", "AUTO", "AUTO", "AUTO", "AUTO"],
+    "options.prompts.xbox": ["XBOX", "XBOX", "XBOX", "XBOX", "XBOX", "XBOX", "XBOX", "XBOX", "XBOX", "XBOX", "XBOX", "XBOX", "XBOX"],
+    "options.prompts.playstation": ["PLAYSTATION", "PLAYSTATION", "PLAYSTATION", "PLAYSTATION", "PLAYSTATION", "PLAYSTATION", "PLAYSTATION", "PLAYSTATION", "PLAYSTATION", "PLAYSTATION", "PLAYSTATION", "PLAYSTATION", "PLAYSTATION"],
+    "options.prompts.keyboard": ["CLAVIER", "TASTATUR", "TASTIERA", "TOETSENBORD", "TECLADO", "TECLADO", "KLAWIATURA", "KLAVYE", "KLÁVESNICE", "TASTATURĂ", "BILLENTYŰZET", "TANGENTBORD", "TASTATUR"],
+    "options.playernames": ["NOMS DES JOUEURS", "SPIELERNAMEN", "NOMI DEI GIOCATORI", "SPELERSNAMEN", "NOMBRES DE JUGADORES", "NOMES DOS JOGADORES", "NAZWY GRACZY", "OYUNCU ADLARI", "JMÉNA HRÁČŮ", "NUMELE JUCĂTORILOR", "JÁTÉKOSNEVEK", "SPELARNAMN", "SPILLERNAVNE"],
+    "options.pausefocus": ["PAUSE HORS FENÊTRE", "PAUSE BEI FOKUSVERLUST", "PAUSA SENZA FOCUS", "PAUZE BIJ FOCUSVERLIES", "PAUSA AL PERDER EL FOCO", "PAUSAR AO PERDER O FOCO", "PAUZA PO UTRACIE FOKUSU", "ODAK KAYBINDA DURAKLAT", "PAUZA PŘI ZTRÁTĚ FOKUSU", "PAUZĂ LA PIERDEREA FOCUSULUI", "SZÜNET FÓKUSZVESZTÉSKOR", "PAUSA VID FOKUSFÖRLUST", "PAUSE VED FOKUSTAB"],
+    "results.points": ["{0} PTS", "{0} PKT", "{0} PT", "{0} PTN", "{0} PTS", "{0} PTS", "{0} PKT", "{0} PUAN", "{0} B.", "{0} PCT", "{0} PONT", "{0} P", "{0} P"],
+    "dispatch.unready": ["PAS PRÊT", "NICHT BEREIT", "NON PRONTO", "NIET KLAAR", "NO LISTO", "NÃO PRONTO", "NIEGOTOWY", "HAZIR DEĞİL", "NEPŘIPRAVEN", "NEPREGĂTIT", "NEM KÉSZ", "INTE REDO", "IKKE KLAR"],
+    "rules.gravity": ["GRAVITÉ", "SCHWERKRAFT", "GRAVITÀ", "ZWAARTEKRACHT", "GRAVEDAD", "GRAVIDADE", "GRAWITACJA", "YERÇEKİMİ", "GRAVITACE", "GRAVITAȚIE", "GRAVITÁCIÓ", "GRAVITATION", "TYNGDEKRAFT"],
+    "rules.highgravity": ["FORTE GRAVITÉ", "HOHE SCHWERKRAFT", "GRAVITÀ ALTA", "HOGE ZWAARTEKRACHT", "GRAVEDAD ALTA", "GRAVIDADE ALTA", "WYSOKA GRAWITACJA", "YÜKSEK YERÇEKİMİ", "VYSOKÁ GRAVITACE", "GRAVITAȚIE MARE", "MAGAS GRAVITÁCIÓ", "HÖG GRAVITATION", "HØJ TYNGDEKRAFT"],
+    "rules.value.low": ["FAIBLE", "NIEDRIG", "BASSA", "LAAG", "BAJA", "BAIXA", "NISKA", "DÜŞÜK", "NÍZKÁ", "MICĂ", "ALACSONY", "LÅG", "LAV"],
+    "rules.value.normal": ["NORMALE", "NORMAL", "NORMALE", "NORMAAL", "NORMAL", "NORMAL", "NORMALNA", "NORMAL", "NORMÁLNÍ", "NORMALĂ", "NORMÁL", "NORMAL", "NORMAL"],
+    "rules.value.high": ["FORTE", "HOCH", "ALTA", "HOOG", "ALTA", "ALTA", "WYSOKA", "YÜKSEK", "VYSOKÁ", "MARE", "MAGAS", "HÖG", "HØJ"],
+    "rules.bounce": ["REBOND", "ABPRALL", "RIMBALZO", "STUITER", "REBOTE", "QUIQUE", "ODBICIE", "SEKME", "ODRAZ", "RICOȘEU", "PATTANÁS", "STUDS", "AFPRAL"],
+    "rules.summary.lowbounce": ["REBOND FAIBLE", "WENIG ABPRALL", "RIMBALZO BASSO", "WEINIG STUITER", "REBOTE BAJO", "QUIQUE BAIXO", "SŁABE ODBICIE", "DÜŞÜK SEKME", "SLABÝ ODRAZ", "RICOȘEU MIC", "KIS PATTANÁS", "LITE STUDS", "LAVT AFPRAL"],
+    "rules.summary.highbounce": ["REBOND FORT", "STARKER ABPRALL", "RIMBALZO ALTO", "VEEL STUITER", "REBOTE ALTO", "QUIQUE ALTO", "SILNE ODBICIE", "YÜKSEK SEKME", "SILNÝ ODRAZ", "RICOȘEU MARE", "NAGY PATTANÁS", "MYCKET STUDS", "HØJT AFPRAL"],
+    "rules.hint.gravity": ["FAIBLE : PLUS LÉGER, SAUTS PLUS HAUTS. FORTE : PLUS LOURD, SAUTS PLUS COURTS", "NIEDRIG: LEICHTER, HÖHERE SPRÜNGE. HOCH: SCHWERER, KÜRZERE SPRÜNGE", "BASSA: PIÙ LEGGERO, SALTI PIÙ ALTI. ALTA: PIÙ PESANTE, SALTI PIÙ CORTI", "LAAG: LICHTER, HOGERE SPRONGEN. HOOG: ZWAARDER, KORTERE SPRONGEN", "BAJA: MÁS LIGERO, SALTOS MÁS ALTOS. ALTA: MÁS PESADO, SALTOS MÁS CORTOS", "BAIXA: MAIS LEVE, SALTOS MAIS ALTOS. ALTA: MAIS PESADO, SALTOS MAIS CURTOS", "NISKA: LŻEJ, WYŻSZE SKOKI. WYSOKA: CIĘŻEJ, KRÓTSZE SKOKI", "DÜŞÜK: DAHA HAFİF, DAHA YÜKSEK ZIPLAMA. YÜKSEK: DAHA AĞIR, DAHA KISA ZIPLAMA", "NÍZKÁ: LEHČÍ, VYŠŠÍ SKOKY. VYSOKÁ: TĚŽŠÍ, KRATŠÍ SKOKY", "MICĂ: MAI UȘOR, SĂRITURI MAI ÎNALTE. MARE: MAI GREU, SĂRITURI MAI SCURTE", "ALACSONY: KÖNNYEBB, MAGASABB UGRÁSOK. MAGAS: NEHEZEBB, RÖVIDEBB UGRÁSOK", "LÅG: LÄTTARE, HÖGRE HOPP. HÖG: TYNGRE, KORTARE HOPP", "LAV: LETTERE, HØJERE HOP. HØJ: TUNGERE, KORTERE HOP"],
+    "rules.hint.bounce": ["LA FORCE DES REBONDS SUR LES MURS ET OBSTACLES", "WIE STARK DU VON WÄNDEN UND HINDERNISSEN ABPRALLST", "QUANTO RIMBALZI SU MURI E OSTACOLI", "HOE HARD JE VAN MUREN EN OBSTAKELS STUITERT", "CUÁNTO REBOTAS CONTRA MUROS Y OBSTÁCULOS", "O QUANTO VOCÊ QUICA EM PAREDES E OBSTÁCULOS", "JAK MOCNO ODBIJASZ SIĘ OD ŚCIAN I PRZESZKÓD", "DUVARLARDAN VE ENGELLERDEN NE KADAR SEKERSİN", "JAK SILNĚ SE ODRÁŽÍŠ OD ZDÍ A PŘEKÁŽEK", "CÂT DE TARE RICOȘEZI DIN ZIDURI ȘI OBSTACOLE", "MILYEN ERŐSEN PATTANSZ VISSZA A FALAKRÓL ÉS AKADÁLYOKRÓL", "HUR HÅRT DU STUDSAR MOT VÄGGAR OCH HINDER", "HVOR HÅRDT DU PRELLER AF PÅ VÆGGE OG FORHINDRINGER"],
+    "rules.tutorial": ["TUTORIEL", "TUTORIAL", "TUTORIAL", "UITLEG", "TUTORIAL", "TUTORIAL", "SAMOUCZEK", "EĞİTİM", "VÝUKA", "TUTORIAL", "OKTATÓ", "GENOMGÅNG", "VEJLEDNING"],
+    "rules.hint.tutorial": ["APPRENEZ À FONCER, RAMASSER ET VOLER AVANT LA PREMIÈRE VAGUE", "LERNE BOOSTEN, ABHOLEN UND KLAUEN VOR DER ERSTEN WELLE", "IMPARA TURBO, RITIRI E FURTI PRIMA DELLA PRIMA ONDATA", "LEER BOOSTEN, OPHALEN EN STELEN VOOR DE EERSTE GOLF", "APRENDE A ACELERAR, RECOGER Y ROBAR ANTES DE LA PRIMERA OLEADA", "APRENDA A ACELERAR, COLETAR E ROUBAR ANTES DA PRIMEIRA ONDA", "NAUCZ SIĘ DOPALANIA, ODBIERANIA I KRADZIEŻY PRZED PIERWSZĄ FALĄ", "İLK DALGADAN ÖNCE HIZLANMAYI, ALMAYI VE ÇALMAYI ÖĞREN", "NAUČ SE ZRYCHLOVAT, NABÍRAT A KRÁST PŘED PRVNÍ VLNOU", "ÎNVAȚĂ SĂ ACCELEREZI, SĂ RIDICI ȘI SĂ FURI ÎNAINTE DE PRIMUL VAL", "TANULJ MEG GYORSÍTANI, FELVENNI ÉS LOPNI AZ ELSŐ HULLÁM ELŐTT", "LÄR DIG BOOSTA, HÄMTA OCH STJÄLA FÖRE FÖRSTA VÅGEN", "LÆR AT BOOSTE, HENTE OG STJÆLE FØR FØRSTE BØLGE"],
+    "hud.overtime": ["PROLONGATION", "VERLÄNGERUNG", "SUPPLEMENTARI", "VERLENGING", "PRÓRROGA", "PRORROGAÇÃO", "DOGRYWKA", "UZATMA", "PRODLOUŽENÍ", "PRELUNGIRI", "HOSSZABBÍTÁS", "FÖRLÄNGNING", "FORLÆNGELSE"],
 }
 
 # Latin American Spanish, where it differs from Spain's
 ES419 = {
+    "hud.overtime": "TIEMPO EXTRA",
     "word.press": "PRESIONA",
     "word.pressanybutton": "PRESIONA UN BOTÓN PARA CONTINUAR",
     "options.page.audio": "AUDIO",
@@ -329,6 +356,14 @@ ES419 = {
 
 # European Portuguese, where it differs from Brazil's
 PT = {
+    "options.keep.title": "Manter estas definições? {0}",
+    "options.prompts": "ÍCONES DOS BOTÕES",
+    "options.pausefocus": "PAUSA AO PERDER O FOCO",
+    "rules.bounce": "RESSALTO",
+    "rules.summary.lowbounce": "RESSALTO BAIXO",
+    "rules.summary.highbounce": "RESSALTO ALTO",
+    "rules.hint.bounce": "O QUANTO RESSALTAS EM PAREDES E OBSTÁCULOS",
+    "hud.overtime": "PROLONGAMENTO",
     "word.press": "CARREGA",
     "dispatch.alldispatched": "TODOS OS ESTAFETAS PRONTOS",
     "rules.change": "MUDA",

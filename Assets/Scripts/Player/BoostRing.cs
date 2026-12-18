@@ -77,7 +77,13 @@ public class BoostRing : MonoBehaviour
 
     // The prompt's button picture, which pulses (not the prompt itself: FaceCamera places and turns that), and its size
     Transform promptButton;
-    Vector3 promptButtonScale;
+    ButtonGlyph promptGlyph;
+
+    /// <summary>
+    /// How much bigger a keyboard player's Space shows than a pad's round button: a wide key shrinks to fit the same square,
+    /// and couldn't be read in 4-player split-screen (playtest, 2026-12-16)
+    /// </summary>
+    internal const float KEY_SCALE = 2.2f;
 
     MaterialPropertyBlock block;
     PlayerCameraResizer view;
@@ -293,9 +299,10 @@ public class BoostRing : MonoBehaviour
             if (prompt.transform.childCount == 0)
                 return;
             promptButton = prompt.transform.GetChild(0);
-            promptButtonScale = promptButton.localScale;
+            promptGlyph = promptButton.GetComponent<ButtonGlyph>();
         }
-        promptButton.localScale = promptButtonScale * BoostRingRules.PromptPulse(SinceBoost);
+        bool key = promptGlyph != null && promptGlyph.Shown == GlyphStyle.Keyboard;
+        promptButton.localScale = Vector3.one * ((key ? KEY_SCALE : 1f) * BoostRingRules.PromptPulse(SinceBoost));
     }
 
     /// <summary>

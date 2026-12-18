@@ -20,7 +20,7 @@ public class RulesPanel : MonoBehaviour
 
     // Sizes in the canvas's 1920 x 1080 units
     const float CARD_WIDTH = 1040f;
-    const float ROW_HEIGHT = 58f;
+    const float ROW_HEIGHT = 52f;
     const float ROW_SIZE = 40f;
     const float TITLE_SIZE = 58f;
     const float HINT_SIZE = 30f;
@@ -233,13 +233,13 @@ public class RulesPanel : MonoBehaviour
     }
 
     /// <summary>The rows in the order they show, when the mode shows them (the Mode row comes first)</summary>
-    static readonly Rule[] ORDER = { Rule.WaveLength, Rule.Waves, Rule.RoundTimer, Rule.Steals, Rule.GoldenOrder, Rule.Bots, Rule.Speed, Rule.Gravity, Rule.Bounce };
+    static readonly Rule[] ORDER = { Rule.WaveLength, Rule.Waves, Rule.RoundTimer, Rule.Steals, Rule.GoldenOrder, Rule.Bots, Rule.Tutorial, Rule.Speed, Rule.Gravity, Rule.Bounce };
 
     // The rules as picked so far: a row the mode hides keeps its value for when another mode shows it
     GameMode mode;
     MatchLength length;
     int waves, speed, round;
-    bool steals, golden, bots, lowGravity, highGravity;
+    bool steals, golden, bots, tutorial, lowGravity, highGravity;
     BounceLevel bounce;
     readonly List<Rule?> rowRules = new List<Rule?>(); // null: the Mode row
 
@@ -255,6 +255,7 @@ public class RulesPanel : MonoBehaviour
         steals = rules.Steals;
         golden = rules.GoldenOrder;
         bots = rules.Bots;
+        tutorial = rules.Tutorial;
         lowGravity = rules.LowGravity;
         highGravity = rules.HighGravity;
         bounce = rules.Bounce;
@@ -291,7 +292,7 @@ public class RulesPanel : MonoBehaviour
         foreach (Rule rule in ORDER)
         {
             RuleShow show = ModeRules.For(mode, rule);
-            if (show == RuleShow.Hidden)
+            if (show == RuleShow.Hidden || (rule == Rule.Tutorial && GameAuthority.IsOnline)) // online never has the tutorial
                 continue;
             OptionSetting setting = show == RuleShow.LockedOn ? Locked(rule) : MakeRow(rule);
             setting.Changed += value => { Set(rule, value); Changed(); };
@@ -327,6 +328,8 @@ public class RulesPanel : MonoBehaviour
                 return OptionSetting.KeyedToggle("rules.golden", "word.off", "word.on", golden ? 1 : 0);
             case Rule.Bots:
                 return OptionSetting.KeyedToggle("rules.bots", "word.off", "word.on", bots ? 1 : 0);
+            case Rule.Tutorial:
+                return OptionSetting.KeyedToggle("rules.tutorial", "word.off", "word.on", tutorial ? 1 : 0);
             case Rule.Gravity:
                 // One row for both: low is 0, normal 1, high 2 (they can't be on together)
                 return OptionSetting.Keyed("rules.gravity", new[] { 0, 1, 2 }, choice => LEVELS[choice], lowGravity ? 0 : highGravity ? 2 : 1);
@@ -362,6 +365,7 @@ public class RulesPanel : MonoBehaviour
             case Rule.Steals: return "rules.hint.steals";
             case Rule.GoldenOrder: return "rules.hint.golden";
             case Rule.Bots: return "rules.hint.bots";
+            case Rule.Tutorial: return "rules.hint.tutorial";
             case Rule.Speed: return "rules.hint.speed";
             case Rule.Gravity: return "rules.hint.gravity";
             default: return "rules.hint.bounce";
@@ -379,6 +383,7 @@ public class RulesPanel : MonoBehaviour
             case Rule.Steals: steals = value == 1; break;
             case Rule.GoldenOrder: golden = value == 1; break;
             case Rule.Bots: bots = value == 1; break;
+            case Rule.Tutorial: tutorial = value == 1; break;
             case Rule.Gravity: lowGravity = value == 0; highGravity = value == 2; break;
             case Rule.Bounce: bounce = (BounceLevel)value; break;
         }
@@ -409,7 +414,7 @@ public class RulesPanel : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    HouseRules PickedRules => new HouseRules(length, steals, golden, bots, mode, waves, speed, lowGravity, round, highGravity, bounce);
+    HouseRules PickedRules => new HouseRules(length, steals, golden, bots, mode, waves, speed, lowGravity, round, highGravity, bounce, tutorial);
 
     void Changed()
     {

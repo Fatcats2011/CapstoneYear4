@@ -71,6 +71,9 @@ public class DispatchBoard : MonoBehaviour
     /// <summary>Whether the board is up (OnlinePlay hides its hint bar then)</summary>
     public static bool Showing { get; private set; }
 
+    /// <summary>The board is up and its room can be seen: the room's camera is on and the backdrop has gone</summary>
+    public static bool Revealed { get; private set; }
+
     /// <summary>How many times the matchmaking line has been rebuilt (tests: an unchanged second builds nothing)</summary>
     internal int StatusBuilds { get; private set; }
 
@@ -276,7 +279,10 @@ public class DispatchBoard : MonoBehaviour
             hooked.CountdownStopped -= OnCountdownStopped;
         }
         if (showing)
+        {
             Showing = false;
+            Revealed = false;
+        }
     }
 
     void Update()
@@ -292,6 +298,7 @@ public class DispatchBoard : MonoBehaviour
         bool switching = play != null && play.Match != null && play.Match.Switching;
         DispatchRoom room = DispatchRoom.Current;
         ShowBackdrop(room != null && room.RoomCamera != null && room.RoomCamera.enabled);
+        SetRevealed(room != null && room.RoomCamera != null && room.RoomCamera.enabled && (backdrop == null || !backdrop.activeSelf));
 
         OnlineGame game = OnlineGame.Playing;
         bool inQueue = game != null && game.InQueue;
@@ -886,10 +893,33 @@ public class DispatchBoard : MonoBehaviour
         canvas.CountdownStopped += OnCountdownStopped;
     }
 
+    bool entrance; // the board opened from the title screen: its tickets light up once the room can be seen
+
+    // The room has just come into view after the lobby opened from the title screen: every held seat's ticket lights up,
+    // as a join's does (it showed them while the backdrop still covered the room). Not after a match
+    void SetRevealed(bool on)
+    {
+        if (on == Revealed)
+            return;
+        Revealed = on;
+        if (!on || !entrance || tickets == null)
+            return;
+        entrance = false;
+        for (int i = 0; i < tickets.Length && i < shown.Length; i++)
+        {
+            if (tickets[i] != null && shown[i].Taken)
+                tickets[i].Flash();
+        }
+    }
+
     void SetShowing(bool on)
     {
         showing = on;
         Showing = on;
+        if (!on)
+            Revealed = false;
+        GameManager manager = GameManager.Instance;
+        entrance = on && manager != null && LobbyEntranceRules.Enters(manager.PreviousState, manager.MainState);
         applied = false;
         if (on)
             System.Array.Clear(shown, 0, shown.Length); // a re-show flashes like the first

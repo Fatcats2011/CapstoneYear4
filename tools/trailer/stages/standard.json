@@ -1,0 +1,2122 @@
+{
+ "take": {},
+ "common": {
+  "hide": [
+   "Compass Mask",
+   "Wave Timer Dynamic",
+   "Scoreboard",
+   "Goal Tag",
+   "Rival Warning",
+   "Hint"
+  ]
+ },
+ "cast": {
+  "0": {
+   "colour": 0,
+   "hat": 0
+  },
+  "1": {
+   "colour": 4,
+   "hat": 6
+  },
+  "2": {
+   "colour": 3,
+   "hat": 2
+  },
+  "3": {
+   "colour": 2,
+   "hat": 1
+  }
+ },
+ "shots": [
+  {
+   "name": "open_front",
+   "seconds": 3.5,
+   "pre": 1,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 35,
+     "z": 10,
+     "yaw": 0,
+     "speed": 20,
+     "path": [
+      35,
+      92
+     ],
+     "cues": [],
+     "max": 20,
+     "hold": [
+      "Medium"
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 32.6,
+     "z": 3.5,
+     "yaw": 0,
+     "speed": 20,
+     "path": [
+      33,
+      92
+     ],
+     "cues": [],
+     "max": 20.6
+    },
+    {
+     "seat": 2,
+     "x": 37.6,
+     "z": 2.5,
+     "yaw": 0,
+     "speed": 20,
+     "path": [
+      38,
+      92
+     ],
+     "cues": [],
+     "max": 20.6
+    },
+    {
+     "seat": 3,
+     "x": 35.2,
+     "z": 0.5,
+     "yaw": 0,
+     "speed": 20,
+     "path": [
+      35.5,
+      92
+     ],
+     "cues": [],
+     "max": 21
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 0,
+    "lookseat": 0,
+    "look": [
+     0,
+     0.9,
+     0
+    ],
+    "fov": 52,
+    "from": [
+     1.3,
+     1.2,
+     4.6
+    ],
+    "to": [
+     -0.8,
+     1.3,
+     4.0
+    ]
+   }
+  },
+  {
+   "name": "open_player",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 97,
+     "z": 111,
+     "yaw": 270,
+     "speed": 23,
+     "path": [
+      20,
+      111,
+      -6,
+      111,
+      -22,
+      113,
+      -24,
+      135
+     ],
+     "cues": [
+      {
+       "t": 0.55,
+       "act": "boost"
+      }
+     ],
+     "hold": [
+      "Medium"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "open_exit",
+   "seconds": 5.5,
+   "pre": 1.7,
+   "slow": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 97,
+     "z": 111,
+     "yaw": 270,
+     "speed": 23,
+     "path": [
+      20,
+      111,
+      0,
+      111,
+      -12,
+      112,
+      -20,
+      120,
+      -23,
+      145
+     ],
+     "cues": [
+      {
+       "t": -0.75,
+       "act": "boost"
+      }
+     ],
+     "hold": [
+      "Medium"
+     ]
+    }
+   ],
+   "camera": {
+    "type": "fixed",
+    "look": [
+     0,
+     1,
+     0
+    ],
+    "lookseat": 0,
+    "fov": 50,
+    "from": [
+     -11,
+     1.5,
+     113.6
+    ]
+   }
+  },
+  {
+   "name": "chain2",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 2,
+     "x": 74,
+     "z": -49,
+     "yaw": 284,
+     "speed": 24,
+     "path": [
+      10,
+      -32,
+      -38,
+      -19,
+      -60,
+      -12
+     ],
+     "cues": [
+      {
+       "t": -0.4,
+       "act": "slice",
+       "seat": 0,
+       "v": 0.5,
+       "length": 0
+      },
+      {
+       "t": 0.05,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 0,
+     "x": 56,
+     "z": -29.5,
+     "yaw": 250,
+     "speed": 17,
+     "path": [
+      26,
+      -40,
+      0,
+      -34,
+      -20,
+      -26,
+      -38,
+      -16
+     ],
+     "cues": [],
+     "max": 17,
+     "hold": [
+      "Medium"
+     ],
+     "steals": 1
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 0,
+    "lookseat": 0,
+    "look": [
+     0,
+     1,
+     0
+    ],
+    "fov": 60,
+    "from": [
+     -2.0,
+     1.0,
+     4.6
+    ]
+   }
+  },
+  {
+   "name": "splash_front",
+   "seconds": 4,
+   "pre": 1.5,
+   "actors": [
+    {
+     "seat": 3,
+     "x": 8,
+     "z": -25,
+     "yaw": 180,
+     "speed": 18,
+     "path": [
+      8,
+      -120
+     ],
+     "cues": [
+      {
+       "t": 0.3,
+       "act": "boost"
+      }
+     ],
+     "max": 20,
+     "hold": [
+      "Medium"
+     ],
+     "steals": 3
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 3,
+    "lookseat": 3,
+    "look": [
+     0,
+     0.9,
+     0
+    ],
+    "fov": 52,
+    "from": [
+     1.6,
+     1.3,
+     4.6
+    ]
+   }
+  },
+  {
+   "name": "splash_look",
+   "seconds": 5,
+   "pre": 1.5,
+   "actors": [
+    {
+     "seat": 3,
+     "x": 8,
+     "z": -25,
+     "yaw": 180,
+     "speed": 18,
+     "path": [
+      8,
+      -120
+     ],
+     "cues": [
+      {
+       "t": 0.3,
+       "act": "boost"
+      }
+     ],
+     "max": 20,
+     "hold": [
+      "Medium"
+     ],
+     "steals": 3
+    }
+   ],
+   "camera": {
+    "type": "fixed",
+    "look": [
+     0,
+     0.8,
+     0
+    ],
+    "lookseat": 3,
+    "fov": 46,
+    "from": [
+     17,
+     3,
+     -84
+    ]
+   }
+  },
+  {
+   "name": "job_pickup",
+   "seconds": 4,
+   "pre": 1,
+   "hide": [
+    "Compass Mask",
+    "Wave Timer Dynamic",
+    "Goal Tag",
+    "Rival Warning"
+   ],
+   "orders": [
+    3
+   ],
+   "actors": [
+    {
+     "seat": 0,
+     "x": -22,
+     "z": -15,
+     "yaw": 90,
+     "speed": 22,
+     "path": [
+      12.5,
+      -12.5,
+      18,
+      -20,
+      30,
+      -21,
+      50,
+      -20
+     ],
+     "cues": []
+    }
+   ]
+  },
+  {
+   "name": "job_drift",
+   "seconds": 5,
+   "pre": 1,
+   "hide": [
+    "Compass Mask",
+    "Wave Timer Dynamic",
+    "Goal Tag",
+    "Rival Warning"
+   ],
+   "actors": [
+    {
+     "seat": 0,
+     "x": -2,
+     "z": -46,
+     "yaw": 90,
+     "speed": 23,
+     "path": [
+      40,
+      -46,
+      66,
+      -30
+     ],
+     "cues": [
+      {
+       "t": 1.0,
+       "act": "drift",
+       "v": -0.75,
+       "length": 2.4
+      }
+     ],
+     "hold": [
+      "13"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "smug",
+   "seconds": 7,
+   "pre": 1,
+   "actors": [
+    {
+     "seat": 1,
+     "x": -12,
+     "z": 141,
+     "yaw": 90,
+     "speed": 13,
+     "max": 13,
+     "hold": [
+      "Medium"
+     ],
+     "path": [
+      130,
+      141
+     ],
+     "cues": [
+      {
+       "t": 0.6,
+       "act": "emote",
+       "name": "Taunt"
+      },
+      {
+       "t": 2.6,
+       "act": "emote",
+       "name": "MirrorCheck"
+      }
+     ]
+    },
+    {
+     "seat": 0,
+     "x": 49,
+     "z": 93,
+     "yaw": 0,
+     "speed": 6,
+     "max": 6,
+     "path": [
+      49,
+      120,
+      49,
+      141,
+      90,
+      142
+     ],
+     "cues": [
+      {
+       "t": 3.3,
+       "act": "boost"
+      },
+      {
+       "t": 3.35,
+       "act": "speed",
+       "v": 0
+      },
+      {
+       "t": 3.4,
+       "act": "chase",
+       "seat": 1
+      },
+      {
+       "t": 4.9,
+       "act": "free"
+      }
+     ]
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 1,
+    "lookseat": 1,
+    "look": [
+     0,
+     0.9,
+     0
+    ],
+    "from": [
+     1.3,
+     1.2,
+     4.2
+    ],
+    "to": [
+     2.6,
+     1.6,
+     5.2
+    ],
+    "fov": 50
+   }
+  },
+  {
+   "name": "smug_wide",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 10,
+     "z": -48.5,
+     "yaw": 71,
+     "speed": 24,
+     "path": [
+      62,
+      -30,
+      100,
+      -16.5,
+      130,
+      -16
+     ],
+     "cues": [
+      {
+       "t": -0.4,
+       "act": "slice",
+       "seat": 1,
+       "v": 0.5,
+       "length": 0
+      },
+      {
+       "t": 0.05,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 31,
+     "z": -27.5,
+     "yaw": 107,
+     "speed": 17,
+     "path": [
+      58,
+      -35.5,
+      74,
+      -32,
+      100,
+      -17
+     ],
+     "cues": [],
+     "max": 17,
+     "hold": [
+      "Medium"
+     ]
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 1,
+    "lookseat": 1,
+    "look": [
+     0,
+     1,
+     0
+    ],
+    "fov": 60,
+    "from": [
+     -2.2,
+     1.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "name": "steal_p1",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 10,
+     "z": -48.5,
+     "yaw": 71,
+     "speed": 24,
+     "path": [
+      62,
+      -30,
+      100,
+      -16.5,
+      130,
+      -16
+     ],
+     "cues": [
+      {
+       "t": -0.4,
+       "act": "slice",
+       "seat": 1,
+       "v": 0.5,
+       "length": 0
+      },
+      {
+       "t": 0.05,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 31,
+     "z": -27.5,
+     "yaw": 107,
+     "speed": 17,
+     "path": [
+      58,
+      -35.5,
+      74,
+      -32,
+      100,
+      -17
+     ],
+     "cues": [],
+     "max": 17,
+     "hold": [
+      "Hard"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "steal_p2",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 19,
+     "z": 114,
+     "yaw": 60,
+     "speed": 23,
+     "path": [
+      40,
+      126,
+      62,
+      137,
+      74,
+      138.5,
+      100,
+      132.5,
+      125,
+      131,
+      143,
+      124,
+      154,
+      108
+     ],
+     "cues": [
+      {
+       "t": 0.0,
+       "act": "boost"
+      },
+      {
+       "t": 0.1,
+       "act": "slice",
+       "seat": 3,
+       "v": 0.5,
+       "length": 0
+      }
+     ]
+    },
+    {
+     "seat": 3,
+     "x": 30,
+     "z": 137.3,
+     "yaw": 90,
+     "speed": 17,
+     "path": [
+      74,
+      138.5,
+      100,
+      132.5,
+      125,
+      131,
+      143,
+      124,
+      154,
+      108
+     ],
+     "cues": [],
+     "max": 17,
+     "hold": [
+      "Medium"
+     ],
+     "steals": 1
+    }
+   ]
+  },
+  {
+   "name": "steal_p3",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 12,
+     "z": 44,
+     "yaw": 38,
+     "speed": 24,
+     "path": [
+      35,
+      74,
+      34,
+      90,
+      20,
+      93
+     ],
+     "cues": [
+      {
+       "t": 0.0,
+       "act": "boost"
+      },
+      {
+       "t": 0.1,
+       "act": "slice",
+       "seat": 2,
+       "v": 0.5,
+       "length": 0
+      }
+     ]
+    },
+    {
+     "seat": 2,
+     "x": 33,
+     "z": 48,
+     "yaw": 0,
+     "speed": 17,
+     "path": [
+      34,
+      86
+     ],
+     "cues": [],
+     "max": 17,
+     "hold": [
+      "Easy"
+     ],
+     "steals": 2
+    }
+   ]
+  },
+  {
+   "name": "clash",
+   "seconds": 4,
+   "pre": 1,
+   "slow": 0.6,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 2,
+     "z": -33,
+     "yaw": 90,
+     "speed": 20,
+     "path": [
+      90,
+      -33
+     ],
+     "cues": [
+      {
+       "t": 0.3,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 66,
+     "z": -33,
+     "yaw": 270,
+     "speed": 20,
+     "path": [
+      -10,
+      -33
+     ],
+     "cues": [
+      {
+       "t": 0.3,
+       "act": "boost"
+      }
+     ]
+    }
+   ],
+   "camera": {
+    "type": "fixed",
+    "look": [
+     35,
+     1.6,
+     -33
+    ],
+    "lookseat": -1,
+    "fov": 60,
+    "from": [
+     35,
+     1.8,
+     -42.5
+    ]
+   }
+  },
+  {
+   "name": "chain3",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 3,
+     "x": 125,
+     "z": 124.5,
+     "yaw": 132,
+     "speed": 28,
+     "path": [
+      152,
+      86,
+      157,
+      66,
+      160,
+      40,
+      160,
+      30,
+      157,
+      10,
+      142,
+      -9
+     ],
+     "cues": [
+      {
+       "t": -0.39,
+       "act": "slice",
+       "seat": 2,
+       "v": 1.5,
+       "length": 0
+      },
+      {
+       "t": -0.36,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 2,
+     "x": 149,
+     "z": 118,
+     "yaw": 155,
+     "speed": 17,
+     "path": [
+      157,
+      88,
+      160,
+      60,
+      160,
+      40,
+      160,
+      30,
+      157,
+      10,
+      142,
+      -9
+     ],
+     "cues": [],
+     "max": 17,
+     "hold": [
+      "Medium"
+     ],
+     "steals": 2
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 2,
+    "lookseat": 2,
+    "look": [
+     0,
+     1,
+     0
+    ],
+    "fov": 60,
+    "from": [
+     2.0,
+     1.0,
+     4.8
+    ]
+   }
+  },
+  {
+   "name": "job_deliver2",
+   "seconds": 4,
+   "pre": 1,
+   "hide": [
+    "Compass Mask",
+    "Wave Timer Dynamic",
+    "Goal Tag",
+    "Rival Warning",
+    "Hint"
+   ],
+   "actors": [
+    {
+     "seat": 0,
+     "x": 74,
+     "z": -33,
+     "yaw": 255,
+     "speed": 22,
+     "path": [
+      50,
+      -44,
+      35.9,
+      -48.2,
+      15,
+      -46,
+      -5,
+      -46
+     ],
+     "cues": [],
+     "hold": [
+      "16"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "pack",
+   "seconds": 5,
+   "pre": 1.5,
+   "actors": [
+    {
+     "seat": 2,
+     "x": 159,
+     "z": 92,
+     "yaw": 180,
+     "speed": 18,
+     "path": [
+      159,
+      40,
+      158,
+      10
+     ],
+     "cues": [],
+     "max": 18,
+     "hold": [
+      "Hard"
+     ]
+    },
+    {
+     "seat": 0,
+     "x": 157,
+     "z": 98,
+     "yaw": 180,
+     "speed": 18,
+     "path": [
+      157.5,
+      40,
+      157,
+      10
+     ],
+     "cues": [],
+     "max": 18.3
+    },
+    {
+     "seat": 1,
+     "x": 161,
+     "z": 99,
+     "yaw": 180,
+     "speed": 18,
+     "path": [
+      160.5,
+      40,
+      160,
+      10
+     ],
+     "cues": [],
+     "max": 18.3
+    },
+    {
+     "seat": 3,
+     "x": 159,
+     "z": 103,
+     "yaw": 180,
+     "speed": 18,
+     "path": [
+      159,
+      40,
+      158,
+      10
+     ],
+     "cues": [],
+     "max": 18.6
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 2,
+    "lookseat": 2,
+    "look": [
+     0,
+     1.4,
+     0
+    ],
+    "fov": 56,
+    "from": [
+     1.2,
+     1.9,
+     6.2
+    ],
+    "to": [
+     -1.4,
+     1.7,
+     5.6
+    ]
+   }
+  },
+  {
+   "name": "bridge",
+   "seconds": 5,
+   "pre": 1,
+   "hide": [
+    "Compass Mask",
+    "Wave Timer Dynamic",
+    "Goal Tag",
+    "Rival Warning",
+    "Hint",
+    "Scoreboard"
+   ],
+   "actors": [
+    {
+     "seat": 0,
+     "x": 36,
+     "z": 2,
+     "yaw": 0,
+     "speed": 20,
+     "path": [
+      36,
+      60,
+      36,
+      78
+     ],
+     "cues": [],
+     "max": 23
+    },
+    {
+     "seat": 1,
+     "x": 33,
+     "z": 14,
+     "yaw": 0,
+     "speed": 18,
+     "path": [
+      33,
+      60,
+      30,
+      78
+     ],
+     "cues": [],
+     "max": 18,
+     "hold": [
+      "Hard"
+     ]
+    },
+    {
+     "seat": 2,
+     "x": 38,
+     "z": 12,
+     "yaw": 0,
+     "speed": 18,
+     "path": [
+      38,
+      60,
+      40,
+      78
+     ],
+     "cues": [],
+     "max": 18.4
+    },
+    {
+     "seat": 3,
+     "x": 35,
+     "z": 8,
+     "yaw": 0,
+     "speed": 19,
+     "path": [
+      35,
+      60,
+      36,
+      78
+     ],
+     "cues": [
+      {
+       "t": 1.2,
+       "act": "chase",
+       "seat": 1
+      },
+      {
+       "t": 1.2,
+       "act": "boostnear",
+       "seat": 1,
+       "v": 10
+      }
+     ],
+     "max": 20
+    }
+   ]
+  },
+  {
+   "name": "hook",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 10,
+     "z": -48.5,
+     "yaw": 71,
+     "speed": 24,
+     "path": [
+      62,
+      -30,
+      100,
+      -16.5,
+      130,
+      -16
+     ],
+     "cues": [
+      {
+       "t": -0.4,
+       "act": "slice",
+       "seat": 1,
+       "v": 0.5,
+       "length": 0
+      },
+      {
+       "t": 0.05,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 31,
+     "z": -27.5,
+     "yaw": 107,
+     "speed": 17,
+     "path": [
+      58,
+      -35.5,
+      74,
+      -32,
+      100,
+      -17
+     ],
+     "cues": [],
+     "max": 17,
+     "hold": [
+      "Hard"
+     ],
+     "steals": 1
+    },
+    {
+     "seat": 2,
+     "x": 25,
+     "z": -25.5,
+     "yaw": 107,
+     "speed": 18,
+     "path": [
+      58,
+      -35,
+      74,
+      -32
+     ],
+     "cues": [],
+     "max": 17.5
+    },
+    {
+     "seat": 3,
+     "x": 20,
+     "z": -26,
+     "yaw": 107,
+     "speed": 18,
+     "path": [
+      58,
+      -36,
+      74,
+      -32
+     ],
+     "cues": [],
+     "max": 17.5
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 1,
+    "lookseat": 1,
+    "look": [
+     0,
+     1,
+     0
+    ],
+    "fov": 64,
+    "from": [
+     2.0,
+     0.9,
+     4.6
+    ]
+   }
+  },
+  {
+   "name": "hook_slow",
+   "seconds": 6,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 74,
+     "z": -49,
+     "yaw": 284,
+     "speed": 24,
+     "path": [
+      10,
+      -32,
+      -38,
+      -19,
+      -60,
+      -12
+     ],
+     "cues": [
+      {
+       "t": -0.4,
+       "act": "slice",
+       "seat": 1,
+       "v": 0.5,
+       "length": 0
+      },
+      {
+       "t": 0.05,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 56,
+     "z": -29.5,
+     "yaw": 250,
+     "speed": 17,
+     "path": [
+      26,
+      -40,
+      0,
+      -34,
+      -20,
+      -26,
+      -38,
+      -16
+     ],
+     "cues": [],
+     "max": 17,
+     "hold": [
+      "Hard"
+     ],
+     "steals": 1
+    }
+   ],
+   "camera": {
+    "type": "fixed",
+    "look": [
+     0,
+     1.1,
+     0
+    ],
+    "lookseat": 0,
+    "fov": 52,
+    "ease": 0.04,
+    "from": [
+     33,
+     1.1,
+     -33.5
+    ]
+   },
+   "slow": 0.4
+  },
+  {
+   "name": "steal_p4",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 125,
+     "z": 124.5,
+     "yaw": 132,
+     "speed": 28,
+     "path": [
+      152,
+      86,
+      157,
+      66,
+      160,
+      40,
+      160,
+      30,
+      157,
+      10,
+      142,
+      -9
+     ],
+     "cues": [
+      {
+       "t": -0.39,
+       "act": "slice",
+       "seat": 3,
+       "v": 1.5,
+       "length": 0
+      },
+      {
+       "t": -0.36,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 3,
+     "x": 149,
+     "z": 118,
+     "yaw": 155,
+     "speed": 17,
+     "path": [
+      157,
+      88,
+      160,
+      60,
+      160,
+      40,
+      160,
+      30,
+      157,
+      10,
+      142,
+      -9
+     ],
+     "cues": [],
+     "max": 17,
+     "hold": [
+      "Hard"
+     ],
+     "steals": 1
+    }
+   ]
+  },
+  {
+   "name": "chase",
+   "seconds": 4,
+   "pre": 0.6,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 36,
+     "z": 12,
+     "yaw": 0,
+     "speed": 21,
+     "path": [
+      36,
+      86
+     ],
+     "cues": [],
+     "hold": [
+      "Hard"
+     ],
+     "max": 21
+    },
+    {
+     "seat": 1,
+     "x": 33.5,
+     "z": 8,
+     "yaw": 0,
+     "speed": 21,
+     "path": [
+      34,
+      86
+     ],
+     "cues": [],
+     "max": 21.3
+    },
+    {
+     "seat": 2,
+     "x": 38.5,
+     "z": 7,
+     "yaw": 0,
+     "speed": 21,
+     "path": [
+      38,
+      86
+     ],
+     "cues": [],
+     "max": 21.3
+    },
+    {
+     "seat": 3,
+     "x": 36,
+     "z": 4,
+     "yaw": 0,
+     "speed": 21,
+     "path": [
+      36,
+      86
+     ],
+     "cues": [],
+     "max": 21.5
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 0,
+    "lookseat": 0,
+    "look": [
+     0,
+     1,
+     0
+    ],
+    "fov": 62,
+    "from": [
+     -1.4,
+     1.0,
+     4.4
+    ],
+    "to": [
+     1.4,
+     1.2,
+     5.2
+    ]
+   }
+  },
+  {
+   "name": "dock_race",
+   "seconds": 4,
+   "pre": 0.8,
+   "actors": [
+    {
+     "seat": 1,
+     "x": 104,
+     "z": 132,
+     "yaw": 90,
+     "speed": 21,
+     "path": [
+      125,
+      131,
+      143,
+      124,
+      154,
+      108,
+      160,
+      90,
+      160,
+      20
+     ],
+     "cues": [],
+     "hold": [
+      "Medium"
+     ],
+     "max": 21
+    },
+    {
+     "seat": 0,
+     "x": 98,
+     "z": 134,
+     "yaw": 90,
+     "speed": 21,
+     "path": [
+      125,
+      132.5,
+      144,
+      125,
+      155,
+      109,
+      161,
+      90,
+      161,
+      20
+     ],
+     "cues": [],
+     "max": 21.4
+    },
+    {
+     "seat": 3,
+     "x": 97,
+     "z": 130,
+     "yaw": 90,
+     "speed": 21,
+     "path": [
+      125,
+      129.5,
+      142,
+      123,
+      153,
+      107,
+      159,
+      90,
+      159,
+      20
+     ],
+     "cues": [],
+     "max": 21.2
+    },
+    {
+     "seat": 2,
+     "x": 92,
+     "z": 132,
+     "yaw": 90,
+     "speed": 21,
+     "path": [
+      125,
+      131,
+      143,
+      124,
+      154,
+      108,
+      160,
+      90,
+      160,
+      20
+     ],
+     "cues": [],
+     "max": 21.4
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 1,
+    "lookseat": 1,
+    "look": [
+     0,
+     1,
+     0
+    ],
+    "fov": 62,
+    "from": [
+     1.6,
+     1.3,
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "line_a",
+   "seconds": 4,
+   "pre": 1.2,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 32.2,
+     "z": -31,
+     "yaw": 180,
+     "speed": 0,
+     "path": [],
+     "cues": [
+      {
+       "t": -9,
+       "act": "stop"
+      },
+      {
+       "t": 0.1,
+       "act": "emote",
+       "name": "BigWave"
+      }
+     ],
+     "colour": 0,
+     "hat": 5
+    },
+    {
+     "seat": 1,
+     "x": 34.7,
+     "z": -31,
+     "yaw": 180,
+     "speed": 0,
+     "path": [],
+     "cues": [
+      {
+       "t": -9,
+       "act": "stop"
+      },
+      {
+       "t": 0,
+       "act": "emote",
+       "name": "HatShowOff"
+      }
+     ],
+     "colour": 4,
+     "hat": 6
+    },
+    {
+     "seat": 2,
+     "x": 37.2,
+     "z": -31,
+     "yaw": 180,
+     "speed": 0,
+     "path": [],
+     "cues": [
+      {
+       "t": -9,
+       "act": "stop"
+      },
+      {
+       "t": 0.2,
+       "act": "emote",
+       "name": "Victory"
+      }
+     ],
+     "colour": 3,
+     "hat": 4
+    },
+    {
+     "seat": 3,
+     "x": 39.7,
+     "z": -31,
+     "yaw": 180,
+     "speed": 0,
+     "path": [],
+     "cues": [
+      {
+       "t": -9,
+       "act": "stop"
+      },
+      {
+       "t": 0.1,
+       "act": "emote",
+       "name": "Raspberry"
+      }
+     ],
+     "colour": 2,
+     "hat": 1
+    }
+   ],
+   "camera": {
+    "type": "fixed",
+    "look": [
+     36,
+     1.7,
+     -31
+    ],
+    "lookseat": -1,
+    "fov": 52,
+    "from": [
+     34.6,
+     1.5,
+     -37.6
+    ],
+    "to": [
+     36,
+     1.5,
+     -37.2
+    ]
+   }
+  },
+  {
+   "name": "line_b",
+   "seconds": 4,
+   "pre": 1.2,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 32.2,
+     "z": -31,
+     "yaw": 180,
+     "speed": 0,
+     "path": [],
+     "cues": [
+      {
+       "t": -9,
+       "act": "stop"
+      },
+      {
+       "t": 0.1,
+       "act": "emote",
+       "name": "Taunt"
+      }
+     ],
+     "colour": 1,
+     "hat": 7
+    },
+    {
+     "seat": 1,
+     "x": 34.7,
+     "z": -31,
+     "yaw": 180,
+     "speed": 0,
+     "path": [],
+     "cues": [
+      {
+       "t": -9,
+       "act": "stop"
+      },
+      {
+       "t": 0,
+       "act": "emote",
+       "name": "Cackle"
+      }
+     ],
+     "colour": 2,
+     "hat": 3
+    },
+    {
+     "seat": 2,
+     "x": 37.2,
+     "z": -31,
+     "yaw": 180,
+     "speed": 0,
+     "path": [],
+     "cues": [
+      {
+       "t": -9,
+       "act": "stop"
+      },
+      {
+       "t": 0.2,
+       "act": "emote",
+       "name": "KnuckleCrack"
+      }
+     ],
+     "colour": 4,
+     "hat": 2
+    },
+    {
+     "seat": 3,
+     "x": 39.7,
+     "z": -31,
+     "yaw": 180,
+     "speed": 0,
+     "path": [],
+     "cues": [
+      {
+       "t": -9,
+       "act": "stop"
+      },
+      {
+       "t": 0.1,
+       "act": "emote",
+       "name": "BigWave"
+      }
+     ],
+     "colour": 5,
+     "hat": 0
+    }
+   ],
+   "camera": {
+    "type": "fixed",
+    "look": [
+     36,
+     1.7,
+     -31
+    ],
+    "lookseat": -1,
+    "fov": 52,
+    "from": [
+     37.4,
+     1.5,
+     -37.6
+    ],
+    "to": [
+     36,
+     1.5,
+     -37.2
+    ]
+   }
+  },
+  {
+   "name": "hook_slow2",
+   "seconds": 6,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 74,
+     "z": -49,
+     "yaw": 284,
+     "speed": 24,
+     "path": [
+      10,
+      -32,
+      -38,
+      -19,
+      -60,
+      -12
+     ],
+     "cues": [
+      {
+       "t": -0.4,
+       "act": "slice",
+       "seat": 1,
+       "v": 0.5,
+       "length": 0
+      },
+      {
+       "t": 0.05,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 56,
+     "z": -29.5,
+     "yaw": 250,
+     "speed": 17,
+     "path": [
+      26,
+      -40,
+      0,
+      -34,
+      -20,
+      -26,
+      -38,
+      -16
+     ],
+     "cues": [],
+     "max": 17,
+     "hold": [
+      "Hard"
+     ],
+     "steals": 1
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 1,
+    "lookseat": 1,
+    "look": [
+     -0.6,
+     1.0,
+     0
+    ],
+    "fov": 58,
+    "from": [
+     -2.6,
+     1.0,
+     4.4
+    ]
+   },
+   "slow": 0.4
+  },
+  {
+   "name": "cpu_front",
+   "seconds": 5,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 20,
+     "z": -34,
+     "yaw": 90,
+     "speed": 20,
+     "path": [
+      62,
+      -33,
+      78,
+      -27,
+      100,
+      -16,
+      130,
+      -17
+     ],
+     "cues": [],
+     "max": 19,
+     "hold": [
+      "Hard"
+     ],
+     "steals": 1
+    },
+    {
+     "seat": 1,
+     "x": 12,
+     "z": -31,
+     "yaw": 90,
+     "speed": 20,
+     "path": [],
+     "cues": [],
+     "bot": true
+    },
+    {
+     "seat": 2,
+     "x": 10,
+     "z": -36,
+     "yaw": 90,
+     "speed": 20,
+     "path": [],
+     "cues": [],
+     "bot": true
+    },
+    {
+     "seat": 3,
+     "x": 4,
+     "z": -33,
+     "yaw": 90,
+     "speed": 20,
+     "path": [],
+     "cues": [],
+     "bot": true
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 0,
+    "lookseat": 0,
+    "look": [
+     0,
+     1,
+     0
+    ],
+    "fov": 64,
+    "from": [
+     1.6,
+     1.1,
+     4.8
+    ]
+   }
+  },
+  {
+   "name": "cpu_player",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 36,
+     "z": 46,
+     "yaw": 0,
+     "speed": 21,
+     "path": [
+      36,
+      86
+     ],
+     "cues": [],
+     "max": 20,
+     "hold": [
+      "Hard"
+     ]
+    },
+    {
+     "seat": 1,
+     "x": 31,
+     "z": 60,
+     "yaw": 180,
+     "speed": 16,
+     "path": [],
+     "cues": [],
+     "bot": true
+    },
+    {
+     "seat": 2,
+     "x": 38,
+     "z": 66,
+     "yaw": 180,
+     "speed": 16,
+     "path": [],
+     "cues": [],
+     "bot": true
+    },
+    {
+     "seat": 3,
+     "x": 35,
+     "z": 74,
+     "yaw": 180,
+     "speed": 16,
+     "path": [],
+     "cues": [],
+     "bot": true
+    }
+   ]
+  },
+  {
+   "name": "cpu_street",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 36,
+     "z": 42,
+     "yaw": 0,
+     "speed": 20,
+     "path": [
+      36,
+      86,
+      36,
+      95
+     ],
+     "cues": [],
+     "max": 19,
+     "hold": [
+      "Hard"
+     ],
+     "steals": 1
+    },
+    {
+     "seat": 1,
+     "x": 33,
+     "z": 33,
+     "yaw": 0,
+     "speed": 21,
+     "path": [],
+     "cues": [],
+     "bot": true
+    },
+    {
+     "seat": 2,
+     "x": 38,
+     "z": 31,
+     "yaw": 0,
+     "speed": 21,
+     "path": [],
+     "cues": [],
+     "bot": true
+    },
+    {
+     "seat": 3,
+     "x": 36,
+     "z": 26,
+     "yaw": 0,
+     "speed": 21,
+     "path": [],
+     "cues": [],
+     "bot": true
+    }
+   ],
+   "camera": {
+    "type": "follow",
+    "seat": 0,
+    "lookseat": 0,
+    "look": [
+     0,
+     1,
+     0
+    ],
+    "fov": 64,
+    "from": [
+     -1.8,
+     1.1,
+     5.0
+    ]
+   }
+  },
+  {
+   "name": "steal_p5",
+   "seconds": 4,
+   "pre": 0.4,
+   "actors": [
+    {
+     "seat": 0,
+     "x": 74,
+     "z": -49,
+     "yaw": 284,
+     "speed": 24,
+     "path": [
+      10,
+      -32,
+      -38,
+      -19,
+      -60,
+      -12
+     ],
+     "cues": [
+      {
+       "t": -0.4,
+       "act": "slice",
+       "seat": 3,
+       "v": 0.5,
+       "length": 0
+      },
+      {
+       "t": 0.05,
+       "act": "boost"
+      }
+     ]
+    },
+    {
+     "seat": 3,
+     "x": 56,
+     "z": -29.5,
+     "yaw": 250,
+     "speed": 17,
+     "path": [
+      26,
+      -40,
+      0,
+      -34,
+      -20,
+      -26,
+      -38,
+      -16
+     ],
+     "cues": [],
+     "max": 17,
+     "hold": [
+      "Hard"
+     ],
+     "steals": 2
+    }
+   ]
+  }
+ ]
+}
