@@ -167,7 +167,18 @@ namespace DoA.Tests
             Assert.IsTrue(PlayerViews().All(view => view.enabled), "the players' views are back for the tutorial");
             Assert.IsFalse(PreviewCameras().Any(camera => camera.enabled), "the menu preview camera renders nothing in a match");
 
-            // Skip the tutorial the way the S hotkey does
+            // Everyone still stands in their own tutorial lane, through the 3, 2, 1 and after it: the off-the-map respawn once
+            // threw them all into the city, where the tutorial couldn't end (playtest, 2026-12-16)
+            float lanesUntil = Time.realtimeSinceStartup + PlayerInstantiate.DRIVE_COUNTDOWN + 2f;
+            while (Time.realtimeSinceStartup < lanesUntil)
+                yield return null;
+            foreach (PlayerSlot slot in PlayerInstantiate.Instance.Roster.Players)
+                Assert.Less(Vector3.Distance(slot.Player.GetComponentInChildren<BallDriving>().transform.position,
+                    SpawnManager.Instance.gameSpawnPositions[slot.Index].transform.position), 15f, "seat " + slot.Index + " is in its tutorial lane");
+
+            // Skip the tutorial the way its dev key does: out of the lanes, which go, to the city
+            foreach (Respawn respawn in UnityEngine.Object.FindObjectsOfType<Respawn>())
+                respawn.StartRespawnCoroutine();
             foreach (TutorialHandler handler in UnityEngine.Object.FindObjectsOfType<TutorialHandler>())
                 handler.TeachHandler(TutorialType.Final);
             OrderManager.Instance.DeleteActiveOrders();
@@ -186,6 +197,13 @@ namespace DoA.Tests
             while (!players.All(p => p.actions.FindActionMap("Player").enabled))
             {
                 FailIfLate(log, deadline, "the driving controls");
+                yield return null;
+            }
+
+            deadline = Deadline(20);
+            while (UnityEngine.Object.FindObjectsOfType<Respawn>().Any(respawn => respawn.IsRespawning))
+            {
+                FailIfLate(log, deadline, "everyone to rise in the city");
                 yield return null;
             }
 

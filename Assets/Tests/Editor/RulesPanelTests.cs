@@ -64,7 +64,7 @@ namespace DoA.Tests
             GameModes.Playable = new[] { GameMode.Standard };
             panel.Open(HouseRules.Normal);
 
-            string[] names = { "WAVE LENGTH", "WAVES", "STEALS", "GOLDEN ORDER", "BOTS", "SPEED", "GRAVITY", "BOUNCE" };
+            string[] names = { "WAVE LENGTH", "WAVES", "STEALS", "GOLDEN ORDER", "BOTS", "TUTORIAL", "SPEED", "GRAVITY", "BOUNCE" };
             for (int i = 0; i < names.Length; i++)
                 Assert.AreEqual(names[i], panel.NameOf(i));
             Assert.AreEqual(-1, panel.ModeRow, "no Mode row with one mode to play");
@@ -260,6 +260,20 @@ namespace DoA.Tests
             Assert.AreEqual(keys.Count, new HashSet<string>(keys).Count, "each its own");
             foreach (string key in keys)
                 Assert.AreNotEqual(key, Loc.Get(key), key + " has text");
+        }
+
+        [Test]
+        public void Tutorial_TurnsOff_AndIsKept()
+        {
+            panel.Open(HouseRules.Normal);
+            Assert.AreEqual("ON", panel.ValueOf(panel.RowOf(Rule.Tutorial)));
+
+            Select(panel.RowOf(Rule.Tutorial));
+            panel.Step(false);
+
+            Assert.AreEqual("OFF", panel.ValueOf(panel.RowOf(Rule.Tutorial)));
+            Assert.IsFalse(kept.Tutorial);
+            Assert.IsFalse(HouseRules.Current.Tutorial);
         }
 
         [Test]

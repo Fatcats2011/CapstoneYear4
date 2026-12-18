@@ -83,10 +83,14 @@ public class MenuInteractions : MonoBehaviour
     ///<summary>
     /// Turns this player's scooter on its podium (LobbySpin): the right stick or Q / E always, and A / D, the left stick and
     /// the d-pad where they don't already scroll the sliders (online with the sliders closed). It stands as the podium
-    /// put it (SetAllPlayerSpawn) again whenever the lobby is entered
+    /// put it (SetAllPlayerSpawn) again whenever the lobby is entered. Offline only the model turns: player select's camera
+    /// rides on the scooter, so turning the whole of it swept the light round a ghost that looked still (playtest,
+    /// 2026-12-16)
     ///</summary>
     internal void TickSpin(float seconds)
     {
+        if (curentMenuType != MenuType.PlayerSelect)
+            Unspin();
         if (curentMenuType != MenuType.PlayerSelect || ballDriving == null || playerInput == null || RulesPanel.Showing != null)
             return;
 
@@ -113,11 +117,35 @@ public class MenuInteractions : MonoBehaviour
             return;
 
         Quaternion turn = Quaternion.AngleAxis(-degrees, Vector3.up);
+        if (!GameAuthority.IsOnline && ballDriving.ScooterNormal != null)
+        {
+            spun = Mathf.Repeat(spun - degrees, 360f);
+            return;
+        }
         ballDriving.transform.rotation = turn * ballDriving.transform.rotation;
         // The ball it follows stays under it, as the podium placed them together (PlaceOnPodium)
         GameObject sphere = ballDriving.Sphere;
         if (sphere != null)
             sphere.transform.rotation = turn * sphere.transform.rotation;
+    }
+
+    float spun; // how far player select's spin has turned the model from its scooter (degrees; offline only)
+
+    // After the scooter's ground check, which lines the model up with the scooter again every physics step
+    void LateUpdate()
+    {
+        if (spun != 0f && ballDriving != null && ballDriving.ScooterNormal != null)
+            ballDriving.ScooterNormal.rotation = Quaternion.AngleAxis(spun, Vector3.up) * ballDriving.transform.rotation;
+    }
+
+    // Straight again on the way out: nothing else turns the model back until the scooter is on the ground
+    void Unspin()
+    {
+        if (spun == 0f)
+            return;
+        spun = 0f;
+        if (ballDriving != null && ballDriving.ScooterNormal != null)
+            ballDriving.ScooterNormal.localRotation = Quaternion.identity;
     }
 
     ///<summary>

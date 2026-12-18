@@ -23,11 +23,11 @@ public class TutorialManager : SingletonMonobehaviour<TutorialManager>
     public static bool SkipNextTutorial;
 
     /// <summary>
-    /// Whether this match skips its tutorial: a rematch, or any online match (playtest, 2026-10-31: the tutorial is for
+    /// Whether this match skips its tutorial: a rematch, MATCH RULES' Tutorial off, or any online match (playtest, 2026-10-31: the tutorial is for
     /// local play, not the multiplayer lobbies' loop). It still hands the players their driving, then the first wave
     /// starts at once (GameManager)
     /// </summary>
-    public static bool Skipping { get { return SkipNextTutorial || GameAuthority.IsOnline || !ModeRules.HasDeliveries(HouseRules.Current.Mode); } }
+    public static bool Skipping { get { return SkipNextTutorial || GameAuthority.IsOnline || !HouseRules.Current.Tutorial || !ModeRules.HasDeliveries(HouseRules.Current.Mode); } }
 
     private List<TutorialHandler> handlers = new List<TutorialHandler>();
 

@@ -126,7 +126,7 @@ Options has four pages, turned with **LB / RB** (L1 / R1; **F / R** on the keybo
 | Page | Rows |
 |---|---|
 | GENERAL | Language, Units (METRIC / IMPERIAL), Split-screen (two players: BOXED / STACKED / SIDE BY SIDE), Button prompts (AUTO / XBOX / PLAYSTATION / KEYBOARD: AUTO follows the device in use; XBOX or PLAYSTATION show that pad's art for every pad, a keyboard still shows keys; KEYBOARD shows keys for everything; prompts on screen change at once), Player names (ON / OFF: off hides the Steam picture over other players' ghosts and the highlight reel's name tags; the scoreboard, results and colourblind badges stay), Pause on focus loss (OFF / ON: on, an offline match opens the pause menu when the window loses focus; never online, in menus, cutscenes or the results) |
-| DISPLAY | Fullscreen, Resolution (A applies it), Fullscreen style (BORDERLESS / EXCLUSIVE; dimmed while windowed), VSync, Frame cap (dimmed while VSync is on), Quality |
+| DISPLAY | Fullscreen, Resolution (A applies it), Fullscreen style (BORDERLESS / EXCLUSIVE; dimmed while windowed, and on Mac and Linux, where fullscreen is always borderless), VSync, Frame cap (dimmed while VSync is on), Quality |
 | AUDIO | Master (0–100%), Music, Effects, In the background (MUTE / KEEP PLAYING: muting never pauses the game) |
 | ACCESSIBILITY | Reduce motion (no boost FOV kick, no speed-up FOV, no speed lines), Rumble (OFF / LOW / NORMAL / STRONG; a change gives a short pulse on the pad that changed it), Colourblind mode (each player's shape badge and colourblind-safe player colours), Text size (100%, 125%, 150%) |
 
@@ -150,7 +150,7 @@ The file:
 | Key | Values | Default | What it does |
 |---|---|---|---|
 | `fullscreen` | 0, 1 | 1 | 0 windowed, 1 fullscreen (the Options row) |
-| `exclusive` | 0, 1 | 0 | Fullscreen only: 0 borderless, 1 exclusive |
+| `exclusive` | 0, 1 | 0 | Fullscreen only: 0 borderless, 1 exclusive (Windows only; borderless elsewhere) |
 | `width`, `height` | 0, or a size | 0 | 0 means the desktop's size (the Resolution row) |
 | `vsync` | 0, 1 | 1 | VSync off or on |
 | `framecap` | 0, or 30–500 | 0 | The most frames per second; 0 means no cap. It only applies with VSync off. A number the row doesn't list shows as it is. |
@@ -178,10 +178,11 @@ The file:
 | `bots` | 0, 1 | 1 | Match rules: 0 no bots online |
 | `speed` | 50, 75, 100, 125, 150, 200 | 100 | Match rules: driving speed in percent |
 | `lowgravity` | 0, 1 | 0 | Match rules: 1 half gravity |
+| `tutorial` | 0, 1 | 1 | Match rules: 0 a local match skips the tutorial |
 
 How a saved size is used (`DisplayRules`):
 - **Fullscreen:** a size the monitor doesn't list falls back to the desktop's.
-- **Windowed:** the size is shrunk to fit inside the desktop. With no size saved, the window is 1280×720, or the desktop's size if that's smaller.
+- **Windowed:** the size is shrunk, keeping its shape, to fit inside 90% of the desktop (room for the title bar). With no size saved, the window is 1280×720, shrunk the same way on a small screen. Returning to the menu re-applies the mode but leaves a window's size alone; only Options' A resizes it.
 
 The defaults match how the game ran before these settings existed: borderless at the desktop's size, VSync on, no cap. A Steam Deck gets the same, at its 1280×800 screen.
 

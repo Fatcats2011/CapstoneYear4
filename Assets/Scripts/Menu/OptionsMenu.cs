@@ -278,7 +278,8 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
     OptionSetting FullscreenStyleSetting()
     {
         OptionSetting setting = OptionSetting.KeyedToggle("options.fullscreenstyle", "options.borderless", "options.exclusive", current.exclusiveFullscreen);
-        setting.Dimmed = () => current.fullscreenPosition == 0; // windowed: no fullscreen to style
+        // windowed: no fullscreen to style. Off Windows always borderless (DisplayRules.ExclusiveWorks)
+        setting.Dimmed = () => current.fullscreenPosition == 0 || !DisplayRules.ExclusiveWorks;
         setting.Changed += value => { current.exclusiveFullscreen = value; DisplaySettings.Apply(current); };
         return setting;
     }
@@ -665,7 +666,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         current.fullscreenPosition = appliedFullscreen;
         current.width = sizes[appliedSize].Width;
         current.height = sizes[appliedSize].Height;
-        DisplaySettings.Apply(current);
+        DisplaySettings.Apply(current, true);
         lastDisplayApply = Time.unscaledTime;
 
         if (selector != null)
@@ -698,7 +699,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         current.height = undoHeight;
         fullscreenSetting.SetValue(appliedFullscreen);
         resolutionSetting.SetValue(appliedSize);
-        DisplaySettings.Apply(current);
+        DisplaySettings.Apply(current, true);
         lastDisplayApply = Time.unscaledTime;
         RefreshRows();
     }

@@ -190,6 +190,20 @@ Nothing here has been played yet.
 - **Size, speed and brightness:** say what to change.
 - **Online:** the same on two PCs.
 
+## 16zc. Local Play fixes from 16 December (10 minutes, one PC)
+
+- **Tutorial on (local, 2+ players):** everyone starts in their own tutorial lane and stays there. Drive it through: the first wave starts once all of you are out.
+- **CPU drivers:** while you do the tutorial they drive round the city. At the first wave they go for orders.
+- **Tutorial off (MATCH RULES, new row):** no tutorial walls, arrows or cutouts anywhere, in the opening cutscene too. The match goes straight to the first wave.
+- **Local player select:** turn your scooter (right stick, or Q / E). It turns on the spot and the light stays put. MATCH RULES now sits at the top under TONIGHT'S SHIFT, off the hat pickers.
+- **Hold prompts:** hold A (Space) to skip the cutscene and on Dispatch. The ring stays on the button and covers no words.
+- **Keyboard in 4-player split-screen:** the SPACE key under your scooter and the other keys read easily. If the size is off, tell me.
+- **Highlight reel:** no purple boxes round the buildings.
+- **Mac and Linux (needs a new build from main, uploaded to Steam: the 11 December upload has none of the Linux fixes):**
+  - The opening and other cutscenes show, not black. Join someone else's game: no bright blob or broken lighting.
+  - Options → DISPLAY: FULLSCREEN STYLE is dimmed. Switch to windowed with A: the window fits with its title bar showing. Go to a match and back: the window keeps its size.
+  - Send the log. Mac: `~/Library/Logs/The Boo Crew/Dead on Arrival/Player.log`. Linux: `~/.config/unity3d/The Boo Crew/Dead on Arrival/Player.log`.
+
 ## 16s. Matchmaking queue: rebuild the Dispatch board (2 minutes, main editor)
 
 - **Setup:** run **Tools → Dead on Arrival → Dispatch → Build Board In Menu Scene → Replace**. Save the scene.

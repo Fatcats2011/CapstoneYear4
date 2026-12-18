@@ -351,6 +351,8 @@ ROWS = [
     ("rules.value.low", "A mutator's low value (gravity, bounce)", "LOW"),
     ("rules.value.normal", "A mutator's normal value (gravity, bounce)", "NORMAL"),
     ("rules.value.high", "A mutator's high value (gravity, bounce)", "HIGH"),
+    ("rules.tutorial", "Rule (local only): the match opens with the tutorial", "TUTORIAL"),
+    ("rules.hint.tutorial", "MATCH RULES: under the rules while TUTORIAL is picked", "LEARN TO BOOST, PICK UP AND STEAL BEFORE THE FIRST WAVE"),
     ("rules.bounce", "Mutator: how hard players bounce off walls and hard objects", "BOUNCE"),
     ("rules.summary.lowbounce", "Summary line part: soft wall hits", "LOW BOUNCE"),
     ("rules.summary.highbounce", "Summary line part: hard wall hits", "HIGH BOUNCE"),

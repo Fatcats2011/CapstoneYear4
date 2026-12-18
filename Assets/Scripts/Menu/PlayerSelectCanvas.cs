@@ -31,7 +31,7 @@ public class PlayerSelectCanvas : SingletonMonobehaviour<PlayerSelectCanvas>
     bool[] dispatchCanvasesKept; // each one's enabled before Dispatch hid them
     bool dispatchHidden;
 
-    GameObject rulesPrompt;   // Start: MATCH RULES, along the bottom offline (online, Dispatch's prompt row has it)
+    GameObject rulesPrompt;   // Start: MATCH RULES, under TONIGHT'S SHIFT offline (online, Dispatch's prompt row has it)
 
     bool joinPromptsHidden;   // Dispatch has the join prompts hidden
     bool[] joinPromptsKept;   // each prompt's state under that hiding: what comes back
@@ -42,10 +42,11 @@ public class PlayerSelectCanvas : SingletonMonobehaviour<PlayerSelectCanvas>
 
         TogglePressButtonOnAllTexts(playerInstantiate.Roster);
 
-        rulesPrompt = RulesPrompt.Build(transform, countdownText != null ? countdownText.font : null, 56, 36);
+        // Along the bottom it lay on players 3 and 4's hat pickers, in a plain font (2026-12-16)
+        rulesPrompt = RulesPrompt.Build(transform, Resources.Load<TMP_FontAsset>("Fonts & Materials/Bangers SDF"), 48, 34);
         RectTransform place = (RectTransform)rulesPrompt.transform;
-        place.anchorMin = place.anchorMax = place.pivot = new Vector2(0.5f, 0f);
-        place.anchoredPosition = new Vector2(0, 36);
+        place.anchorMin = place.anchorMax = place.pivot = new Vector2(0.5f, 1f);
+        place.anchoredPosition = new Vector2(0, -160);
     }
 
     readonly LobbyWidth lobbyWidth = new LobbyWidth();

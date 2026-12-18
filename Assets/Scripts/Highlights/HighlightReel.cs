@@ -514,6 +514,12 @@ public class HighlightReel : MonoBehaviour
         madeMaterials.Clear();
     }
 
+    /// <summary>
+    /// What the reel's camera doesn't draw: the Phase layer, the purple boxes round the buildings that only a boosting
+    /// player's own view shows (playtest, 2026-12-16), as the players' everyday cameras leave it out (drivingMask)
+    /// </summary>
+    internal const int HIDDEN_LAYERS = 1 << 8;
+
     void BuildCamera()
     {
         GameObject holder = new GameObject("Reel Camera");
@@ -522,6 +528,7 @@ public class HighlightReel : MonoBehaviour
         Camera.depth = CameraBudget.COVER_DEPTH + 20f;
         Camera.clearFlags = CameraClearFlags.Skybox;
         Camera.fieldOfView = ShotDirector.FOV;
+        Camera.cullingMask = ~HIDDEN_LAYERS;
         Camera.rect = new Rect(0f, 0f, 1f, 1f);
     }
 

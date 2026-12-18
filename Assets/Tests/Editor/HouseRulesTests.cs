@@ -306,6 +306,37 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void TutorialOff_SurvivesTheSettingsFileAndTheNetwork_AndOldFilesKeepIt()
+        {
+            HouseRules rules = new HouseRules(MatchLength.Normal, true, true, tutorial: false);
+
+            Assert.IsTrue(HouseRules.Normal.Tutorial, "on as designed");
+            Assert.AreNotEqual(HouseRules.Normal, rules);
+            Assert.AreEqual(rules, HouseRules.Unpack(rules.Pack()));
+            GameSettings saved = new GameSettings(3, 4, 1);
+            rules.Into(saved);
+            Assert.AreEqual(rules, HouseRules.From(GameSettings.Parse(saved.ToText(), new GameSettings(5, 6, 1))));
+            Assert.IsTrue(HouseRules.From(GameSettings.Parse("length=1", new GameSettings(5, 6, 1))).Tutorial);
+        }
+
+        [Test]
+        public void TutorialOff_TheMatchSkipsIt()
+        {
+            HouseRules before = HouseRules.Current;
+            try
+            {
+                HouseRules.Current = HouseRules.Normal;
+                Assert.IsFalse(TutorialManager.Skipping);
+                HouseRules.Current = new HouseRules(MatchLength.Normal, true, true, tutorial: false);
+                Assert.IsTrue(TutorialManager.Skipping);
+            }
+            finally
+            {
+                HouseRules.Current = before;
+            }
+        }
+
+        [Test]
         public void Unpack_AnImpossibleBounce_IsNormal()
         {
             int packed = HouseRules.Normal.Pack() | 3 << 25;

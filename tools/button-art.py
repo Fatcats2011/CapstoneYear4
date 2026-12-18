@@ -13,6 +13,8 @@ OUT = os.path.join(ROOT, "Assets", "Sprites", "UI", "Buttons")
 BANGERS = os.path.join(ROOT, "Assets", "Plugins", "TextMesh Pro", "Examples & Extras", "Fonts", "Bangers.ttf")
 # Bold and upright like MenUI_Buttons.png's Xbox letters (Windows' Arial Black): Bangers' slant made L1 hard to read
 BLOCK = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "ariblk.ttf")
+# The keys' letters: Impact, upright, heavy and narrow, so a word on a key stays tall
+HEAVY = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "impact.ttf")
 SS = 4          # supersampling
 SIZE = 256      # a face button's sprite
 
@@ -21,9 +23,8 @@ SLIME = (37, 181, 115)
 SLIME_EDGE = (15, 138, 92)
 SLIME_LIGHT = (31, 227, 154)
 WHITE = (255, 255, 255)
-KEY = (241, 241, 241)
 KEY_SIDE = (190, 186, 200)
-DEEP = (59, 13, 110)
+INK = (24, 8, 44)
 
 
 def save(img, name):
@@ -121,16 +122,17 @@ def start(name, label, size=84):
 
 
 def key(name, label, width=SIZE, size=150):
-    """A keycap: a pale key on a darker side, its label in the game's deep purple"""
+    """A keycap: a white key on a darker side, its label near black, upright and heavy, as tall as the cap has room for.
+    Thin slanted Bangers in purple couldn't be read in 4-player split-screen (playtest, 2026-12-16)"""
     img = canvas(width, SIZE)
     d = ImageDraw.Draw(img)
     pad = 14 * SS
-    d.rounded_rectangle((pad, pad + 18 * SS, width * SS - pad, SIZE * SS - pad), radius=40 * SS, fill=DEEP)
+    d.rounded_rectangle((pad, pad + 18 * SS, width * SS - pad, SIZE * SS - pad), radius=40 * SS, fill=INK)
     d.rounded_rectangle((pad + 10 * SS, pad + 10 * SS, width * SS - pad - 10 * SS, SIZE * SS - pad - 22 * SS),
                         radius=32 * SS, fill=KEY_SIDE)
     d.rounded_rectangle((pad + 22 * SS, pad + 16 * SS, width * SS - pad - 22 * SS, SIZE * SS - pad - 46 * SS),
-                        radius=26 * SS, fill=KEY)
-    text_on(d, (0, 0, width * SS, SIZE * SS - 30 * SS), label, size, DEEP)
+                        radius=26 * SS, fill=WHITE)
+    text_on(d, (0, 0, width * SS, SIZE * SS - 30 * SS), label, size, INK, HEAVY)
     save(down(img), name)
 
 
@@ -173,10 +175,10 @@ if __name__ == "__main__":
     # MenUI_Buttons.png's LB / RB are unlabelled bumper swooshes, wide and hard to read: these are shown in their place
     shoulder("Xbox_LB", "LB")
     shoulder("Xbox_RB", "RB")
-    key("Key_Space", "SPACE", width=384, size=110)
-    key("Key_Backspace", "BKSP", width=384, size=110)
+    key("Key_Space", "SPACE", width=384, size=114)
+    key("Key_Backspace", "BKSP", width=384, size=122)
     key("Key_Q", "Q")
-    key("Key_Tab", "TAB", size=120)
+    key("Key_Tab", "TAB", size=96)
     key("Key_F", "F")
     key("Key_R", "R")
     key("Key_M", "M")

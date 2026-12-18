@@ -22,6 +22,9 @@ public class CutoutManager : MonoBehaviour
 
     private void SpawnCutouts()
     {
+        if (TutorialManager.Skipping)
+            return; // the tutorial's area is gone this match (TutorialAreaDisabler)
+
         foreach (PlayerSlot player in PlayerInstantiate.Instance.Roster.Players)
         {
             cutouts[player.Index].gameObject.SetActive(true);

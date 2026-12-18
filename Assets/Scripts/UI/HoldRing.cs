@@ -10,14 +10,17 @@ using UnityEngine.UI;
 /// </summary>
 public class HoldRing : MonoBehaviour
 {
-    /// <summary>The ring's size next to its button's</summary>
-    public const float RING_SIZE = 1.35f;
+    /// <summary>
+    /// The ring's size next to its button's: on the button's rim, so that with SWELL it stays inside the prompt rows' gap.
+    /// Round the outside (1.35) it covered the words beside it (playtest, 2026-12-16)
+    /// </summary>
+    public const float RING_SIZE = 1.1f;
 
     /// <summary>How much bigger the button is when the ring is full</summary>
-    public const float SWELL = 0.18f;
+    public const float SWELL = 0.08f;
 
     /// <summary>How far the button trembles either way when the ring is full (degrees)</summary>
-    public const float SHAKE = 7f;
+    public const float SHAKE = 5f;
 
     /// <summary>How fast a let-go ring drains (fills a second)</summary>
     public const float DRAIN = 4f;
@@ -47,7 +50,7 @@ public class HoldRing : MonoBehaviour
     {
         if (fill != null)
             return;
-        track = Layer("Hold Track", new Color(1f, 1f, 1f, 0.25f), false);
+        track = Layer("Hold Track", new Color(0.1f, 0.02f, 0.18f, 0.55f), false);
         fill = Layer("Hold Ring", Empty, true);
         Show(0f);
     }
@@ -59,9 +62,11 @@ public class HoldRing : MonoBehaviour
         image.transform.SetParent(transform, false);
         image.GetComponent<LayoutElement>().ignoreLayout = true;
         RectTransform rect = image.rectTransform;
-        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-        float side = Mathf.Max(((RectTransform)transform).rect.height, ((RectTransform)transform).sizeDelta.y, 1f) * RING_SIZE;
-        rect.sizeDelta = new Vector2(side, side);
+        // It stretches with its button: round on a round button, wide on a wide one (SPACE, LB), whose letters a circle crossed
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        float high = Mathf.Max(((RectTransform)transform).rect.height, ((RectTransform)transform).sizeDelta.y, 1f);
+        rect.sizeDelta = Vector2.one * (high * (RING_SIZE - 1f));
         image.sprite = Ring();
         image.color = colour;
         image.raycastTarget = false;
@@ -118,7 +123,7 @@ public class HoldRing : MonoBehaviour
         transform.DOKill(true);
         transform.localRotation = Quaternion.identity;
         transform.localScale = Vector3.one;
-        transform.DOPunchScale(Vector3.one * 0.35f, 0.3f, 6, 0.6f).SetUpdate(true);
+        transform.DOPunchScale(Vector3.one * 0.15f, 0.3f, 6, 0.6f).SetUpdate(true);
 
         Image flash = fill;
         flash.enabled = true;
@@ -127,7 +132,7 @@ public class HoldRing : MonoBehaviour
         flash.rectTransform.DOKill(true);
         flash.DOKill(true);
         flash.rectTransform.localScale = Vector3.one;
-        flash.rectTransform.DOScale(1.35f, 0.3f).SetUpdate(true);
+        flash.rectTransform.DOScale(1.15f, 0.3f).SetUpdate(true);
         flash.DOFade(0f, 0.3f).SetUpdate(true).OnComplete(() =>
         {
             if (flash == null)

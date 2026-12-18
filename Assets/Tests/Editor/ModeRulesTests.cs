@@ -27,6 +27,7 @@ namespace DoA.Tests
             Assert.AreEqual(steals, ModeRules.For(mode, Rule.Steals), "steals");
             Assert.AreEqual(golden, ModeRules.For(mode, Rule.GoldenOrder), "golden");
             Assert.AreEqual(bots, ModeRules.For(mode, Rule.Bots), "bots");
+            Assert.AreEqual(waves, ModeRules.For(mode, Rule.Tutorial), "the tutorial teaches deliveries");
         }
 
         [Test]

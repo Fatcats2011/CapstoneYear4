@@ -84,6 +84,8 @@ public class GameSettings
     public int bounce = (int)BounceLevel.Normal;
     /// <summary>Minutes of a match without waves (HouseRules.RoundChoices)</summary>
     public int roundMinutes = HouseRules.DEFAULT_ROUND;
+    /// <summary>1: a local match opens with the tutorial</summary>
+    public int tutorial = 1;
 
     /// <summary>The language picked on Options → LANGUAGE (a locale code); "" until picked: Steam's then (LanguageRules)</summary>
     public string language = "";
@@ -113,7 +115,7 @@ public class GameSettings
             + $"rumble={rumble}\nrumblestrength={rumbleStrength}\ncolourblind={colourblind}\ntextsize={textSize}\n"
             + $"length={matchLength}\nsteals={steals}\ngolden={goldenOrder}\nbots={bots}\n"
             + $"mode={mode}\nwaves={waves}\nspeed={speed}\nlowgravity={lowGravity}\nround={roundMinutes}\n"
-            + $"highgravity={highGravity}\nbounce={bounce}\n"
+            + $"highgravity={highGravity}\nbounce={bounce}\ntutorial={tutorial}\n"
             + $"prompts={promptMode}\nplayernames={playerNames}\npausefocus={pauseOnFocusLoss}\n"
             + $"language={language}\n" + $"hints={hintsSeen}\n" + $"onlineMatches={onlineMatches}\n";
     }
@@ -180,6 +182,7 @@ public class GameSettings
         copy.lowGravity = lowGravity;
         copy.highGravity = highGravity;
         copy.bounce = bounce;
+        copy.tutorial = tutorial;
         copy.roundMinutes = roundMinutes;
         copy.promptMode = promptMode;
         copy.playerNames = playerNames;
@@ -307,6 +310,9 @@ public class GameSettings
                     break;
                 case "bounce":
                     settings.bounce = Mathf.Clamp(value, (int)BounceLevel.Low, (int)BounceLevel.High);
+                    break;
+                case "tutorial":
+                    settings.tutorial = Mathf.Clamp(value, 0, 1);
                     break;
                 case "round":
                     settings.roundMinutes = HouseRules.Nearest(HouseRules.RoundChoices, value);
