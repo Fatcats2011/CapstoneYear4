@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 
 /// <summary>
 /// What each timed mode's deciding moment looks like. Hot Potato: the holder goes in an inked blast, their own hat thrown
-/// up and a ghost of their own rising out of the smoke. Infection: the caught ghost's colour is pulled out of it in wisps,
+/// up. Infection: the caught ghost's colour is pulled out of it in wisps,
 /// and it turns the infected colour as the last of it goes. Kings Crown: a beam of light comes down on the new holder and
 /// the crown floats down it. Gold Rush: the Mother Lode's pillar and package slam down, the road cracks with gold light
 /// and nuggets bounce out. Only a show: who is out, infected, crowned or carrying is decided exactly when it was.
@@ -27,7 +27,6 @@ public class ModeEffects : MonoBehaviour
     public const int POOL = 6;
 
     const float HAT_UP = 9.5f, HAT_FALLS = 11f, HAT_SPINS = 520f; // metres a second, metres a second squared, degrees a second
-    const float GHOST_WAITS = 0.15f, GHOST_RISES = 3f, GHOST_FADES = 0.9f, GHOST_GONE = 0.4f;
     const float MOST_MOVE = 5f;  // a rider in one frame, in metres: more is a respawn
     const float OVERLAP = 0.04f; // the order's own package is back a frame before its stand-in goes: never neither
 
@@ -48,17 +47,15 @@ public class ModeEffects : MonoBehaviour
     sealed class Show
     {
         public Kind kind;
-        public MeshFilter lightMesh, hatMesh, ghostMesh, parcelMesh;
-        public MeshRenderer light, hat, ghost, parcel;
-        public Mesh baked;
+        public MeshFilter lightMesh, hatMesh, parcelMesh;
+        public MeshRenderer light, hat, parcel;
         public MaterialPropertyBlock block;
         public Transform follow, head, beam;
         public Vector3 beamHome;
-        public Vector3 at, rider, hatFrom, ghostFrom, parcelSize;
+        public Vector3 at, rider, hatFrom, parcelSize;
         public Quaternion hatTurned;
         public Vector3 hatSize;
-        public float ghostSize;
-        public bool calm, hasHat, hasGhost, hasParcel;
+        public bool calm, hasHat, hasParcel;
         public float age, life;
         public bool Live { get { return age < life; } }
     }
@@ -82,9 +79,8 @@ public class ModeEffects : MonoBehaviour
     }
 
     /// <summary>Hot Potato: the cursed package has gone off on a player standing here</summary>
-    /// <param name="ghost">Their ghost, to rise out of the smoke (not shown: none)</param>
     /// <param name="hat">Their hat, to be thrown (none, or not worn: none)</param>
-    public static void Blast(Vector3 at, SkinnedMeshRenderer ghost, Renderer hat)
+    public static void Blast(Vector3 at, Renderer hat)
     {
         Show show = Ready().Begin(Kind.Blast, BLAST_LIFE, Floor(at), null);
         show.block.SetColor(COLOUR, PINK);
@@ -109,15 +105,6 @@ public class ModeEffects : MonoBehaviour
             show.hatFrom = hat.transform.position;
             show.hatTurned = hat.transform.rotation;
             show.hatSize = hat.transform.lossyScale;
-        }
-        show.hasGhost = ghost != null && ghost.sharedMesh != null;
-        if (show.hasGhost)
-        {
-            ghost.BakeMesh(show.baked, true); // as it sat that moment, its size in the mesh
-            show.baked.RecalculateBounds();
-            show.ghost.sharedMaterials = ghost.sharedMaterials;
-            show.ghostFrom = ghost.transform.position;
-            show.ghost.transform.rotation = ghost.transform.rotation;
         }
         Draw(show);
     }
@@ -261,7 +248,7 @@ public class ModeEffects : MonoBehaviour
         show.follow = follow;
         show.head = show.beam = null;
         show.calm = Comfort.ReduceMotion;
-        show.hasHat = show.hasGhost = show.hasParcel = false;
+        show.hasHat = show.hasParcel = false;
         show.lightMesh.sharedMesh = meshes[(int)kind];
         show.block.Clear();
         show.block.SetFloat(CALM, show.calm ? 1f : 0f);
@@ -276,32 +263,10 @@ public class ModeEffects : MonoBehaviour
         if (show.beam != null)
             show.beam.localPosition = show.beamHome;
         show.follow = show.head = show.beam = null;
-        foreach (MeshRenderer part in new[] { show.light, show.hat, show.ghost, show.parcel })
+        foreach (MeshRenderer part in new[] { show.light, show.hat, show.parcel })
         {
             if (part.gameObject.activeSelf)
                 part.gameObject.SetActive(false);
-        }
-    }
-
-    void OnEnable()
-    {
-        RenderPipelineManager.beginCameraRendering += ForCamera;
-    }
-
-    void OnDisable()
-    {
-        RenderPipelineManager.beginCameraRendering -= ForCamera;
-    }
-
-    // The blast's ghost shrinks away for a camera driving right through it: it never hides the road
-    void ForCamera(ScriptableRenderContext context, Camera camera)
-    {
-        foreach (Show show in shows)
-        {
-            if (show == null || !show.Live || show.kind != Kind.Blast || !show.ghost.gameObject.activeSelf)
-                continue;
-            float away = Vector3.Distance(camera.transform.position, show.ghost.transform.position + Vector3.up);
-            show.ghost.transform.localScale = Vector3.one * Mathf.Max(0.001f, show.ghostSize * Mathf.SmoothStep(0f, 1f, (away - 4f) / 4.5f));
         }
     }
 
@@ -354,7 +319,7 @@ public class ModeEffects : MonoBehaviour
         show.light.SetPropertyBlock(show.block);
     }
 
-    // The hat goes up spinning and comes back down; the ghost waits for the smoke, rises out of it swaying, and shrinks away
+    // The hat goes up spinning and comes back down
     static void DrawBlast(Show show)
     {
         float fall = HAT_UP * show.age - HAT_FALLS * 0.5f * show.age * show.age;
@@ -369,18 +334,6 @@ public class ModeEffects : MonoBehaviour
             thrown.localScale = show.hatSize;
         }
 
-        float risen = show.age - GHOST_WAITS;
-        bool ghost = show.hasGhost && risen > 0f;
-        if (show.ghost.gameObject.activeSelf != ghost)
-            show.ghost.gameObject.SetActive(ghost);
-        if (ghost)
-        {
-            Transform rising = show.ghost.transform;
-            float sway = show.calm ? 0f : Mathf.Sin(risen * 6f);
-            rising.position = show.ghostFrom + Vector3.up * (GHOST_RISES * risen) + rising.right * (0.35f * sway);
-            show.ghostSize = Spring(risen * 4f) * (1f - Mathf.Clamp01((risen - GHOST_FADES) / GHOST_GONE));
-            rising.localScale = Vector3.one * Mathf.Max(0.001f, show.ghostSize);
-        }
     }
 
     // The package comes down with the pillar; the order's own is drawn from just before it lands
@@ -431,12 +384,9 @@ public class ModeEffects : MonoBehaviour
         for (int i = 0; i < POOL; i++)
         {
             Show show = new Show { block = new MaterialPropertyBlock(), life = 0f };
-            show.baked = new Mesh { name = "Blast Ghost", hideFlags = HideFlags.HideAndDontSave };
             show.light = Part("Mode Effect Light", out show.lightMesh);
             show.light.sharedMaterial = material;
             show.hat = Part("Mode Effect Hat", out show.hatMesh);
-            show.ghost = Part("Mode Effect Ghost", out show.ghostMesh);
-            show.ghostMesh.sharedMesh = show.baked;
             show.parcel = Part("Mode Effect Package", out show.parcelMesh);
             shows[i] = show;
         }
@@ -459,11 +409,6 @@ public class ModeEffects : MonoBehaviour
     {
         foreach (Mesh made in meshes)
             Scrap(made);
-        foreach (Show show in shows)
-        {
-            if (show != null)
-                Scrap(show.baked);
-        }
         if (instance == this)
             instance = null;
     }

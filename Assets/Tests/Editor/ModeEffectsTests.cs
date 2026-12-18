@@ -54,7 +54,7 @@ namespace DoA.Tests
         public void EachEffect_ShowsForItsLife_ThenIsGone()
         {
             Transform rider = objects.NewGameObject("Rider").transform;
-            ModeEffects.Blast(Vector3.zero, null, null);
+            ModeEffects.Blast(Vector3.zero, null);
             ModeEffects.Drain(rider, Color.green);
             ModeEffects.Crowned(rider, null);
             ModeEffects.Strike(Vector3.one, null);
@@ -74,7 +74,7 @@ namespace DoA.Tests
         public void MoreThanThePool_TheOldestGoes_AndClearEndsAll()
         {
             for (int i = 0; i < ModeEffects.POOL + 3; i++)
-                ModeEffects.Blast(Vector3.right * i, null, null);
+                ModeEffects.Blast(Vector3.right * i, null);
             Assert.AreEqual(ModeEffects.POOL, ModeEffects.Showing(ModeEffects.Kind.Blast));
             ModeEffects.Clear();
             Assert.AreEqual(0, ModeEffects.Showing(ModeEffects.Kind.Blast));
@@ -84,7 +84,7 @@ namespace DoA.Tests
         public void Blast_ThrowsTheWornHat_NotWithReduceMotion_NorAHatNotWorn()
         {
             Renderer hat = Hat();
-            ModeEffects.Blast(Vector3.zero, null, hat);
+            ModeEffects.Blast(Vector3.zero, hat);
             Renderer thrown = Part("Mode Effect Hat");
             Assert.IsNotNull(thrown, "the hat is thrown");
             Assert.AreSame(hat.GetComponent<MeshFilter>().sharedMesh, thrown.GetComponent<MeshFilter>().sharedMesh, "their own hat");
@@ -95,13 +95,13 @@ namespace DoA.Tests
 
             ModeEffects.Clear();
             hat.enabled = false;
-            ModeEffects.Blast(Vector3.zero, null, hat);
+            ModeEffects.Blast(Vector3.zero, hat);
             Assert.IsNull(Part("Mode Effect Hat"), "no hat worn: none thrown");
 
             ModeEffects.Clear();
             hat.enabled = true;
             Comfort.ReduceMotion = true;
-            ModeEffects.Blast(Vector3.zero, null, hat);
+            ModeEffects.Blast(Vector3.zero, hat);
             Assert.IsNull(Part("Mode Effect Hat"), "Reduce motion: no flying hat");
             Assert.IsNotNull(Part("Mode Effect Light"), "the blast itself still shows");
         }

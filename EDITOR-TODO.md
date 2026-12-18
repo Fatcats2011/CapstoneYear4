@@ -204,6 +204,12 @@ Nothing here has been played yet.
   - Options → DISPLAY: FULLSCREEN STYLE is dimmed. Switch to windowed with A: the window fits with its title bar showing. Go to a match and back: the window keeps its size.
   - Send the log. Mac: `~/Library/Logs/The Boo Crew/Dead on Arrival/Player.log`. Linux: `~/.config/unity3d/The Boo Crew/Dead on Arrival/Player.log`.
 
+## 16zg. Fixes from 18 December (5 minutes, one PC, CPU drivers on)
+
+- **Hot Potato, go out while CPU drivers are still in:** the view follows the bot you watch and turns only as it steers. No spinning.
+- **Infection, get caught (or catch someone):** the infected ghost is plain white, with no dots, and easy to pick out.
+- **Lobby entrances:** go from the title screen to Local Play's player select with 3 or 4 players, then to Dispatch. Each ghost is hidden until its turn and never shows in its spot first. A new player joining in the lobby pops in the same way.
+
 ## 16ze. Pickup rings and happy poof (5 minutes, two players)
 
 - **Pick up:** the beam shoots up, a ring bursts along the ground, the package tumbles onto your seat, and three rings rise round you as you drive off.
@@ -219,7 +225,7 @@ Nothing here has been played yet.
 
 ## 16zf. Mode effects (10 minutes, two players, one match of each mode)
 
-- **Hot Potato, the package goes off:** a pink and purple blast with smoke and a ring along the road. The player's own hat flies up and a ghost in their colour rises out of the smoke.
+- **Hot Potato, the package goes off:** a pink and purple blast with smoke and a ring along the road. The player's own hat flies up. No ghost rises out of the smoke.
 - **Infection, someone is caught:** their colour spirals out of them in wisps, then they turn white, with one pale ring on the road.
 - **Kings Crown, the crown is taken:** a beam of light comes down on the new holder and the crown floats down onto their head, with gold rays behind it.
 - **Kings Crown, your own beam:** it's faint enough that you can still see the road.

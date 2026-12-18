@@ -351,7 +351,7 @@ public class HighlightReel : MonoBehaviour
         {
             case ReelEffect.Blast:
                 Transform hat = body.Find(HAT_IN_MODEL);
-                ModeEffects.Blast(body.position, standIn.Ghost as SkinnedMeshRenderer, hat != null ? hat.GetComponent<Renderer>() : null);
+                ModeEffects.Blast(body.position, hat != null ? hat.GetComponent<Renderer>() : null);
                 break;
             case ReelEffect.Drain:
                 ModeEffects.Drain(body, SpiritTears.ColourOf(standIn.Ghost));

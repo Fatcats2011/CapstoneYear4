@@ -108,6 +108,25 @@ public class ModeVisuals : MonoBehaviour
         return ball != null && ball.Sphere != null ? ball.Sphere.transform : null;
     }
 
+    /// <summary>
+    /// What a seat steers (its Control, where its driving lives): the camera's follow for a player with no camera rig of
+    /// its own (a CPU driver). Never the ball, which rolls: a camera locked to it spun round and round (playtest, 2026-12-18)
+    /// </summary>
+    internal static Transform SteeredOf(int seat)
+    {
+        OrderHandler handler = OrderSync.HandlerIn(seat);
+        return handler != null ? handler.transform : null;
+    }
+
+    /// <summary>The point a player's own camera looks at (Camera Focus, on its Control), or the Control itself</summary>
+    internal static Transform FocusOf(Transform steered)
+    {
+        if (steered == null)
+            return null;
+        Transform focus = steered.Find("Camera Focus");
+        return focus != null ? focus : steered;
+    }
+
     static GameObject PlayerOf(int seat)
     {
         if (PlayerInstantiate.Instance == null || seat < 0 || seat >= Constants.MAX_PLAYERS)
@@ -810,14 +829,26 @@ public class ModeVisuals : MonoBehaviour
             return null;
         if (!infectedCopies.TryGetValue(original, out Material copy) || copy == null)
         {
-            copy = new Material(original) { name = "Infected" };
-            Colourblind.Tint(copy, "_BaseColor", INFECTED_BODY);
-            Colourblind.Tint(copy, "_MainColor", INFECTED_BODY);
-            Colourblind.Tint(copy, "_HalfToneColor", INFECTED_SHADE);
-            Colourblind.Tint(copy, "_RimColor", INFECTED_RIM);
-            Colourblind.Tint(copy, "_ShadowColor", INFECTED_SHADE);
+            copy = MakeInfected(original);
             infectedCopies[original] = copy;
         }
+        return copy;
+    }
+
+    /// <summary>
+    /// A new infected copy of a ghost material: white, with no halftone dots. The ghosts' dots drawn grey on the white
+    /// made an infected ghost hard to read (playtest, 2026-12-18); the plain shading still gives it shape
+    /// </summary>
+    internal static Material MakeInfected(Material original)
+    {
+        Material copy = new Material(original) { name = "Infected" };
+        Colourblind.Tint(copy, "_BaseColor", INFECTED_BODY);
+        Colourblind.Tint(copy, "_MainColor", INFECTED_BODY);
+        Colourblind.Tint(copy, "_HalfToneColor", INFECTED_SHADE);
+        Colourblind.Tint(copy, "_RimColor", INFECTED_RIM);
+        Colourblind.Tint(copy, "_ShadowColor", INFECTED_SHADE);
+        if (copy.HasProperty("_HalfToneEnabled"))
+            copy.SetFloat("_HalfToneEnabled", 0f);
         return copy;
     }
 
@@ -877,10 +908,9 @@ public class ModeVisuals : MonoBehaviour
             Play("death");
             if ((quietOut & 1 << seat) == 0 && Application.isPlaying)
             {
-                // Out just now: the blast, with their own hat and a ghost of their own, while they can still be copied
+                // Out just now: the blast, with their own hat, while it can still be copied
                 Transform from = BallOf(seat), hat = Find(player, "Hat Object");
-                SkinnedMeshRenderer ghost = GhostOf(seat);
-                ModeEffects.Blast(from != null ? from.position : player.transform.position, ghost != null && ghost.enabled ? ghost : null,
+                ModeEffects.Blast(from != null ? from.position : player.transform.position,
                     hat != null ? hat.GetComponent<Renderer>() : null);
             }
             TakeOut(seat, player);
@@ -1008,9 +1038,9 @@ public class ModeVisuals : MonoBehaviour
     {
         GameObject player = PlayerOf(watch.Watching);
         OrbitalCamera orbit = player != null ? player.GetComponentInChildren<OrbitalCamera>(true) : null;
-        Transform ball = BallOf(watch.Watching);
-        Transform follow = orbit != null && orbit.virtualCameraMain != null && orbit.virtualCameraMain.Follow != null ? orbit.virtualCameraMain.Follow : ball;
-        Transform lookAt = orbit != null && orbit.virtualCameraMain != null && orbit.virtualCameraMain.LookAt != null ? orbit.virtualCameraMain.LookAt : ball;
+        Transform steered = SteeredOf(watch.Watching);
+        Transform follow = orbit != null && orbit.virtualCameraMain != null && orbit.virtualCameraMain.Follow != null ? orbit.virtualCameraMain.Follow : steered;
+        Transform lookAt = orbit != null && orbit.virtualCameraMain != null && orbit.virtualCameraMain.LookAt != null ? orbit.virtualCameraMain.LookAt : FocusOf(steered);
         if (follow != null && watch.Camera != null)
         {
             watch.Camera.Follow = follow;

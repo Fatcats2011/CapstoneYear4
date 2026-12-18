@@ -59,6 +59,8 @@ public class GhostEmotes : MonoBehaviour
     float strength = 1f;    // how big the move plays: its pose eased this far from rest (1: in full)
     float easeAt = -1f;     // seconds into the move it began easing out early (-1: it plays to its end)
     float easeFor;          // seconds that ease takes
+    GhostMove held;         // an entrance waiting its turn: its first, hidden frame stays on show until it plays (Hold)
+    float heldSide;
 
     Animator animator;
     int layer = -2;         // the Emotes layer's index: -1 none, -2 not looked up yet
@@ -88,6 +90,9 @@ public class GhostEmotes : MonoBehaviour
 
     /// <summary>The move playing (null when none)</summary>
     public GhostMove Playing => playing;
+
+    /// <summary>The pose on show (tests)</summary>
+    internal GhostPose Shown => shown;
 
     /// <summary>The camera the Zzz turn to face (null: the main camera). The title screen's stage films with its own</summary>
     public Camera View { get; set; }
@@ -177,6 +182,14 @@ public class GhostEmotes : MonoBehaviour
     /// </summary>
     public bool Play(GhostAction action, float size, float turnSide)
     {
+        // The entrance held hidden plays now, the very version held, whatever its cooldown says
+        if (held != null && held.Action == action && rig != null && cooldowns != null)
+        {
+            GhostMove move = held;
+            Begin(move, turnSide > 0f ? 1f : turnSide < 0f ? -1f : heldSide);
+            strength = Mathf.Clamp01(size);
+            return true;
+        }
         GhostMove[] moves = GhostMoves.For(action);
         if (!CanPlay(action))
             return false;
@@ -187,6 +200,44 @@ public class GhostEmotes : MonoBehaviour
         Begin(moves[pick], way);
         strength = Mathf.Clamp01(size);
         return true;
+    }
+
+    /// <summary>
+    /// Picks the version of an entrance (Materialise) now and keeps its first frame, hidden, on show until Play(action)
+    /// starts that very version: a ghost waiting its turn to enter isn't seen standing in its place first, then snapping
+    /// away (playtest, 2026-12-18). False for a move that isn't an entrance, or when it can't show one
+    /// </summary>
+    public bool Hold(GhostAction action)
+    {
+        if (rig == null || cooldowns == null)
+            return false;
+        if (held != null && held.Action == action)
+            return true;
+        GhostMove[] moves = GhostMoves.For(action);
+        int pick = Pick(action, moves);
+        if (pick < 0 || !moves[pick].Entrance)
+            return false;
+        held = moves[pick];
+        heldSide = random.Next(2) == 0 ? -1f : 1f;
+        Show(held.At(0f, heldSide));
+        return true;
+    }
+
+    /// <summary>Whether an entrance is held hidden, waiting to play (Hold)</summary>
+    public bool Holding => held != null;
+
+    /// <summary>Lets go of a held entrance without playing it: the ghost shows at rest again</summary>
+    public void Unhold()
+    {
+        if (held == null)
+            return;
+        held = null;
+        if (playing == null && rig != null)
+        {
+            rig.Apply(GhostPose.Rest);
+            rig.Clear();
+            shown = GhostPose.Rest;
+        }
     }
 
     /// <summary>
@@ -277,6 +328,7 @@ public class GhostEmotes : MonoBehaviour
     void Begin(GhostMove move, float turnSide)
     {
         bool interrupting = playing != null;
+        held = null; // whatever starts, the hold is over
         if (!interrupting)
             rig.BeginHat();
         if (interrupting && playing.Extra != move.Extra)
@@ -355,6 +407,7 @@ public class GhostEmotes : MonoBehaviour
     public void Stop()
     {
         playing = null;
+        held = null;
         easeAt = -1f;
         resting = false;
         blending = false;
@@ -488,6 +541,11 @@ public class GhostEmotes : MonoBehaviour
             }
             Show(pose);
         }
+        else if (held != null)
+        {
+            // Waiting to enter: hidden, as its entrance's first frame
+            Show(held.At(0f, heldSide));
+        }
         else if (resting)
         {
             settleTime += dt;
@@ -529,6 +587,7 @@ public class GhostEmotes : MonoBehaviour
     {
         // Whatever was left from before it was switched off: nothing playing, the layer down (now, or once bound)
         playing = null;
+        held = null;
         resting = false;
         blending = false;
         easeAt = -1f;

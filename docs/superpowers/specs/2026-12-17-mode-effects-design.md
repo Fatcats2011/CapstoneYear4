@@ -20,7 +20,7 @@ Each timed mode has one moment that decides the match, and today each of them ch
 - Where the holder was: a pink and purple inked star burst, a purple smoke cloud with a dark outline, and a pink and purple ring that spreads along the road to about 11 m.
 - Pink sparks arc out and fall.
 - **The player's real hat** (the hat they chose) is thrown up spinning and falls back down. A player with no hat throws none.
-- **A real ghost model** in that player's colour rises out of the smoke, sways and fades. It is the game's ghost, not a drawing.
+- No ghost rises out of the smoke (Ryan, 18 December 2026: removed after seeing it).
 - The player is hidden as soon as the blast starts, as today.
 
 ### Infection: colour drain

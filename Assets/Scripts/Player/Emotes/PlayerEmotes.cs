@@ -295,6 +295,9 @@ public class PlayerEmotes : MonoBehaviour, IGhostCarry
     {
         materialiseIn = 1;
         entering = false;
+        // Joining in the lobby, it's hidden from the start, not seen in its place for a frame first
+        if (emotes != null && LobbyIsOn())
+            emotes.Hold(GhostAction.Materialise);
     }
 
     /// <summary>
@@ -317,6 +320,9 @@ public class PlayerEmotes : MonoBehaviour, IGhostCarry
         entering = true;
         inLobbyFor = 0f;
         enterIn = LobbyEntranceRules.Delay(Seat);
+        // Hidden while it waits for the screen and its turn: not seen in its place first, then snapping away
+        if (emotes != null)
+            emotes.Hold(GhostAction.Materialise);
     }
 
     // The lobby can be seen: Dispatch's room is up, or Local Play's player select has faded in
@@ -411,6 +417,10 @@ public class PlayerEmotes : MonoBehaviour, IGhostCarry
             materialiseIn = -1;
             Ask(GhostAction.Materialise);
         }
+
+        // A wait to enter that ended without the entrance (the match began, the lobby closed): the ghost shows again
+        if (!entering && materialiseIn < 0 && emotes != null && emotes.Holding)
+            emotes.Unhold();
 
         float waitedBefore = waitedFor;
         waitedFor = lobby && Waiting() ? waitedFor + dt : 0f;

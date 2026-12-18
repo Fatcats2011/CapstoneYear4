@@ -169,7 +169,7 @@ namespace DoA.Tests
             was = body.sharedMaterials[0];
             ModeEffects.Kind kind = mode == GameMode.HotPotato ? ModeEffects.Kind.Blast : mode == GameMode.Infection ? ModeEffects.Kind.Drain : mode == GameMode.KingsCrown ? ModeEffects.Kind.Crown : ModeEffects.Kind.Strike;
             MeshRenderer package = order.orderMeshObject.GetComponent<MeshRenderer>();
-            bool ghostRose = false, hatFlew = false, heldBack = false;
+            bool hatFlew = false, heldBack = false;
             float start = strike ? 46f : 18f, other = mode == GameMode.HotPotato ? -9f : 0.5f, beside = mode == GameMode.HotPotato ? 1.2f : 2.6f;
             Vector3 at = Floor(spot);
             Put(one, Floor(spot - way * Mathf.Min(start, 25f)) + Vector3.up, way);
@@ -227,7 +227,6 @@ namespace DoA.Tests
                     Assert.AreEqual(0, ModeEffects.Showing(kind), "and over by 2 s");
                 if (mode == GameMode.HotPotato && since >= 0)
                 {
-                    ghostRose |= GameObject.Find("Mode Effect Ghost") != null;
                     hatFlew |= GameObject.Find("Mode Effect Hat") != null;
                 }
                 if (mode == GameMode.Infection && since >= 1)
@@ -249,7 +248,7 @@ namespace DoA.Tests
             Time.captureDeltaTime = 0f;
             view.referenceCam.targetTexture = null;
             Assert.GreaterOrEqual(since, 60);
-            if (mode == GameMode.HotPotato) { Assert.IsTrue(ghostRose, "a ghost of their own rose out of the smoke"); Assert.IsTrue(hatFlew, "and their own hat was thrown"); }
+            if (mode == GameMode.HotPotato) { Assert.IsTrue(hatFlew, "their own hat was thrown"); Assert.IsNull(GameObject.Find("Mode Effect Ghost"), "no ghost rises out of it"); }
             else Assert.IsTrue(heldBack, "what the effect holds back was checked");
         }
 
