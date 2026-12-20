@@ -40,8 +40,6 @@ public class GameSettings
     public int masterPosition = MAX_MASTER_POSITION;
     /// <summary>1: silent while the window isn't focused; 0: keeps playing (as the game always has)</summary>
     public int backgroundMute = 0;
-    /// <summary>How two players share the screen (SplitLayout)</summary>
-    public int splitLayout = (int)SplitLayout.Boxed;
     /// <summary>Button prompts' art: a PromptMode, 0 auto (the device in use), 1 Xbox, 2 PlayStation, 3 keyboard (GlyphRules)</summary>
     public int promptMode = (int)PromptMode.Auto;
     /// <summary>1: names (a remote player's Steam picture, the highlight reel's tags) float over ghosts (PlayerNames.Floating)</summary>
@@ -70,6 +68,8 @@ public class GameSettings
     public int goldenOrder = 1;
     /// <summary>1: an online match fills its empty seats with CPU bots</summary>
     public int bots = 1;
+    /// <summary>1: those bots drive at Hard; 0, the default: Normal (HouseRules.HardBots)</summary>
+    public int hardBots = 0;
     /// <summary>GameMode (docs/game-modes-ideas.md)</summary>
     public int mode = (int)GameMode.Standard;
     /// <summary>How many waves (HouseRules.WaveChoices)</summary>
@@ -111,9 +111,9 @@ public class GameSettings
     {
         return $"bgm={bgmPosition}\nsfx={sfxPosition}\nfullscreen={fullscreenPosition}\nquality={qualityLevel}\n"
             + $"exclusive={exclusiveFullscreen}\nwidth={width}\nheight={height}\nvsync={vsync}\nframecap={frameCap}\n"
-            + $"master={masterPosition}\nbgmute={backgroundMute}\nsplit={splitLayout}\nreducemotion={reduceMotion}\nunits={units}\n"
+            + $"master={masterPosition}\nbgmute={backgroundMute}\nreducemotion={reduceMotion}\nunits={units}\n"
             + $"rumble={rumble}\nrumblestrength={rumbleStrength}\ncolourblind={colourblind}\ntextsize={textSize}\n"
-            + $"length={matchLength}\nsteals={steals}\ngolden={goldenOrder}\nbots={bots}\n"
+            + $"length={matchLength}\nsteals={steals}\ngolden={goldenOrder}\nbots={bots}\nhardbots={hardBots}\n"
             + $"mode={mode}\nwaves={waves}\nspeed={speed}\nlowgravity={lowGravity}\nround={roundMinutes}\n"
             + $"highgravity={highGravity}\nbounce={bounce}\ntutorial={tutorial}\n"
             + $"prompts={promptMode}\nplayernames={playerNames}\npausefocus={pauseOnFocusLoss}\n"
@@ -165,7 +165,6 @@ public class GameSettings
         copy.frameCap = frameCap;
         copy.masterPosition = masterPosition;
         copy.backgroundMute = backgroundMute;
-        copy.splitLayout = splitLayout;
         copy.reduceMotion = reduceMotion;
         copy.units = units;
         copy.rumble = rumble;
@@ -176,6 +175,7 @@ public class GameSettings
         copy.steals = steals;
         copy.goldenOrder = goldenOrder;
         copy.bots = bots;
+        copy.hardBots = hardBots;
         copy.mode = mode;
         copy.waves = waves;
         copy.speed = speed;
@@ -260,9 +260,6 @@ public class GameSettings
                 case "bgmute":
                     settings.backgroundMute = Mathf.Clamp(value, 0, 1);
                     break;
-                case "split":
-                    settings.splitLayout = Mathf.Clamp(value, 0, (int)SplitLayout.SideBySide);
-                    break;
                 case "reducemotion":
                     settings.reduceMotion = Mathf.Clamp(value, 0, 1);
                     break;
@@ -292,6 +289,9 @@ public class GameSettings
                     break;
                 case "bots":
                     settings.bots = Mathf.Clamp(value, 0, 1);
+                    break;
+                case "hardbots":
+                    settings.hardBots = Mathf.Clamp(value, 0, 1);
                     break;
                 case "mode":
                     settings.mode = Mathf.Clamp(value, 0, (int)GameMode.HotPotato);

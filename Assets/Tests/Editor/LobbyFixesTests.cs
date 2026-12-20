@@ -31,8 +31,8 @@ namespace DoA.Tests
         [Test]
         public void LobbyWidth_SixteenNine_IsAsAuthored()
         {
-            Assert.AreEqual(1f, LobbyWidth.Spread(1920f));
-            Assert.AreEqual(1f, LobbyWidth.Spread(1500f));
+            Assert.AreEqual(Vector2.one, LobbyWidth.Spread(new Vector2(1920f, 1080f)));
+            Assert.AreEqual(Vector2.one, LobbyWidth.Spread(new Vector2(1500f, 900f)));
         }
 
         [TestCase(2520f)]
@@ -48,7 +48,7 @@ namespace DoA.Tests
                 RectTransform divider = Rect(root.transform, "Dividor X", 0f, 1920f);
 
                 LobbyWidth fit = new LobbyWidth();
-                fit.Apply(root.transform, width);
+                fit.Apply(root.transform, new Vector2(width, 1080f));
 
                 Assert.AreEqual(-width / 2f, left.anchoredPosition.x - left.sizeDelta.x / 2f, 0.01f, "left edge");
                 Assert.AreEqual(width / 2f, right.anchoredPosition.x + right.sizeDelta.x / 2f, 0.01f, "right edge");
@@ -57,9 +57,16 @@ namespace DoA.Tests
                 Assert.AreEqual(width, divider.sizeDelta.x, 0.01f);
                 Assert.AreEqual(0f, divider.anchoredPosition.x, 0.01f);
 
-                fit.Apply(root.transform, 1920f); // back to 16:9
+                fit.Apply(root.transform, new Vector2(1920f, 1080f)); // back to 16:9
                 Assert.AreEqual(-480f, left.anchoredPosition.x, 0.01f);
                 Assert.AreEqual(960f, left.sizeDelta.x, 0.01f);
+
+                // A taller screen (4:3): the backgrounds grow down, the preview and the line across don't
+                fit.Apply(root.transform, new Vector2(1920f, 1440f));
+                Assert.AreEqual(100f * 1440f / 1080f, left.sizeDelta.y, 0.01f);
+                Assert.AreEqual(960f, left.sizeDelta.x, 0.01f);
+                Assert.AreEqual(100f, cam.sizeDelta.y);
+                Assert.AreEqual(100f, divider.sizeDelta.y);
             }
             finally
             {

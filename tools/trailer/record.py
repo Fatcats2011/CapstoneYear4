@@ -22,7 +22,7 @@ def record(name, options):
     final = os.path.join(OUT, name + '.mp4')
     args = [GAME, '-trailer', '-multiinstance', '-out', OUT, '-name', name, '-ffmpeg', shutil.which('ffmpeg'),
             '-logFile', os.path.join(OUT, name + '.log')]
-    for key, value in options.items():
+    for key, value in {'botplanner': 1, **options}.items(): # the Hard CPU drivers unless the take says otherwise
         args += ['-' + key, str(value)]
     started = time.time()
     limit = 60 * 45

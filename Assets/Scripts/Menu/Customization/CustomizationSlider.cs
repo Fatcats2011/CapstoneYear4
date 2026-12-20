@@ -20,6 +20,8 @@ public class CustomizationSlider : MonoBehaviour
 
     public void UpdateIcons()
     {
+        if (sliderSprites == null || sliderSprites.Length == 0)
+            return; // before CustomizationSelector.Awake gives them
         imagePositions = new int[5];
 
         // Calculate left2Pos

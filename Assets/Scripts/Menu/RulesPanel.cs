@@ -20,7 +20,7 @@ public class RulesPanel : MonoBehaviour
 
     // Sizes in the canvas's 1920 x 1080 units
     const float CARD_WIDTH = 1040f;
-    const float ROW_HEIGHT = 52f;
+    const float ROW_HEIGHT = 46f; // Standard shows 12 rows: at 52 the sheet ran off the top
     const float ROW_SIZE = 40f;
     const float TITLE_SIZE = 58f;
     const float HINT_SIZE = 30f;
@@ -233,13 +233,13 @@ public class RulesPanel : MonoBehaviour
     }
 
     /// <summary>The rows in the order they show, when the mode shows them (the Mode row comes first)</summary>
-    static readonly Rule[] ORDER = { Rule.WaveLength, Rule.Waves, Rule.RoundTimer, Rule.Steals, Rule.GoldenOrder, Rule.Bots, Rule.Tutorial, Rule.Speed, Rule.Gravity, Rule.Bounce };
+    static readonly Rule[] ORDER = { Rule.WaveLength, Rule.Waves, Rule.RoundTimer, Rule.Steals, Rule.GoldenOrder, Rule.Bots, Rule.Difficulty, Rule.Tutorial, Rule.Speed, Rule.Gravity, Rule.Bounce };
 
     // The rules as picked so far: a row the mode hides keeps its value for when another mode shows it
     GameMode mode;
     MatchLength length;
     int waves, speed, round;
-    bool steals, golden, bots, tutorial, lowGravity, highGravity;
+    bool steals, golden, bots, hardBots, tutorial, lowGravity, highGravity;
     BounceLevel bounce;
     readonly List<Rule?> rowRules = new List<Rule?>(); // null: the Mode row
 
@@ -255,6 +255,7 @@ public class RulesPanel : MonoBehaviour
         steals = rules.Steals;
         golden = rules.GoldenOrder;
         bots = rules.Bots;
+        hardBots = rules.HardBots;
         tutorial = rules.Tutorial;
         lowGravity = rules.LowGravity;
         highGravity = rules.HighGravity;
@@ -292,10 +293,20 @@ public class RulesPanel : MonoBehaviour
         foreach (Rule rule in ORDER)
         {
             RuleShow show = ModeRules.For(mode, rule);
-            if (show == RuleShow.Hidden || (rule == Rule.Tutorial && GameAuthority.IsOnline)) // online never has the tutorial
+            if (show == RuleShow.Hidden || (rule == Rule.Tutorial && GameAuthority.IsOnline) // online never has the tutorial
+                || (rule == Rule.Difficulty && !bots)) // nobody to set it for
                 continue;
             OptionSetting setting = show == RuleShow.LockedOn ? Locked(rule) : MakeRow(rule);
-            setting.Changed += value => { Set(rule, value); Changed(); };
+            setting.Changed += value =>
+            {
+                Set(rule, value);
+                Changed();
+                if (rule == Rule.Bots) // CPU DRIVERS comes and goes with it, right under it
+                {
+                    Rebuild(Row);
+                    Show();
+                }
+            };
             settings.Add(setting);
             rowRules.Add(rule);
         }
@@ -328,6 +339,8 @@ public class RulesPanel : MonoBehaviour
                 return OptionSetting.KeyedToggle("rules.golden", "word.off", "word.on", golden ? 1 : 0);
             case Rule.Bots:
                 return OptionSetting.KeyedToggle("rules.bots", "word.off", "word.on", bots ? 1 : 0);
+            case Rule.Difficulty:
+                return OptionSetting.KeyedToggle("rules.difficulty", "rules.value.normal", "rules.value.hard", hardBots ? 1 : 0);
             case Rule.Tutorial:
                 return OptionSetting.KeyedToggle("rules.tutorial", "word.off", "word.on", tutorial ? 1 : 0);
             case Rule.Gravity:
@@ -365,6 +378,7 @@ public class RulesPanel : MonoBehaviour
             case Rule.Steals: return "rules.hint.steals";
             case Rule.GoldenOrder: return "rules.hint.golden";
             case Rule.Bots: return "rules.hint.bots";
+            case Rule.Difficulty: return "rules.hint.difficulty";
             case Rule.Tutorial: return "rules.hint.tutorial";
             case Rule.Speed: return "rules.hint.speed";
             case Rule.Gravity: return "rules.hint.gravity";
@@ -383,6 +397,7 @@ public class RulesPanel : MonoBehaviour
             case Rule.Steals: steals = value == 1; break;
             case Rule.GoldenOrder: golden = value == 1; break;
             case Rule.Bots: bots = value == 1; break;
+            case Rule.Difficulty: hardBots = value == 1; break;
             case Rule.Tutorial: tutorial = value == 1; break;
             case Rule.Gravity: lowGravity = value == 0; highGravity = value == 2; break;
             case Rule.Bounce: bounce = (BounceLevel)value; break;
@@ -414,7 +429,7 @@ public class RulesPanel : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    HouseRules PickedRules => new HouseRules(length, steals, golden, bots, mode, waves, speed, lowGravity, round, highGravity, bounce, tutorial);
+    HouseRules PickedRules => new HouseRules(length, steals, golden, bots, mode, waves, speed, lowGravity, round, highGravity, bounce, tutorial, hardBots);
 
     void Changed()
     {

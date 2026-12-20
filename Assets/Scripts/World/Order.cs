@@ -101,7 +101,7 @@ public class Order : MonoBehaviour
     }
 
     /// <summary>The colour of its light: the flame under its beam, its tier's</summary>
-    internal Color LightColour { get { return beacon != null && beacon.Flame != null ? beacon.Flame.sharedMaterial.color : Color.white; } }
+    internal Color LightColour { get { return beacon != null ? beacon.PackageColour : Color.white; } }
 
     /// <summary>The golden order and the Mother Lode: worth a bigger show</summary>
     internal bool IsBig { get { return Look == Constants.OrderValue.Golden; } }
@@ -178,7 +178,7 @@ public class Order : MonoBehaviour
     /// the x2 stamp over it used to bob at three different paces (playtest, 2026-12-11), and before that the arrow
     /// drifted into the package (2026-11-25). Hidden while a ghost holds the package in its hands (GhostProps)
     /// </summary>
-    internal const float ARROW_GAP = 0.35f, ARROW_BOB = 0f, ARROW_BOB_SECONDS = 2f;
+    internal const float ARROW_GAP = 0.7f, ARROW_BOB = 0f, ARROW_BOB_SECONDS = 2f;
     private Renderer[] arrowRenderers;
     private Quaternion initMeshRotation;
     /// <summary>How the package mesh is turned at rest, for other things drawn like packages (ModeVisuals); before Awake, as the scene has it</summary>
@@ -259,7 +259,24 @@ public class Order : MonoBehaviour
 
         Vector3 newDir = DropoffPoint.position - arrow.transform.position;
         newDir = new Vector3(newDir.x, 0, newDir.z);
-        arrow.transform.rotation = Quaternion.LookRotation(newDir, Vector3.up);
+        arrow.transform.rotation = Tilted(Quaternion.LookRotation(newDir, Vector3.up), carrierView);
+    }
+
+    /// <summary>How far the arrow over a carried package leans from flat towards its carrier's camera, in degrees</summary>
+    internal const float ARROW_TILT = 42f;
+    private Camera carrierView; // the camera here that sees its carrier from behind; null for a CPU driver or another machine's player
+
+    /// <summary>
+    /// A flat arrow's turn, leaned towards a camera: lying flat it was seen nearly edge on from behind the scooter, and which
+    /// way it pointed was hard to tell on the diagonals (playtest, 2026-12-19). Flat without a camera
+    /// </summary>
+    internal static Quaternion Tilted(Quaternion flat, Camera view)
+    {
+        if (view == null)
+            return flat;
+        Vector3 right = view.transform.right;
+        right.y = 0f;
+        return right.sqrMagnitude < 0.001f ? flat : Quaternion.AngleAxis(-ARROW_TILT, right) * flat;
     }
 
     // After the package's tweens (and a ghost's hands) have moved it this frame: the arrow over it. Every machine works
@@ -366,6 +383,7 @@ public class Order : MonoBehaviour
 
         ResetMesh();
         arrow.SetActive(true);
+        carrierView = DropoffPin.ViewOf(player);
 
         if (value == Constants.OrderValue.Golden)
         {

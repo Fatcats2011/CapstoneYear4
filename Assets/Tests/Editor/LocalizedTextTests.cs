@@ -88,7 +88,7 @@ namespace DoA.Tests
                 string code = File.ReadAllText(file);
                 foreach (Match match in keyed.Matches(code))
                     // A key ending in "." is a prefix the code completes (award.line. + "steal" + .one); their own tests cover those
-                    if (!match.Groups[1].Value.EndsWith(".") && !keys.Contains(match.Groups[1].Value))
+                    if (!match.Groups[1].Value.EndsWith(".") && !match.Groups[1].Value.EndsWith(".csv") && !keys.Contains(match.Groups[1].Value))
                         missing.Add(Path.GetFileName(file) + ": " + match.Groups[1].Value);
             }
 

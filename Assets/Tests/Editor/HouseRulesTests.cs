@@ -20,7 +20,7 @@ namespace DoA.Tests
         {
             GameSettings settings = new GameSettings(5, 5, 1);
             HouseRules picked = new HouseRules(MatchLength.Long, false, false, false, GameMode.KingsCrown, 5, 150, false, 5,
-                highGravity: true, bounce: BounceLevel.High);
+                highGravity: true, bounce: BounceLevel.High, hardBots: true);
             picked.Into(settings);
 
             // The menus load again after a match (the lobby, a rematch, the next game): nothing is put back to normal
@@ -157,6 +157,23 @@ namespace DoA.Tests
             Assert.AreNotEqual(normal, With(speed: 150));
             Assert.AreNotEqual(normal, With(lowGravity: true));
             Assert.AreNotEqual(normal, With(round: 5));
+        }
+
+        [Test]
+        public void HardBots_PackAndChooseTheDriver_AndAPublicLobbyPlaysNormal()
+        {
+            HouseRules hard = new HouseRules(MatchLength.Normal, true, true, hardBots: true);
+            Assert.AreEqual(hard, HouseRules.Unpack(hard.Pack()));
+            Assert.AreNotEqual(hard, HouseRules.Normal);
+            Assert.IsFalse(hard.ForMatch(true).HardBots, "a public lobby");
+
+            BotDriver.FollowRules();
+            HouseRules before = HouseRules.Playing;
+            HouseRules.Playing = hard;
+            Assert.IsTrue(BotDriver.UsePlanner, "Hard: the look-ahead planner");
+            HouseRules.Playing = HouseRules.Normal;
+            Assert.IsFalse(BotDriver.UsePlanner, "Normal: the older driver");
+            HouseRules.Playing = before;
         }
 
         [Test]

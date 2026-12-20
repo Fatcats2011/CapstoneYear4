@@ -2865,11 +2865,6 @@ MonoBehaviour:
   tutorialBoostMod: 0.3
   tutorialText: {fileID: 7096246538780459242}
   tutorialTextPurple: {fileID: 450556825283587946}
-  boostInstructions: '<sprite index=3> to Phase-Boost '
-  boostInstructionsPurple: '     to Phase-Boost '
-  pickupInstructions: Grab Orders!
-  stealInstructions: Phase-Boost to steal
-  dropoffInstructions: Deliver to Earn Money
   tutorialImage: {fileID: 195588922581166810}
 --- !u!114 &4459406088355595991
 MonoBehaviour:

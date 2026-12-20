@@ -150,8 +150,8 @@ public class PlaytestLog : MonoBehaviour
             goldenReached = true;
         else if (state == GameState.Results && inMatch)
             Finish(true);
-        else if (inMatch && (state == GameState.Menu || state == GameState.PlayerSelect || state == GameState.Loading))
-            Finish(false); // left before the results (a rematch passes through Results, so it is logged)
+        else if (inMatch && (state == GameState.Menu || state == GameState.PlayerSelect))
+            Finish(false); // left before the results. Not Loading: the golden round and results are a scene load of their own
     }
 
     // The host's rules in the menus: one row each time they change (and the first time they are seen)
@@ -201,7 +201,6 @@ public class PlaytestLog : MonoBehaviour
         frames.Clear();
         positionRows.Clear();
         matchId = startedAt.ToString("yyyyMMdd-HHmmss", Inv);
-        rules = HouseRules.Playing;
         wasOnline = GameAuthority.IsOnline;
 
         for (int i = 0; i < SEATS; i++)
@@ -392,6 +391,7 @@ public class PlaytestLog : MonoBehaviour
     void Finish(bool reachedResults)
     {
         inMatch = false;
+        rules = HouseRules.Playing; // read here: at the Begin state the game has not set this match's rules yet
 
         // Placement by final money: ties share a place
         int[] score = new int[SEATS];
@@ -417,11 +417,11 @@ public class PlaytestLog : MonoBehaviour
 
         string ended = reachedResults ? "results" : "abandoned";
         Append("matches.csv",
-            "match_id,date_time,match_number,build,online,mode,waves,length,speed_pct,steals_rule,golden_rule,low_gravity,high_gravity,bounce,round_minutes,players,humans,bots,local_humans,seconds,reached_golden,ended",
+            "match_id,date_time,match_number,build,online,mode,waves,length,speed_pct,steals_rule,golden_rule,low_gravity,high_gravity,bounce,round_minutes,players,humans,bots,local_humans,seconds,reached_golden,ended,cpu_drivers",
             Row(matchId, startedAt.ToString("yyyy-MM-dd HH:mm:ss", Inv), matchNumber, Application.version,
                 wasOnline, rules.Mode, rules.WavesPlayed, rules.Length, rules.SpeedPercent, rules.StealsOn, rules.GoldenOn,
                 rules.LowGravity, rules.HighGravity, rules.Bounce, rules.RoundMinutes, players, humans, bots, localHumans,
-                F(matchSeconds, "0"), goldenReached, ended));
+                F(matchSeconds, "0"), goldenReached, ended, rules.HardBots ? "Hard" : "Normal"));
 
         for (int i = 0; i < SEATS; i++)
         {

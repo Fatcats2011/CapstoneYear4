@@ -130,7 +130,7 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
 
         OptionSetting language = LanguageSetting();
         book = new OptionsBook(
-            OptionsPage.Keyed("options.page.general", language, UnitsSetting(), SplitScreenSetting(), ButtonPromptsSetting(), PlayerNamesSetting(), PauseOnFocusSetting()),
+            OptionsPage.Keyed("options.page.general", language, UnitsSetting(), ButtonPromptsSetting(), PlayerNamesSetting(), PauseOnFocusSetting()),
             OptionsPage.Keyed("options.page.display", FullscreenSetting(), ResolutionSetting(), FullscreenStyleSetting(), VSyncSetting(), FrameCapSetting(), QualitySetting()),
             OptionsPage.Keyed("options.page.audio", MusicSetting(), EffectsSetting(), BackgroundSetting()),
             OptionsPage.Keyed("options.page.accessibility", ReduceMotionSetting(), RumbleSetting(), ColourblindSetting(), TextSizeSetting()),
@@ -306,20 +306,6 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
             levels[i] = i;
         OptionSetting setting = OptionSetting.Keyed("options.quality", levels, level => "options.quality." + GraphicsQuality.LevelNames[level].ToLowerInvariant(), qualityPosition);
         setting.Changed += value => { qualityPosition = value; GraphicsQuality.Apply(value); };
-        return setting;
-    }
-
-    OptionSetting SplitScreenSetting()
-    {
-        string[] words = { "options.split.boxed", "options.split.stacked", "options.split.sidebyside" };
-        OptionSetting setting = OptionSetting.Keyed("options.split", new[] { 0, 1, 2 }, layout => words[layout], current.splitLayout);
-        setting.Changed += value =>
-        {
-            current.splitLayout = value;
-            SplitScreenLayout.TwoPlayers = (SplitLayout)value;
-            if (PlayerInstantiate.Instance != null)
-                PlayerInstantiate.Instance.RefreshCameraRects();
-        };
         return setting;
     }
 
@@ -778,7 +764,6 @@ public class OptionsMenu : SingletonMonobehaviour<OptionsMenu>, IMouseMenu
         GraphicsQuality.Apply(qualityPosition);
 
         // The Options pages' settings
-        SplitScreenLayout.TwoPlayers = (SplitLayout)settings.splitLayout;
         AudioVolume.Set(GameSettings.MAX_MASTER_POSITION, settings.backgroundMute == 1);
         Comfort.ReduceMotion = settings.reduceMotion == 1;
         Comfort.Level = HapticRules.LevelFromSaved(settings.rumble, settings.rumbleStrength);

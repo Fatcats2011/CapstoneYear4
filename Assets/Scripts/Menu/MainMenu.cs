@@ -45,11 +45,21 @@ public class MainMenu : SingletonMonobehaviour<MainMenu>, IMouseMenu
         }
     }
 
+    /// <summary>Set by a local match's results: the menu scene opens on player select, the lobby, once</summary>
+    internal static bool OpenOnLobby;
+
     public void Start()
     {
         // The menu scene opens on the title screen. Online (after a match) it opens on player select, the lobby, where Y
         // invites and B leaves; on a client the host's state follows instead
         gameManager.SetGameState(GameAuthority.IsOnline ? GameState.PlayerSelect : GameState.Menu);
+
+        // Back from a local match: through the title screen's state, which tidies up after it, and on to the lobby at once,
+        // as Local Play's press does
+        bool toLobby = OpenOnLobby && !GameAuthority.IsOnline && PlayerInstantiate.Instance != null && PlayerInstantiate.Instance.PlayerCount > 0;
+        OpenOnLobby = false;
+        if (toLobby)
+            SwapToPlayerSelect();
 
         // The language spoken, as a little flag in the title screen's top-right corner
         Canvas canvas = GetComponentInParent<Canvas>();

@@ -16,11 +16,13 @@ Up to 4 players, one controller each (Xbox, PlayStation and Switch Pro controlle
 | Menus: move / pick / back | D-pad or left stick / A / B |
 | Menus: host an online lobby (player select) | Y (triangle) |
 | Menus: open the customization sliders (online player select) | X (square) |
+| Menus: spell your name (local player select): X starts; up / down change the letter, left / right move, X, A or B finish | X (square) |
 | Menus: find a match (online player select, host) | Left shoulder (L1 / LB) |
 | Menus: open the lobby to anyone, or back to friends only (online player select, host) | Right shoulder (R1 / RB) |
 | Cutscenes: vote to skip (everyone must) | Hold A (cross) for half a second |
-| Results: vote for a rematch | A (cross) |
-| Results: take your vote back, or back to the lobby | B (circle) |
+| Results, online: vote for a rematch | A (cross) |
+| Results, online: take your vote back, or back to the lobby | B (circle) |
+| Results, Local Play: back to the lobby | A (cross) or B (circle) |
 
 ## D-pad emotes (left off in matches by choice)
 
@@ -78,11 +80,11 @@ Up to 4 players, one controller each (Xbox, PlayStation and Switch Pro controlle
 
 ## The results screen: rematch
 
+- **Local Play has no vote:** A (Space) or B (Backspace) is **BACK TO LOBBY**, and everyone returns to player select with their looks and the match rules kept. The rest of this section is online only.
 - Once the scores are up, every player votes for themselves: A (Space) is **REMATCH**, B (Backspace) takes the vote back, or, with no vote, is **BACK TO LOBBY**.
 - READY shows under each player who voted. The countdown is 15 s (`RematchVote.SECONDS`).
 - Once everyone still in has voted, the rematch starts at once. When time runs out, whoever voted plays again and the rest are taken out. Nobody voted: everyone goes back to the lobby.
 - A rematch keeps the players, seats, colours and hats, resets scores, orders and boost, skips the tutorial (everyone starts in the city) and doesn't wait for A on the loading screen.
-- On the couch, a player taken out loses their seat and the others get the screen. They can join again from player select.
 - Online, see `docs/online.md` (Rematch).
 
 ## Keyboard (one player)
@@ -106,6 +108,7 @@ The game joins players itself (`PlayerJoiner`, Phase 5A): the scene's `PlayerInp
 | Menus: back | Backspace |
 | Menus: host an online lobby (player select) | Tab |
 | Menus: open the customization sliders (online player select) | Q |
+| Menus: spell your name (local player select): Q starts, then type; Backspace deletes, Enter finishes | Q |
 | Menus: find a match (online player select, host) | F |
 | Menus: open the lobby to anyone, or back to friends only (online player select, host) | R |
 | Loading screen: ready | Space or Enter |
@@ -125,7 +128,7 @@ Options has four pages, turned with **LB / RB** (L1 / R1; **F / R** on the keybo
 
 | Page | Rows |
 |---|---|
-| GENERAL | Language, Units (METRIC / IMPERIAL), Split-screen (two players: BOXED / STACKED / SIDE BY SIDE), Button prompts (AUTO / XBOX / PLAYSTATION / KEYBOARD: AUTO follows the device in use; XBOX or PLAYSTATION show that pad's art for every pad, a keyboard still shows keys; KEYBOARD shows keys for everything; prompts on screen change at once), Player names (ON / OFF: off hides the Steam picture over other players' ghosts and the highlight reel's name tags; the scoreboard, results and colourblind badges stay), Pause on focus loss (OFF / ON: on, an offline match opens the pause menu when the window loses focus; never online, in menus, cutscenes or the results) |
+| GENERAL | Language, Units (METRIC / IMPERIAL), Button prompts (AUTO / XBOX / PLAYSTATION / KEYBOARD: AUTO follows the device in use; XBOX or PLAYSTATION show that pad's art for every pad, a keyboard still shows keys; KEYBOARD shows keys for everything; prompts on screen change at once), Player names (ON / OFF: off hides the Steam picture over other players' ghosts and the highlight reel's name tags; the scoreboard, results and colourblind badges stay), Pause on focus loss (OFF / ON: on, an offline match opens the pause menu when the window loses focus; never online, in menus, cutscenes or the results) |
 | DISPLAY | Fullscreen, Resolution (A applies it), Fullscreen style (BORDERLESS / EXCLUSIVE; dimmed while windowed, and on Mac and Linux, where fullscreen is always borderless), VSync, Frame cap (dimmed while VSync is on), Quality |
 | AUDIO | Master (0–100%), Music, Effects, In the background (MUTE / KEEP PLAYING: muting never pauses the game) |
 | ACCESSIBILITY | Reduce motion (no boost FOV kick, no speed-up FOV, no speed lines), Rumble (OFF / LOW / NORMAL / STRONG; a change gives a short pulse on the pad that changed it), Colourblind mode (each player's shape badge and colourblind-safe player colours), Text size (100%, 125%, 150%) |

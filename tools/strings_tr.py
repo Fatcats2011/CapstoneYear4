@@ -52,10 +52,6 @@ ROWS = {
     "options.rumble.low": ["FAIBLES", "SCHWACH", "BASSA", "ZWAK", "BAJA", "BAIXA", "SŁABE", "DÜŞÜK", "SLABÁ", "SLABE", "GYENGE", "SVAG", "SVAG"],
     "options.rumble.normal": ["NORMALES", "NORMAL", "NORMALE", "NORMAAL", "NORMAL", "NORMAL", "NORMALNE", "NORMAL", "NORMÁLNÍ", "NORMALE", "NORMÁL", "NORMAL", "NORMAL"],
     "options.rumble.strong": ["FORTES", "STARK", "FORTE", "STERK", "FUERTE", "FORTE", "MOCNE", "GÜÇLÜ", "SILNÁ", "PUTERNICE", "ERŐS", "STARK", "STÆRK"],
-    "options.split": ["ÉCRAN PARTAGÉ", "GETEILTER BILDSCHIRM", "SCHERMO CONDIVISO", "GEDEELD SCHERM", "PANTALLA DIVIDIDA", "TELA DIVIDIDA", "PODZIELONY EKRAN", "BÖLÜNMÜŞ EKRAN", "ROZDĚLENÁ OBRAZOVKA", "ECRAN ÎMPĂRȚIT", "OSZTOTT KÉPERNYŐ", "DELAD SKÄRM", "DELT SKÆRM"],
-    "options.split.boxed": ["CENTRÉ", "MITTIG", "AL CENTRO", "GECENTREERD", "CENTRADA", "CENTRALIZADA", "WYŚRODKOWANY", "ORTALI", "NA STŘED", "CENTRAT", "KÖZÉPEN", "CENTRERAD", "CENTRERET"],
-    "options.split.stacked": ["EN HAUT ET EN BAS", "OBEN UND UNTEN", "SOPRA E SOTTO", "BOVEN EN ONDER", "ARRIBA Y ABAJO", "EM CIMA E EMBAIXO", "GÓRA I DÓŁ", "ÜST VE ALT", "NAHOŘE A DOLE", "SUS ȘI JOS", "FENT ÉS LENT", "OVANFÖR OCH UNDER", "OVER OG UNDER"],
-    "options.split.sidebyside": ["CÔTE À CÔTE", "NEBENEINANDER", "AFFIANCATI", "NAAST ELKAAR", "LADO A LADO", "LADO A LADO", "OBOK SIEBIE", "YAN YANA", "VEDLE SEBE", "UNUL LÂNGĂ ALTUL", "EGYMÁS MELLETT", "SIDA VID SIDA", "SIDE OM SIDE"],
     "options.music": ["MUSIQUE", "MUSIK", "MUSICA", "MUZIEK", "MÚSICA", "MÚSICA", "MUZYKA", "MÜZİK", "HUDBA", "MUZICĂ", "ZENE", "MUSIK", "MUSIK"],
     "options.effects": ["EFFETS", "EFFEKTE", "EFFETTI", "EFFECTEN", "EFECTOS", "EFEITOS", "EFEKTY", "EFEKTLER", "EFEKTY", "EFECTE", "EFFEKTEK", "EFFEKTER", "EFFEKTER"],
     "options.master": ["GÉNÉRAL", "GESAMT", "GENERALE", "HOOFDVOLUME", "GENERAL", "GERAL", "OGÓLNA", "ANA SES", "CELKOVÁ", "GENERAL", "FŐ", "HUVUDVOLYM", "SAMLET"],
@@ -119,10 +115,6 @@ ROWS = {
     "rules.note.public": ["UN SALON PUBLIC JOUE AVEC LES RÈGLES NORMALES", "EINE ÖFFENTLICHE LOBBY SPIELT MIT NORMALEN REGELN", "UNA LOBBY PUBBLICA GIOCA CON LE REGOLE NORMALI", "EEN OPENBARE LOBBY SPEELT MET DE NORMALE REGELS", "UNA SALA PÚBLICA JUEGA CON LAS REGLAS NORMALES", "UMA SALA PÚBLICA JOGA COM AS REGRAS NORMAIS", "PUBLICZNA POCZEKALNIA GRA NA ZWYKŁYCH ZASADACH", "HERKESE AÇIK LOBİ NORMAL KURALLARLA OYNAR", "VEŘEJNÁ MÍSTNOST HRAJE PODLE BĚŽNÝCH PRAVIDEL", "UN LOBBY PUBLIC JOACĂ DUPĂ REGULILE NORMALE", "A NYILVÁNOS VÁRÓ A SZOKÁSOS SZABÁLYOKKAL JÁTSZIK", "EN ÖPPEN LOBBY SPELAR MED VANLIGA REGLER", "EN OFFENTLIG LOBBY SPILLER MED NORMALE REGLER"],
     "rules.mode": ["MODE", "MODUS", "MODALITÀ", "MODUS", "MODO", "MODO", "TRYB", "MOD", "REŽIM", "MOD", "MÓD", "LÄGE", "TILSTAND"],
     "rules.mode.standard": ["STANDARD", "STANDARD", "STANDARD", "STANDAARD", "ESTÁNDAR", "PADRÃO", "STANDARDOWY", "STANDART", "STANDARDNÍ", "STANDARD", "SZABVÁNYOS", "STANDARD", "STANDARD"],
-    "rules.mode.goldrush": ["RUÉE VERS L'OR", "GOLDRAUSCH", "CORSA ALL'ORO", "GOLDRUSH", "FIEBRE DEL ORO", "CORRIDA DO OURO", "GORĄCZKA ZŁOTA", "ALTIN HÜCUMU", "ZLATÁ HOREČKA", "FEBRA AURULUI", "ARANYLÁZ", "GULDFEBER", "GULDFEBER"],
-    "rules.mode.kingscrown": ["COURONNE DU ROI", "KÖNIGSKRONE", "CORONA DEL RE", "KONINGSKROON", "CORONA DEL REY", "COROA DO REI", "KORONA KRÓLA", "KRALIN TACI", "KRÁLOVSKÁ KORUNA", "COROANA REGELUI", "KIRÁLY KORONÁJA", "KUNGAKRONAN", "KONGEKRONEN"],
-    "rules.mode.infection": ["INFECTION", "INFEKTION", "INFEZIONE", "INFECTIE", "INFECCIÓN", "INFECÇÃO", "ZARAŻENIE", "ENFEKSİYON", "INFEKCE", "INFECȚIE", "FERTŐZÉS", "SMITTA", "SMITTE"],
-    "rules.mode.hotpotato": ["PATATE CHAUDE", "HEISSE KARTOFFEL", "PATATA BOLLENTE", "HETE AARDAPPEL", "PATATA CALIENTE", "BATATA QUENTE", "GORĄCY ZIEMNIAK", "SICAK PATATES", "HORKÝ BRAMBOR", "CARTOF FIERBINTE", "FORRÓ BURGONYA", "VARM POTATIS", "VARM KARTOFFEL"],
     "rules.speed": ["VITESSE", "TEMPO", "VELOCITÀ", "SNELHEID", "VELOCIDAD", "VELOCIDADE", "PRĘDKOŚĆ", "HIZ", "RYCHLOST", "VITEZĂ", "SEBESSÉG", "FART", "FART"],
     "rules.lowgravity": ["FAIBLE GRAVITÉ", "GERINGE SCHWERKRAFT", "GRAVITÀ RIDOTTA", "LAGE ZWAARTEKRACHT", "GRAVEDAD BAJA", "GRAVIDADE BAIXA", "NISKA GRAWITACJA", "DÜŞÜK YERÇEKİMİ", "NÍZKÁ GRAVITACE", "GRAVITAȚIE REDUSĂ", "ALACSONY GRAVITÁCIÓ", "LÅG GRAVITATION", "LAV TYNGDEKRAFT"],
     "rules.waves": ["VAGUES", "WELLEN", "ONDATE", "GOLVEN", "OLEADAS", "ONDAS", "FALE", "DALGALAR", "VLNY", "VALURI", "HULLÁMOK", "VÅGOR", "BØLGER"],
@@ -225,7 +217,6 @@ ROWS = {
     "dispatch.hat": ["CHAPEAU", "HUT", "CAPPELLO", "HOED", "SOMBRERO", "CHAPÉU", "KAPELUSZ", "ŞAPKA", "KLOBOUK", "PĂLĂRIE", "KALAP", "HATT", "HAT"],
     "dispatch.invite": ["INVITER", "EINLADEN", "INVITA", "UITNODIGEN", "INVITAR", "CONVIDAR", "ZAPROŚ", "DAVET ET", "POZVAT", "INVITĂ", "MEGHÍVÁS", "BJUD IN", "INVITER"],
     "dispatch.leave": ["PARTIR", "VERLASSEN", "ESCI", "VERLATEN", "SALIR", "SAIR", "WYJDŹ", "AYRIL", "ODEJÍT", "PLEACĂ", "KILÉPÉS", "LÄMNA", "FORLAD"],
-    "dispatch.player": ["JOUEUR", "SPIELER", "GIOCATORE", "SPELER", "JUGADOR", "JOGADOR", "GRACZ", "OYUNCU", "HRÁČ", "JUCĂTOR", "JÁTÉKOS", "SPELARE", "SPILLER"],
     "dispatch.clockin": ["POINTER", "EINSTEMPELN", "TIMBRA", "INKLOKKEN", "FICHAR", "BATER PONTO", "ODBIJ KARTĘ", "MESAİYE BAŞLA", "PÍCHNOUT SI", "PONTEAZĂ", "BLOKKOLÁS", "STÄMPLA IN", "STEMPL IND"],
     "dispatch.alldispatched": ["TOUS LES LIVREURS SONT PRÊTS", "ALLE FAHRER BEREIT", "TUTTI I FATTORINI PRONTI", "ALLE BEZORGERS KLAAR", "TODOS LOS REPARTIDORES LISTOS", "TODOS OS ENTREGADORES PRONTOS", "WSZYSCY KIEROWCY GOTOWI", "TÜM SÜRÜCÜLER HAZIR", "VŠICHNI ŘIDIČI PŘIPRAVENI", "TOȚI ȘOFERII SUNT GATA", "MINDEN SOFŐR KÉSZ", "ALLA FÖRARE REDO", "ALLE CHAUFFØRER KLAR"],
     "matchmaking.searching": ["RECHERCHE D'UNE PARTIE…", "SUCHE EIN MATCH…", "CERCO UNA PARTITA…", "POTJE ZOEKEN…", "BUSCANDO PARTIDA…", "PROCURANDO PARTIDA…", "SZUKAM MECZU…", "MAÇ ARANIYOR…", "HLEDÁM ZÁPAS…", "SE CAUTĂ UN MECI…", "MECCS KERESÉSE…", "LETAR EFTER MATCH…", "LEDER EFTER KAMP…"],
@@ -277,7 +268,6 @@ ROWS = {
     "button.north.key": ["Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Tab", "Tab"],
     "button.east.key": ["Retour arrière", "Rücktaste", "Backspace", "Backspace", "Retroceso", "Backspace", "Backspace", "Geri Al", "Backspace", "Backspace", "Backspace", "Backsteg", "Backspace"],
     "button.south.key": ["Espace", "Leertaste", "Spazio", "Spatie", "Espacio", "Espaço", "Spacja", "Boşluk", "Mezerník", "Spațiu", "Szóköz", "Mellanslag", "Mellemrum"],
-    "online.player": ["Joueur {0}", "Spieler {0}", "Giocatore {0}", "Speler {0}", "Jugador {0}", "Jogador {0}", "Gracz {0}", "Oyuncu {0}", "Hráč {0}", "Jucătorul {0}", "{0}. játékos", "Spelare {0}", "Spiller {0}"],
 
     # Controllers
     "prompt.connect": ["Branche une manette pour jouer", "Schließ einen Controller an, um zu spielen", "Collega un controller per giocare", "Sluit een controller aan om te spelen", "Conecta un mando para jugar", "Conecte um controle para jogar", "Podłącz pad, by grać", "Oynamak için bir kumanda bağla", "Připoj ovladač a hraj", "Conectează un controller ca să joci", "Csatlakoztass egy kontrollert a játékhoz", "Anslut en handkontroll för att spela", "Tilslut en controller for at spille"],
@@ -287,7 +277,6 @@ ROWS = {
 
     # Scene texts
     "hud.score": ["Score", "Punkte", "Punti", "Score", "Puntos", "Pontos", "Wynik", "Puan", "Skóre", "Scor", "Pontszám", "Poäng", "Point"],
-    "hud.player1": ["Joueur 1", "Spieler 1", "Giocatore 1", "Speler 1", "Jugador 1", "Jogador 1", "Gracz 1", "Oyuncu 1", "Hráč 1", "Jucătorul 1", "1. játékos", "Spelare 1", "Spiller 1"],
     "hud.ordinal.1": ["er", ".", "°", "e", "º", "º", ".", ".", ".", ".", ".", ":a", "."],
     "hud.ordinal.2": ["e", ".", "°", "e", "º", "º", ".", ".", ".", ".", ".", ":a", "."],
     "hud.ordinal.3": ["e", ".", "°", "e", "º", "º", ".", ".", ".", ".", ".", ":e", "."],
@@ -321,6 +310,23 @@ ROWS = {
     "rules.tutorial": ["TUTORIEL", "TUTORIAL", "TUTORIAL", "UITLEG", "TUTORIAL", "TUTORIAL", "SAMOUCZEK", "EĞİTİM", "VÝUKA", "TUTORIAL", "OKTATÓ", "GENOMGÅNG", "VEJLEDNING"],
     "rules.hint.tutorial": ["APPRENEZ À FONCER, RAMASSER ET VOLER AVANT LA PREMIÈRE VAGUE", "LERNE BOOSTEN, ABHOLEN UND KLAUEN VOR DER ERSTEN WELLE", "IMPARA TURBO, RITIRI E FURTI PRIMA DELLA PRIMA ONDATA", "LEER BOOSTEN, OPHALEN EN STELEN VOOR DE EERSTE GOLF", "APRENDE A ACELERAR, RECOGER Y ROBAR ANTES DE LA PRIMERA OLEADA", "APRENDA A ACELERAR, COLETAR E ROUBAR ANTES DA PRIMEIRA ONDA", "NAUCZ SIĘ DOPALANIA, ODBIERANIA I KRADZIEŻY PRZED PIERWSZĄ FALĄ", "İLK DALGADAN ÖNCE HIZLANMAYI, ALMAYI VE ÇALMAYI ÖĞREN", "NAUČ SE ZRYCHLOVAT, NABÍRAT A KRÁST PŘED PRVNÍ VLNOU", "ÎNVAȚĂ SĂ ACCELEREZI, SĂ RIDICI ȘI SĂ FURI ÎNAINTE DE PRIMUL VAL", "TANULJ MEG GYORSÍTANI, FELVENNI ÉS LOPNI AZ ELSŐ HULLÁM ELŐTT", "LÄR DIG BOOSTA, HÄMTA OCH STJÄLA FÖRE FÖRSTA VÅGEN", "LÆR AT BOOSTE, HENTE OG STJÆLE FØR FØRSTE BØLGE"],
     "hud.overtime": ["PROLONGATION", "VERLÄNGERUNG", "SUPPLEMENTARI", "VERLENGING", "PRÓRROGA", "PRORROGAÇÃO", "DOGRYWKA", "UZATMA", "PRODLOUŽENÍ", "PRELUNGIRI", "HOSSZABBÍTÁS", "FÖRLÄNGNING", "FORLÆNGELSE"],
+    # Names, the same in every language (playtest, 2026-12-19): the modes' and the players' (STANDARD is a word, not a name)
+    "rules.mode.goldrush": ["GOLD RUSH", "GOLD RUSH", "GOLD RUSH", "GOLD RUSH", "GOLD RUSH", "GOLD RUSH", "GOLD RUSH", "GOLD RUSH", "GOLD RUSH", "GOLD RUSH", "GOLD RUSH", "GOLD RUSH", "GOLD RUSH"],
+    "rules.mode.kingscrown": ["KINGS CROWN", "KINGS CROWN", "KINGS CROWN", "KINGS CROWN", "KINGS CROWN", "KINGS CROWN", "KINGS CROWN", "KINGS CROWN", "KINGS CROWN", "KINGS CROWN", "KINGS CROWN", "KINGS CROWN", "KINGS CROWN"],
+    "rules.mode.infection": ["INFECTION", "INFECTION", "INFECTION", "INFECTION", "INFECTION", "INFECTION", "INFECTION", "INFECTION", "INFECTION", "INFECTION", "INFECTION", "INFECTION", "INFECTION"],
+    "rules.mode.hotpotato": ["HOT POTATO", "HOT POTATO", "HOT POTATO", "HOT POTATO", "HOT POTATO", "HOT POTATO", "HOT POTATO", "HOT POTATO", "HOT POTATO", "HOT POTATO", "HOT POTATO", "HOT POTATO", "HOT POTATO"],
+    "online.player": ["Player {0}", "Player {0}", "Player {0}", "Player {0}", "Player {0}", "Player {0}", "Player {0}", "Player {0}", "Player {0}", "Player {0}", "Player {0}", "Player {0}", "Player {0}"],
+    "hud.player1": ["Player 1", "Player 1", "Player 1", "Player 1", "Player 1", "Player 1", "Player 1", "Player 1", "Player 1", "Player 1", "Player 1", "Player 1", "Player 1"],
+    "dispatch.player": ["PLAYER", "PLAYER", "PLAYER", "PLAYER", "PLAYER", "PLAYER", "PLAYER", "PLAYER", "PLAYER", "PLAYER", "PLAYER", "PLAYER", "PLAYER"],
+    # CPU drivers and the tutorial's lessons (2026-12-19)
+    "rules.difficulty": ["CONDUCTEURS CPU", "CPU-FAHRER", "FATTORINI CPU", "CPU-BEZORGERS", "REPARTIDORES CPU", "ENTREGADORES CPU", "KIEROWCY CPU", "CPU SÜRÜCÜLER", "ŘIDIČI CPU", "ȘOFERI CPU", "GÉPI SOFŐRÖK", "DATORFÖRARE", "CPU-CHAUFFØRER"],
+    "rules.value.hard": ["DIFFICILE", "SCHWER", "DIFFICILE", "MOEILIJK", "DIFÍCIL", "DIFÍCIL", "TRUDNY", "ZOR", "TĚŽKÁ", "DIFICIL", "NEHÉZ", "SVÅR", "SVÆR"],
+    "rules.summary.hardbots": ["ROBOTS DIFFICILES", "SCHWERE BOTS", "BOT DIFFICILI", "MOEILIJKE BOTS", "BOTS DIFÍCILES", "BOTS DIFÍCEIS", "TRUDNE BOTY", "ZOR BOTLAR", "TĚŽCÍ BOTI", "ROBOȚI DIFICILI", "NEHÉZ BOTOK", "SVÅRA BOTTAR", "SVÆRE BOTS"],
+    "rules.hint.difficulty": ["LE NIVEAU DES CONDUCTEURS CPU", "WIE GUT DIE CPU-FAHRER FAHREN", "QUANTO GUIDANO BENE I FATTORINI CPU", "HOE GOED DE CPU-BEZORGERS RIJDEN", "LO BIEN QUE CONDUCEN LOS REPARTIDORES CPU", "O NÍVEL DOS ENTREGADORES DA CPU", "JAK DOBRZE JEŻDŻĄ KIEROWCY CPU", "BİLGİSAYAR SÜRÜCÜLERİN NE KADAR İYİ SÜRDÜĞÜ", "JAK DOBŘE JEZDÍ POČÍTAČOVÍ ŘIDIČI", "CÂT DE BINE CONDUC ȘOFERII CPU", "MILYEN JÓL VEZETNEK A GÉPI SOFŐRÖK", "HUR BRA DATORFÖRARNA KÖR", "HVOR GODT CPU-CHAUFFØRERNE KØRER"],
+    "tutorial.boost": ["pour foncer", "zum Boosten", "per il turbo", "om te boosten", "para acelerar", "para acelerar", "by przyspieszyć", "İLE HIZLAN", "pro turbo", "pentru turbo", "a turbóhoz", "för att boosta", "for at booste"],
+    "tutorial.pickup": ["Prends les commandes !", "Schnapp dir Pakete!", "Prendi gli ordini!", "Pak bestellingen!", "¡Coge pedidos!", "Pegue pedidos!", "Zgarniaj paczki!", "SİPARİŞLERİ KAP!", "Ber zásilky!", "Ia comenzile!", "Kapd el a csomagot!", "Ta paket!", "Tag pakker!"],
+    "tutorial.steal": ["Fonce dessus pour voler", "Booste rein zum Klauen", "Usa il turbo per rubare", "Boost ertegenaan om te stelen", "Acelera contra él para robar", "Acelere contra ele para roubar", "Wjedź z turbo, by ukraść", "ÇALMAK İÇİN HIZLANIP ÇARP", "Nabourej s turbem a ukradni", "Lovește cu turbo ca să furi", "Turbózz neki és lopd el", "Boosta in för att stjäla", "Boost ind for at stjæle"],
+    "tutorial.dropoff": ["Livre pour gagner de l'argent", "Liefere ab und verdiene Geld", "Consegna per guadagnare", "Bezorg en verdien geld", "Entrega para ganar dinero", "Entregue para ganhar dinheiro", "Dostarcz, by zarobić", "TESLİM ET, PARA KAZAN", "Doruč a vydělej", "Livrează ca să câștigi bani", "Szállítsd ki és keress pénzt", "Leverera och tjäna pengar", "Aflever og tjen penge"],
 }
 
 # Latin American Spanish, where it differs from Spain's
@@ -375,8 +381,6 @@ PT = {
     "options.page.display": "ECRÃ",
     "word.fullscreen": "ECRÃ INTEIRO",
     "options.fullscreenstyle": "TIPO DE ECRÃ INTEIRO",
-    "options.split": "ECRÃ DIVIDIDO",
-    "options.split.stacked": "EM CIMA E EM BAIXO",
     "controls.title.controller": "CONTROLOS — COMANDO",
     "controls.title.keyboard": "CONTROLOS — TECLADO",
     "pause.controls": "CONTROLOS",

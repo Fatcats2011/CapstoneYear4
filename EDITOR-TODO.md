@@ -204,6 +204,24 @@ Nothing here has been played yet.
   - Options → DISPLAY: FULLSCREEN STYLE is dimmed. Switch to windowed with A: the window fits with its title bar showing. Go to a match and back: the window keeps its size.
   - Send the log. Mac: `~/Library/Logs/The Boo Crew/Dead on Arrival/Player.log`. Linux: `~/.config/unity3d/The Boo Crew/Dead on Arrival/Player.log`.
 
+## 16zh. Fixes from 19 December (20 minutes, 2 to 4 players on one PC)
+
+- **4 players:** the clock sits top right for players 2 and 4, and the scoreboard covers nothing. In the golden round the order's value sits there too.
+- **Names:** in player select press X (Q), spell a name, finish with A. It shows on the scoreboard (2 and 4 players too) and the results, and is still there after a restart of the game. Each player starts a different colour.
+- **Scores in local split-screen:** each stays by its player's view all match (2, 3 and 4 players). Only the leader's grows, and nobody leads at $0.
+- **2 players:** always one above the other. Boost a few times: no odd box. Options → GENERAL has no split-screen line.
+- **Screen shapes:** play on a 16:10 or ultrawide screen (or a window that shape). Menus, lobby and HUD reach the edges and nothing is cut off.
+- **Keyboard:** the loading screen says Space, not A. The tutorial says SPACE.
+- **Tutorial:** no scoreboard until the round starts.
+- **Pause:** the scoreboard goes while paused and comes back.
+- **Lobby:** change six or more match rules. The stamps wrap onto rows and MATCH RULES stays under the card.
+- **Results:** one prompt, BACK TO LOBBY. It lands in player select with looks and rules kept. Is losing the rematch crown in local play fine?
+- **Carrying:** the blue arrow reads at a diagonal, and the blue pin shows which drop-off is yours. With two packages, each pin shows its own package. Too big, too small?
+- **Golden order:** it grows $5 every 1.25 s, twice as fast as before. Right, or still too slow?
+- **CPU drivers:** MATCH RULES → CPU DRIVERS. Play a Standard match on NORMAL, then HARD, then one game mode on each. Can a new player beat Normal?
+- **Languages:** German, Polish and Turkish. No letters in a different font, nothing on top of anything, mode names and PLAYER 1 in English.
+- **Mac:** the build runs on Metal (Unity has no Vulkan on Mac).
+
 ## 16zg. Fixes from 18 December (5 minutes, one PC, CPU drivers on)
 
 - **Hot Potato, go out while CPU drivers are still in:** the view follows the bot you watch and turns only as it steers. No spinning.

@@ -53,6 +53,29 @@ namespace DoA.Tests
             }
         }
 
+        // Playtest, 2026-12-19: PRESS A TO CONTINUE on the loading screen showed a keyboard player a pad's A
+        [Test]
+        public void TheLoadingScreen_ShowsAKeyboardItsKey()
+        {
+            GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Player Prefabs/Loading Screen World Canvas.prefab");
+            GameObject screen = Object.Instantiate(prefab);
+            Keyboard keys = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                LoadingScreenManager loading = screen.GetComponentInChildren<LoadingScreenManager>(true);
+                Assert.AreEqual(1, ButtonGlyphs.AttachUnder(loading.textConfirm), "PRESS A TO CONTINUE has one button");
+                ButtonGlyph glyph = loading.textConfirm.GetComponentInChildren<ButtonGlyph>(true);
+                glyph.Show(keys);
+                Assert.IsNotNull(glyph.keyboard, "it has a key to show");
+                Assert.AreSame(glyph.keyboard, glyph.GetComponent<Image>().sprite);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keys);
+                Object.DestroyImmediate(screen);
+            }
+        }
+
         // A prompt can show the keyboard's key smaller than a pad's button (Dispatch's FIND PLAYERS on a podium)
         [Test]
         public void Show_KeyboardScale_OnlyForTheKeyboard()

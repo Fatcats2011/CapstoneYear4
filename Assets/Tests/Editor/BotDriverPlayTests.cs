@@ -33,7 +33,7 @@ namespace DoA.Tests
             BotDriver.Strength = 1f;
             if (Application.isPlaying)
                 yield return new ExitPlayMode();
-            BotDriver.UsePlanner = true;
+            BotDriver.FollowRules();
             BotDriver.Strength = 1f;
 
             EditorSceneManager.playModeStartScene = null;
@@ -65,6 +65,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             LogAssert.ignoreFailingMessages = true;
             float deadline = Time.realtimeSinceStartup + 60;
             while (State() != GameState.Menu && Time.realtimeSinceStartup < deadline)
@@ -144,6 +145,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             LogAssert.ignoreFailingMessages = true;
             float deadline = Time.realtimeSinceStartup + 60;
             while (State() != GameState.Menu && Time.realtimeSinceStartup < deadline)
@@ -216,6 +218,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             LogAssert.ignoreFailingMessages = true;
             float deadline = Time.realtimeSinceStartup + 60;
             while (State() != GameState.Menu && Time.realtimeSinceStartup < deadline)
@@ -325,6 +328,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             LogAssert.ignoreFailingMessages = true;
             float deadline = Time.realtimeSinceStartup + 60;
             while (State() != GameState.Menu && Time.realtimeSinceStartup < deadline)
@@ -522,10 +526,10 @@ namespace DoA.Tests
         [Test]
         public void CommandLine_SetsPlannerAndStrength()
         {
-            Assert.IsFalse(BotDriver.PlannerSwitch(new[] { "game.exe", "-botplanner", "0" }, true));
-            Assert.IsTrue(BotDriver.PlannerSwitch(new[] { "game.exe", "-BotPlanner", "1" }, false));
-            Assert.IsTrue(BotDriver.PlannerSwitch(new[] { "game.exe" }, true), "without the switch, the fallback");
-            Assert.IsTrue(BotDriver.PlannerSwitch(new[] { "game.exe", "-botplanner" }, true), "no value: the fallback");
+            Assert.IsFalse(BotDriver.PlannerSwitch(new[] { "game.exe", "-botplanner", "0" }));
+            Assert.IsTrue(BotDriver.PlannerSwitch(new[] { "game.exe", "-BotPlanner", "1" }));
+            Assert.IsNull(BotDriver.PlannerSwitch(new[] { "game.exe" }), "without the switch, the match's rules");
+            Assert.IsNull(BotDriver.PlannerSwitch(new[] { "game.exe", "-botplanner" }), "no value: the match's rules");
             Assert.AreEqual(0.5f, BotDriver.StrengthSwitch(new[] { "game.exe", "-botstrength", "0.5" }, 1f));
             Assert.AreEqual(1f, BotDriver.StrengthSwitch(new[] { "game.exe", "-botstrength", "3" }, 1f), "clamped to 1");
             Assert.AreEqual(1f, BotDriver.StrengthSwitch(new[] { "game.exe", "-botstrength", "0,5" }, 1f), "a comma is not read as a decimal point");
@@ -539,6 +543,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             yield return IntoMatch(1);
             BotDriver bot = BotOn(0);
             BallDriving scooter = ScooterIn(0);
@@ -608,6 +613,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             yield return IntoMatch(1);
             BotDriver bot = BotOn(0);
             BallDriving scooter = ScooterIn(0);
@@ -655,6 +661,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             yield return IntoMatch(1);
             BotDriver bot = BotOn(0);
             BallDriving scooter = ScooterIn(0);
@@ -706,6 +713,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             yield return IntoMatch(1);
             BotDriver bot = BotOn(0);
             BallDriving scooter = ScooterIn(0);
@@ -872,6 +880,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             yield return IntoMatch(1);
             NavMeshQueryFilter filter = ScooterFilter();
             Vector3 near = new Vector3(-75f, 1f, -24f);
@@ -945,6 +954,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             yield return IntoMatch(1);
             NavMeshQueryFilter filter = ScooterFilter();
             BotDriver checker = RoadChecker();
@@ -987,6 +997,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             BotLab.Set(BotTrial.Hills + "=0"); // dry verges off: every open edge is ruled out
             yield return IntoMatch(1);
             NavMeshQueryFilter filter = ScooterFilter();
@@ -1038,6 +1049,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             yield return IntoMatch(1);
             NavMeshQueryFilter filter = ScooterFilter();
             BotDriver checker = RoadChecker();
@@ -1070,6 +1082,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             yield return IntoMatch(2);
             NavMeshQueryFilter filter = ScooterFilter();
             BallDriving scooter = ScooterIn(0);
@@ -1168,6 +1181,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             yield return IntoMatch(1);
             BotDriver.UsePlanner = false;
             BotDriver bot = BotOn(0);
@@ -1194,6 +1208,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             yield return IntoMatch(2);
             BotDriver first = BotOn(0);
             BotDriver second = BotOn(1);
@@ -1222,6 +1237,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             yield return IntoMatch(1);
             BotDriver bot = BotOn(0);
             BallDriving scooter = ScooterIn(0);
@@ -1260,6 +1276,7 @@ namespace DoA.Tests
         {
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             yield return IntoMatch(1);
             BotDriver bot = BotOn(0);
             BallDriving scooter = ScooterIn(0);
@@ -1299,6 +1316,7 @@ namespace DoA.Tests
                 Assert.Ignore("set DOA_WIDTHS to bench match files to measure the streets");
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
+            BotDriver.UsePlanner = true; // the Hard drivers: Normal, the default, has no planner
             yield return IntoMatch(1);
             // the domain reloaded entering Play Mode: read the switch again
             files = System.Environment.GetEnvironmentVariable("DOA_WIDTHS");

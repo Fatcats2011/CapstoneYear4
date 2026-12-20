@@ -37,6 +37,15 @@ public static class DrawnWords
         { "MenuNumber_UI-spritesUPDATED_7", "word.go" },
         { "MenuNumber_UI-spritesUPDATED_8", "word.ready" },
         { "MenuNumber_UI-spritesUPDATED_9", "word.pressanybutton" },
+        // The older sheet: the lobby's READY!! stamp is still on it (playtest, 2026-12-19: English in every language)
+        { "MenuNumber_UI-sprites_0", "word.fullscreen" },
+        { "MenuNumber_UI-sprites_1", "word.play" },
+        { "MenuNumber_UI-sprites_2", "word.quit" },
+        { "MenuNumber_UI-sprites_3", "word.music" },
+        { "MenuNumber_UI-sprites_4", "word.sfx" },
+        { "MenuNumber_UI-sprites_5", "word.options" },
+        { "MenuNumber_UI-sprites_6", "word.ready" },
+        { "MenuNumber_UI-sprites_7", "word.pressanybutton" },
         { "Local", "word.local" },
         { "Multiplayer", "word.multiplayer" },
     };
@@ -61,6 +70,9 @@ public static class DrawnWords
         UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
         for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
             SwapAll(UnityEngine.SceneManagement.SceneManager.GetSceneAt(i));
+        // The loading screen and others kept between scenes are in none of them by now (playtest, 2026-12-19)
+        foreach (GameObject root in ButtonGlyphs.KeptRoots())
+            SwapUnder(root);
     }
 
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -95,6 +107,6 @@ public static class DrawnWords
         DrawnWord word = image.GetComponent<DrawnWord>();
         if (word == null)
             word = image.gameObject.AddComponent<DrawnWord>();
-        return word.Begin(image, OFF_WHITE);
+        return word.Begin(image, OFF_WHITE * image.color); // the art's tint too: READY!! is green
     }
 }

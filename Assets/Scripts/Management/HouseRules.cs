@@ -46,6 +46,8 @@ public readonly struct HouseRules : IEquatable<HouseRules>
     public readonly int RoundMinutes;
     /// <summary>Whether a local match opens with the tutorial (online never has one): off, its area is gone too (TutorialAreaDisabler)</summary>
     public readonly bool Tutorial;
+    /// <summary>The CPU drivers' difficulty: false is Normal (the older, gentler driver), true Hard (BotDriver.UsePlanner)</summary>
+    public readonly bool HardBots;
 
     public static readonly HouseRules Normal = new HouseRules(MatchLength.Normal, true, true, true);
 
@@ -57,7 +59,8 @@ public readonly struct HouseRules : IEquatable<HouseRules>
 
     public HouseRules(MatchLength length, bool steals, bool goldenOrder, bool bots = true, GameMode mode = GameMode.Standard,
         int waves = DEFAULT_WAVES, int speedPercent = DEFAULT_SPEED, bool lowGravity = false, int roundMinutes = DEFAULT_ROUND,
-        bool highGravity = false, BounceLevel bounce = BounceLevel.Normal, bool tutorial = true)
+        bool highGravity = false, BounceLevel bounce = BounceLevel.Normal, bool tutorial = true,
+        bool hardBots = false)
     {
         Length = length;
         Steals = steals;
@@ -71,6 +74,7 @@ public readonly struct HouseRules : IEquatable<HouseRules>
         RoundMinutes = roundMinutes;
         Bounce = bounce;
         Tutorial = tutorial;
+        HardBots = hardBots;
     }
 
     /// <summary>How much longer than normal each wave lasts</summary>
@@ -108,6 +112,8 @@ public readonly struct HouseRules : IEquatable<HouseRules>
                 parts.Add(Loc.Get("rules.nogolden"));
             if (!Bots)
                 parts.Add(Loc.Get("rules.nobots"));
+            else if (HardBots)
+                parts.Add(Loc.Get("rules.summary.hardbots"));
             if (SpeedPercent != DEFAULT_SPEED)
                 parts.Add(Loc.Get("rules.summary.speed", SpeedPercent));
             if (LowGravity)
@@ -158,7 +164,7 @@ public readonly struct HouseRules : IEquatable<HouseRules>
     {
         return new HouseRules((MatchLength)settings.matchLength, settings.steals == 1, settings.goldenOrder == 1, settings.bots == 1,
             (GameMode)settings.mode, settings.waves, settings.speed, settings.lowGravity == 1, settings.roundMinutes,
-            settings.highGravity == 1, (BounceLevel)settings.bounce, settings.tutorial == 1);
+            settings.highGravity == 1, (BounceLevel)settings.bounce, settings.tutorial == 1, settings.hardBots == 1);
     }
 
     /// <summary>Puts the rules in the settings, to be saved</summary>
@@ -176,6 +182,7 @@ public readonly struct HouseRules : IEquatable<HouseRules>
         settings.bounce = (int)Bounce;
         settings.roundMinutes = RoundMinutes;
         settings.tutorial = Tutorial ? 1 : 0;
+        settings.hardBots = HardBots ? 1 : 0;
     }
 
     /// <summary>The rules in one int, for the host to share (OnlineMatch.rules)</summary>
@@ -183,7 +190,8 @@ public readonly struct HouseRules : IEquatable<HouseRules>
     {
         return (int)Mode | (int)Length << 3 | (Steals ? 1 : 0) << 5 | (GoldenOrder ? 1 : 0) << 6 | (Bots ? 1 : 0) << 7
             | (Waves & 7) << 8 | (SpeedPercent & 0xFF) << 11 | (LowGravity ? 1 : 0) << 19 | (RoundMinutes & 0xF) << 20
-            | (HighGravity ? 1 : 0) << 24 | ((int)Bounce & 3) << 25 | (Tutorial ? 0 : 1) << 27;
+            | (HighGravity ? 1 : 0) << 24 | ((int)Bounce & 3) << 25 | (Tutorial ? 0 : 1) << 27
+            | (HardBots ? 1 : 0) << 28;
     }
 
     /// <summary>The rules from Pack. Another machine could send anything, so values outside the choices become the nearest one</summary>
@@ -195,7 +203,8 @@ public readonly struct HouseRules : IEquatable<HouseRules>
             (packed >> 5 & 1) == 1, (packed >> 6 & 1) == 1, (packed >> 7 & 1) == 1,
             mode > (int)GameMode.HotPotato ? GameMode.Standard : (GameMode)mode,
             Nearest(WaveChoices, packed >> 8 & 7), Nearest(SpeedChoices, packed >> 11 & 0xFF), (packed >> 19 & 1) == 1,
-            Nearest(RoundChoices, packed >> 20 & 0xF), (packed >> 24 & 1) == 1, BounceFrom(packed >> 25 & 3), (packed >> 27 & 1) == 0);
+            Nearest(RoundChoices, packed >> 20 & 0xF), (packed >> 24 & 1) == 1, BounceFrom(packed >> 25 & 3), (packed >> 27 & 1) == 0,
+            (packed >> 28 & 1) == 1);
     }
 
     // Anything outside the choices (another machine could send 3) is normal
@@ -224,7 +233,8 @@ public readonly struct HouseRules : IEquatable<HouseRules>
     {
         return Length == other.Length && Steals == other.Steals && GoldenOrder == other.GoldenOrder && Bots == other.Bots
             && Mode == other.Mode && Waves == other.Waves && SpeedPercent == other.SpeedPercent && LowGravity == other.LowGravity
-            && RoundMinutes == other.RoundMinutes && HighGravity == other.HighGravity && Bounce == other.Bounce && Tutorial == other.Tutorial;
+            && RoundMinutes == other.RoundMinutes && HighGravity == other.HighGravity && Bounce == other.Bounce && Tutorial == other.Tutorial
+            && HardBots == other.HardBots;
     }
 
     public override bool Equals(object obj) { return obj is HouseRules other && Equals(other); }

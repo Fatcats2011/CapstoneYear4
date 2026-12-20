@@ -23,50 +23,35 @@ namespace DoA.Tests
         }
 
         [Test]
-        public void LayoutFor_EachLocalCountAndSplit()
+        public void LayoutFor_EachLocalCount()
         {
-            var one = Scoreboard.LayoutFor(1, SplitLayout.Boxed);
+            var one = Scoreboard.LayoutFor(1);
             Assert.IsTrue(one.LeftEdge); Assert.AreEqual(Scoreboard.BoardShape.Column, one.Shape); Assert.IsFalse(one.Compact);
-            Assert.AreEqual(one, Scoreboard.LayoutFor(0, SplitLayout.Stacked), "nobody local: the one-player board");
+            Assert.AreEqual(one, Scoreboard.LayoutFor(0), "nobody local: the one-player board");
 
-            var side = Scoreboard.LayoutFor(2, SplitLayout.SideBySide);
-            Assert.AreEqual(new Vector2(0.5f, 0.5f), side.Anchor); Assert.AreEqual(Scoreboard.BoardShape.Column, side.Shape); Assert.IsTrue(side.Compact);
-
-            var stacked = Scoreboard.LayoutFor(2, SplitLayout.Stacked);
+            var stacked = Scoreboard.LayoutFor(2);
             Assert.AreEqual(new Vector2(0.5f, 0.5f), stacked.Anchor); Assert.AreEqual(Scoreboard.BoardShape.Strip, stacked.Shape); Assert.IsTrue(stacked.Compact);
 
-            var boxed = Scoreboard.LayoutFor(2, SplitLayout.Boxed);
-            Assert.AreEqual(new Vector2(0.125f, 0.5f), boxed.Anchor); Assert.IsFalse(boxed.LeftEdge); Assert.IsFalse(boxed.Compact);
-
-            var three = Scoreboard.LayoutFor(3, SplitLayout.SideBySide);
+            var three = Scoreboard.LayoutFor(3);
             Assert.AreEqual(new Vector2(0.125f, 0.25f), three.Anchor); Assert.AreEqual(Scoreboard.BoardShape.Column, three.Shape); Assert.IsFalse(three.Compact);
 
-            var four = Scoreboard.LayoutFor(4, SplitLayout.Stacked);
+            var four = Scoreboard.LayoutFor(4);
             Assert.AreEqual(new Vector2(0.5f, 0.5f), four.Anchor); Assert.AreEqual(Scoreboard.BoardShape.Grid, four.Shape); Assert.IsTrue(four.Compact);
         }
 
         [Test]
         public void CellSpots_OneLocal_MatchTodaysColumn()
         {
-            Vector2[] spots = Scoreboard.CellSpots(Scoreboard.LayoutFor(1, SplitLayout.Boxed), 4);
+            Vector2[] spots = Scoreboard.CellSpots(Scoreboard.LayoutFor(1), 4);
             float[] tops = Scoreboard.RowTops(4);
             for (int i = 0; i < 4; i++) { Assert.AreEqual(0f, spots[i].x, 0.001f); Assert.AreEqual(tops[i], spots[i].y, 0.001f); }
-        }
-
-        [Test]
-        public void CellSpots_CentredColumn_StraddlesTheSeam()
-        {
-            Vector2[] spots = Scoreboard.CellSpots(Scoreboard.LayoutFor(2, SplitLayout.SideBySide), 3);
-            Assert.AreEqual(-Scoreboard.COMPACT_ROW_WIDTH * Scoreboard.FIRST_SCALE / 2f, spots[0].x, 0.001f);
-            Assert.AreEqual(-Scoreboard.COMPACT_ROW_WIDTH / 2f, spots[1].x, 0.001f);
-            Assert.AreEqual(-Scoreboard.COMPACT_ROW_WIDTH / 2f, spots[2].x, 0.001f);
         }
 
         [Test]
         public void CellSpots_Strip_SplitRoundAGap_CentredLeftToRight([Values(2, 4)] int count)
         {
             float gap = 300f;
-            Vector2[] spots = Scoreboard.CellSpots(Scoreboard.LayoutFor(2, SplitLayout.Stacked), count, gap);
+            Vector2[] spots = Scoreboard.CellSpots(Scoreboard.LayoutFor(2), count, gap);
             float w = Scoreboard.COMPACT_ROW_WIDTH;
             int left = (count + 1) / 2;
             float right = spots[count - 1].x + w;
@@ -84,7 +69,7 @@ namespace DoA.Tests
         [Test]
         public void CellSpots_Strip_ClearsTheBottomPlayersCompass([Values(2, 3, 4)] int count)
         {
-            Scoreboard.BoardLayout stacked = Scoreboard.LayoutFor(2, SplitLayout.Stacked);
+            Scoreboard.BoardLayout stacked = Scoreboard.LayoutFor(2);
             foreach (float text in new[] { 1f, 1.25f, 1.5f })
             {
                 float scale = Scoreboard.BoardScaleFor(stacked, text, 1920f);
@@ -105,7 +90,7 @@ namespace DoA.Tests
         [Test]
         public void BoardScaleFor_OnePlayer_GrowsWithTextSize()
         {
-            Scoreboard.BoardLayout one = Scoreboard.LayoutFor(1, SplitLayout.Boxed);
+            Scoreboard.BoardLayout one = Scoreboard.LayoutFor(1);
             Assert.AreEqual(Scoreboard.BOARD_SCALE, Scoreboard.BoardScaleFor(one, 1f, 1920f), 0.0001f);
             Assert.AreEqual(Scoreboard.BOARD_SCALE * 1.5f, Scoreboard.BoardScaleFor(one, 1.5f, 1920f), 0.0001f);
         }
@@ -113,15 +98,14 @@ namespace DoA.Tests
         [Test]
         public void BoardScaleFor_CentreLayouts_NeverGrow([Values(1f, 1.25f, 1.5f)] float text)
         {
-            foreach (Scoreboard.BoardLayout centre in new[] { Scoreboard.LayoutFor(2, SplitLayout.SideBySide),
-                Scoreboard.LayoutFor(2, SplitLayout.Stacked), Scoreboard.LayoutFor(4, SplitLayout.Boxed) })
+            foreach (Scoreboard.BoardLayout centre in new[] { Scoreboard.LayoutFor(2), Scoreboard.LayoutFor(4) })
                 Assert.AreEqual(Scoreboard.BOARD_SCALE, Scoreboard.BoardScaleFor(centre, text, 1920f), 0.0001f, centre.Shape.ToString());
         }
 
         [Test]
         public void BoardScaleFor_BarLayouts_FirstPlaceFitsTheBar([Values(1920f, 1728f)] float canvasWidth, [Values(1f, 1.25f, 1.5f)] float text)
         {
-            foreach (Scoreboard.BoardLayout bar in new[] { Scoreboard.LayoutFor(2, SplitLayout.Boxed), Scoreboard.LayoutFor(3, SplitLayout.Boxed) })
+            foreach (Scoreboard.BoardLayout bar in new[] { Scoreboard.LayoutFor(3) })
             {
                 float scale = Scoreboard.BoardScaleFor(bar, text, canvasWidth);
                 Assert.LessOrEqual(Scoreboard.ROW_WIDTH * Scoreboard.FIRST_SCALE * scale, 0.25f * canvasWidth - 2f * Scoreboard.LEFT + 0.001f);
@@ -132,21 +116,84 @@ namespace DoA.Tests
         [Test]
         public void BoardScaleFor_BarLayouts_NormalSizeWhenItFits()
         {
-            Assert.AreEqual(Scoreboard.BOARD_SCALE, Scoreboard.BoardScaleFor(Scoreboard.LayoutFor(2, SplitLayout.Boxed), 1f, 1920f), 0.0001f);
-            Assert.AreEqual(Scoreboard.BOARD_SCALE, Scoreboard.BoardScaleFor(Scoreboard.LayoutFor(3, SplitLayout.Boxed), 1f, 1920f), 0.0001f);
-            Assert.Less(Scoreboard.BoardScaleFor(Scoreboard.LayoutFor(2, SplitLayout.Boxed), 1.5f, 1920f), Scoreboard.BOARD_SCALE * 1.5f,
+            Assert.AreEqual(Scoreboard.BOARD_SCALE, Scoreboard.BoardScaleFor(Scoreboard.LayoutFor(3), 1f, 1920f), 0.0001f);
+            Assert.Less(Scoreboard.BoardScaleFor(Scoreboard.LayoutFor(3), 1.5f, 1920f), Scoreboard.BOARD_SCALE * 1.5f,
                 "at 150% first place would leave the bar: held to its width");
         }
 
         [Test]
         public void CellSpots_Grid_OneCellPerQuarter([Values(3, 4)] int count)
         {
-            Vector2[] spots = Scoreboard.CellSpots(Scoreboard.LayoutFor(4, SplitLayout.Boxed), count);
+            Vector2[] spots = Scoreboard.CellSpots(Scoreboard.LayoutFor(4), count);
             float g = Scoreboard.CELL_GAP / 2f, w = Scoreboard.COMPACT_ROW_WIDTH, h = Scoreboard.ROW_HEIGHT, s = Scoreboard.FIRST_SCALE;
             AssertSpot(new Vector2(-g - w * s, g + h * s), spots[0]); // first place, top-left
             AssertSpot(new Vector2(g, g + h), spots[1]);
             AssertSpot(new Vector2(-g - w, -g), spots[2]);
             if (count == 4) AssertSpot(new Vector2(g, -g), spots[3]);
+        }
+
+        // Playtest, 2026-12-19: in local play a score stays by its player's view
+        [Test]
+        public void Pins_OnlyLocalSplitScreen()
+        {
+            Assert.IsFalse(Scoreboard.Pins(Scoreboard.LayoutFor(1), false), "alone, with CPU drivers, it still ranks");
+            for (int players = 2; players <= 4; players++)
+            {
+                Assert.IsTrue(Scoreboard.Pins(Scoreboard.LayoutFor(players), false));
+                Assert.IsFalse(Scoreboard.Pins(Scoreboard.LayoutFor(players), true), "online it still ranks");
+            }
+        }
+
+        [Test]
+        public void PinnedOrder_ViewsFirst_ThenCpuDrivers()
+        {
+            CollectionAssert.AreEqual(new[] { 0, 2, 1, 3 }, Scoreboard.PinnedOrder(new[] { 0, 2 }, new[] { 0, 1, 2, 3 }));
+        }
+
+        [Test]
+        public void PinnedSpots_FourPlayers_EachInTheirOwnView([Values(-1, 0, 1, 2, 3)] int leading)
+        {
+            Rect[] views = SplitScreenLayout.CalculateRects(4);
+            Vector2[] spots = Scoreboard.PinnedSpots(Scoreboard.LayoutFor(4), 4, 0f, leading);
+            for (int i = 0; i < 4; i++)
+            {
+                float s = i == leading ? Scoreboard.FIRST_SCALE : 1f;
+                Vector2 middle = spots[i] + new Vector2(Scoreboard.COMPACT_ROW_WIDTH, -Scoreboard.ROW_HEIGHT) * s / 2f;
+                Assert.AreEqual(views[i].center.x > 0.5f, middle.x > 0f, "player " + (i + 1) + " side");
+                Assert.AreEqual(views[i].center.y > 0.5f, middle.y > 0f, "player " + (i + 1) + " height");
+            }
+        }
+
+        [Test]
+        public void PinnedSpots_TwoPlayers_AboveAndBelowTheSeam_ClearOfTheCompass([Values(2, 3, 4)] int count, [Values(-1, 0, 1)] int leading)
+        {
+            Scoreboard.BoardLayout two = Scoreboard.LayoutFor(2);
+            float scale = Scoreboard.BoardScaleFor(two, 1f, 1920f);
+            Vector2[] spots = Scoreboard.PinnedSpots(two, count, Scoreboard.StripGap(scale), leading);
+            Assert.GreaterOrEqual(spots[0].y - Scoreboard.ROW_HEIGHT * (leading == 0 ? Scoreboard.FIRST_SCALE : 1f), 0f, "the top player's is in the top view");
+            Assert.LessOrEqual(spots[1].y, 0f, "the bottom player's is in the bottom view");
+            for (int i = 0; i < count; i++)
+            {
+                float from = spots[i].x * scale + 960f;
+                float to = from + Scoreboard.COMPACT_ROW_WIDTH * (i == leading ? Scoreboard.FIRST_SCALE : 1f) * scale;
+                Assert.IsTrue(to < 715f || from > 1205f, i + " spans " + from + " to " + to);
+            }
+        }
+
+        [Test]
+        public void PinnedSpots_TheLeadChanging_MovesNobodyElse([Values(2, 3, 4)] int players)
+        {
+            Scoreboard.BoardLayout layout = Scoreboard.LayoutFor(players);
+            Vector2[] level = Scoreboard.PinnedSpots(layout, 4, 300f, -1);
+            for (int leading = 0; leading < 4; leading++)
+            {
+                Vector2[] spots = Scoreboard.PinnedSpots(layout, 4, 300f, leading);
+                for (int i = 0; i < 4; i++)
+                {
+                    if (i != leading)
+                        AssertSpot(level[i], spots[i]);
+                }
+            }
         }
 
         static void AssertSpot(Vector2 expected, Vector2 actual)
@@ -185,7 +232,7 @@ namespace DoA.Tests
         [Test]
         public void ShowsIn_OnlyWhileTheyDrive()
         {
-            Assert.IsTrue(Scoreboard.ShowsIn(GameState.Tutorial));
+            Assert.IsFalse(Scoreboard.ShowsIn(GameState.Tutorial), "nothing to score, and the lessons' panel is there (playtest, 2026-12-19)");
             Assert.IsTrue(Scoreboard.ShowsIn(GameState.Begin));
             Assert.IsTrue(Scoreboard.ShowsIn(GameState.MainLoop));
             Assert.IsTrue(Scoreboard.ShowsIn(GameState.FinalPackage));
@@ -246,12 +293,10 @@ namespace DoA.Tests
         }
 
         [Test]
-        public void Relays_WhenCountOrSplitChanges()
+        public void Relays_WhenTheCountChanges()
         {
-            var one = Scoreboard.LayoutFor(1, SplitLayout.Boxed);
-            Assert.IsFalse(Scoreboard.Relays(one, Scoreboard.LayoutFor(1, SplitLayout.Stacked)), "split doesn't matter for one");
-            Assert.IsTrue(Scoreboard.Relays(one, Scoreboard.LayoutFor(2, SplitLayout.Boxed)), "a pad joins");
-            Assert.IsTrue(Scoreboard.Relays(Scoreboard.LayoutFor(2, SplitLayout.Boxed), Scoreboard.LayoutFor(2, SplitLayout.Stacked)), "option changed");
+            var one = Scoreboard.LayoutFor(1);
+            Assert.IsTrue(Scoreboard.Relays(one, Scoreboard.LayoutFor(2)), "a pad joins");
         }
 
         [Test]

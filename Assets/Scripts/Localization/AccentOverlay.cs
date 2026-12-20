@@ -85,7 +85,7 @@ public class AccentOverlay : MonoBehaviour
         ui.ForceMeshUpdate(); // lays it out now: this event comes again for the rewritten text, and places the marks
     }
 
-    // The text with each character the font lacks swapped for its base (and ẞ for SS), noting where the marks go
+    // The text with each character the font lacks swapped for its base (and ẞ, ı and … for their plain spellings), noting where the marks go
     static string Rewrite(string source, TMP_FontAsset font, List<Placed> marks)
     {
         if (string.IsNullOrEmpty(source))
@@ -94,15 +94,16 @@ public class AccentOverlay : MonoBehaviour
         for (int i = 0; i < source.Length; i++)
         {
             char c = source[i];
-            bool lacks = (c == 'ẞ' || AccentRules.TryGet(c, out _)) && !FontHas(font, c);
+            string plain = AccentRules.Plain(c);
+            bool lacks = (plain != null || AccentRules.TryGet(c, out _)) && !FontHas(font, c);
             if (lacks && rewritten == null)
                 rewritten = new StringBuilder(source, 0, i, source.Length + 4);
             if (rewritten == null)
                 continue;
             if (!lacks)
                 rewritten.Append(c);
-            else if (c == 'ẞ')
-                rewritten.Append("SS");
+            else if (plain != null)
+                rewritten.Append(plain);
             else
             {
                 AccentRules.TryGet(c, out Accented accented);

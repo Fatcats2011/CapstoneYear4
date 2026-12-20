@@ -84,6 +84,34 @@ public class CustomizationSelector : MonoBehaviour
 
     }
 
+    /// <summary>The colour each player number starts in, offline: purple, red, green, blue (indexes into Colours)</summary>
+    internal static readonly int[] SEAT_COLOURS = { 0, 1, 2, 4 };
+
+    /// <summary>The colour a seat (from 0) starts in, given how many colours there are</summary>
+    internal static int StartingColour(int seat, int colours)
+    {
+        if (colours <= 0)
+            return 0;
+        int pick = seat >= 0 && seat < SEAT_COLOURS.Length ? SEAT_COLOURS[seat] : 0;
+        return pick < colours ? pick : seat % colours;
+    }
+
+    /// <summary>Puts the player in their seat's starting colour (they can still change it)</summary>
+    public void StartColour(int seat)
+    {
+        if (playerColors == null || playerColors.Length == 0)
+            return;
+        currentPlayerColor = StartingColour(seat, playerColors.Length);
+        if (colorSliderCustomization != null)
+        {
+            colorSliderCustomization.currentMainPos = currentPlayerColor;
+            colorSliderCustomization.UpdateIcons();
+        }
+        if (ghostModel != null)
+            UpdateGhostColor();
+        MarkLook(); // the colour it starts in is no restyle to show off
+    }
+
     public void SetCustomizationType(bool direction)
     {
         if (disableOptionsCustomization)

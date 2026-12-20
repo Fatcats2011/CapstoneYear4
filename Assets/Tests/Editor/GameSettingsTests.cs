@@ -147,14 +147,12 @@ namespace DoA.Tests
             GameSettings saved = new GameSettings(3, 9, 0);
             saved.masterPosition = 4;
             saved.backgroundMute = 0;
-            saved.splitLayout = (int)SplitLayout.SideBySide;
             saved.reduceMotion = 1;
 
             GameSettings loaded = GameSettings.Parse(saved.ToText(), Defaults);
 
             Assert.AreEqual(4, loaded.masterPosition);
             Assert.AreEqual(0, loaded.backgroundMute);
-            Assert.AreEqual((int)SplitLayout.SideBySide, loaded.splitLayout);
             Assert.AreEqual(1, loaded.reduceMotion);
         }
 
@@ -165,18 +163,16 @@ namespace DoA.Tests
 
             Assert.AreEqual(GameSettings.MAX_MASTER_POSITION, loaded.masterPosition, "full volume");
             Assert.AreEqual(0, loaded.backgroundMute, "keeps playing in the background, as before");
-            Assert.AreEqual((int)SplitLayout.Boxed, loaded.splitLayout);
             Assert.AreEqual(0, loaded.reduceMotion);
         }
 
         [Test]
         public void OptionsPageKeys_AreClamped()
         {
-            GameSettings loaded = GameSettings.Parse("master=99\nbgmute=7\nsplit=-3\nreducemotion=5\nunits=4", Defaults);
+            GameSettings loaded = GameSettings.Parse("master=99\nbgmute=7\nreducemotion=5\nunits=4", Defaults);
 
             Assert.AreEqual(GameSettings.MAX_MASTER_POSITION, loaded.masterPosition);
             Assert.AreEqual(1, loaded.backgroundMute);
-            Assert.AreEqual(0, loaded.splitLayout);
             Assert.AreEqual(1, loaded.reduceMotion);
             Assert.AreEqual(1, loaded.units);
         }
@@ -218,7 +214,6 @@ namespace DoA.Tests
             GameSettings saved = loaded.WithMenuPositions(1, 2, 0, GraphicsQuality.MEDIUM);
 
             Assert.AreEqual(3, saved.masterPosition);
-            Assert.AreEqual(1, saved.splitLayout);
             Assert.AreEqual(1, saved.reduceMotion);
             Assert.AreEqual(0, saved.backgroundMute);
             Assert.AreEqual(1, saved.units);

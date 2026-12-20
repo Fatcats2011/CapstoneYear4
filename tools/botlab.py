@@ -56,7 +56,7 @@ def play(game, label, trials, base, mode, golden, everyone, seconds, port):
     args = [GAME, '-trailer', '-multiinstance', '-out', raw, '-name', 'lab', '-logFile', os.path.join(out, 'game%d.log' % game),
             '-novideo', '1', '-matchfolder', raw, '-port', str(port + game), '-seats', '1', '-mode', mode, '-length', 'Short',
             '-golden', '1' if golden else '0', '-goldenonly', '1' if golden else '0', '-seconds', str(seconds),
-            '-width', '640', '-height', '360', '-recordmatches', '1', '-botlab', lab]
+            '-width', '640', '-height', '360', '-recordmatches', '1', '-botlab', lab, '-botplanner', '1']
     with slots.hold('game', 6):
         started = time.time()
         proc = subprocess.Popen(args)

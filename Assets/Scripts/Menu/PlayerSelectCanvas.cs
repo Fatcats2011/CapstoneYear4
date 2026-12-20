@@ -46,21 +46,33 @@ public class PlayerSelectCanvas : SingletonMonobehaviour<PlayerSelectCanvas>
         rulesPrompt = RulesPrompt.Build(transform, Resources.Load<TMP_FontAsset>("Fonts & Materials/Bangers SDF"), 48, 34);
         RectTransform place = (RectTransform)rulesPrompt.transform;
         place.anchorMin = place.anchorMax = place.pivot = new Vector2(0.5f, 1f);
-        place.anchoredPosition = new Vector2(0, -160);
+        HangRulesPrompt();
+    }
+
+    const float RULES_PROMPT_GAP = 8f; // under TONIGHT'S SHIFT
+
+    // Right under the TONIGHT'S SHIFT card, however tall its stamps make it
+    void HangRulesPrompt()
+    {
+        RectTransform canvasRect = transform as RectTransform;
+        if (canvasRect != null)
+            ((RectTransform)rulesPrompt.transform).anchoredPosition = new Vector2(0f, -ModeLobbyCard.Reach * canvasRect.rect.height - RULES_PROMPT_GAP);
     }
 
     readonly LobbyWidth lobbyWidth = new LobbyWidth();
 
     void Update()
     {
-        // The lobby's quarters reach the screen's edges on an ultrawide (WideScreens makes its canvas wider than 1920)
+        // The lobby's quarters reach the screen's edges whatever its shape (WideScreens makes its canvas wider or taller than 1920 x 1080)
         RectTransform canvasRect = transform as RectTransform;
         if (canvasRect != null && canvasRect.rect.width > 0f)
-            lobbyWidth.Apply(transform, canvasRect.rect.width);
+            lobbyWidth.Apply(transform, canvasRect.rect.size);
 
         bool shown = !GameAuthority.IsOnline && !dispatchHidden;
         if (rulesPrompt != null && rulesPrompt.activeSelf != shown)
             rulesPrompt.SetActive(shown);
+        if (rulesPrompt != null && shown)
+            HangRulesPrompt();
     }
 
     public void BeginCountdown()

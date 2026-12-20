@@ -183,10 +183,22 @@ public class BotDriver : MonoBehaviour, IDriveInput
     public const string PLANNER_SWITCH = "-botplanner", STRENGTH_SWITCH = "-botstrength";
 
     /// <summary>
-    /// Whether bots drive by the look-ahead planner (BotPlanner); false: the old steering and pedal block. Kept until the
-    /// playtest accepts the planner. Set at start-up from -botplanner, default on
+    /// Whether bots drive by the look-ahead planner (BotPlanner): the Hard CPU drivers (MATCH RULES, HouseRules.HardBots).
+    /// False, the Normal ones: the older steering and pedal block, which brakes earlier, boosts less often and eases off
+    /// ahead of the best human (BotSkill). The bench and tests force one: -botplanner, or setting it
     /// </summary>
-    public static bool UsePlanner = PlannerSwitch(Environment.GetCommandLineArgs(), true);
+    public static bool UsePlanner
+    {
+        get => forcedPlanner ?? HouseRules.Playing.HardBots;
+        set => forcedPlanner = value;
+    }
+    static bool? forcedPlanner = PlannerSwitch(Environment.GetCommandLineArgs());
+
+    /// <summary>Tests: back to the match's own difficulty</summary>
+    internal static void FollowRules()
+    {
+        forcedPlanner = null;
+    }
 
     /// <summary>The planner's strength, 0 to 1 (BotPlanner.Plan): every bot drives at 1 in the game (bots never ease off);
     /// lower only for tests and the bench, from -botstrength</summary>
@@ -681,8 +693,9 @@ public class BotDriver : MonoBehaviour, IDriveInput
         // The planner's own horn boost stands in for it on its frames. (Saving the horn for strikes and shields was tried:
         // no gain; bench, 2026-12-17)
         bool cruise = false;
-        // In a game mode it keeps its personality's own spacing (a fleeing crown holder must not get easier to catch)
-        float boostEvery = ModeMatch.Current != null ? profile.BoostEvery : BotSkill.BoostEvery(profile.BoostEvery, DriveSkill);
+        // In a game mode a Hard bot keeps its personality's own spacing (a fleeing crown holder must not get easier to catch)
+        float boostEvery = ModeMatch.Current != null ? UsePlanner ? profile.BoostEvery : profile.BoostEvery * BotSkill.NORMAL_MODE_SPACING
+            : BotSkill.BoostEvery(profile.BoostEvery, DriveSkill);
         if (!planned && sinceBoost >= boostEvery && !driftHeld && !SavesHorn(position))
         {
             if (float.IsNaN(bendSpeed))
@@ -1287,11 +1300,11 @@ public class BotDriver : MonoBehaviour, IDriveInput
     }
 
     /// <summary>-botplanner's value: 0 turns the planner off, anything else on; the fallback without it</summary>
-    internal static bool PlannerSwitch(string[] args, bool fallback)
+    internal static bool? PlannerSwitch(string[] args)
     {
         string value = SwitchValue(args, PLANNER_SWITCH);
         if (value == null || !int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int on))
-            return fallback;
+            return null;
         return on != 0;
     }
 

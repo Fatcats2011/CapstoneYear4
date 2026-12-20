@@ -45,6 +45,7 @@ public class PlayerCameraResizer : MonoBehaviour
     [SerializeField] Camera iconCamera;
     [SerializeField] internal Camera playerCamera;
     [SerializeField] Camera menuUICamera;
+    RenderTexture lobbyPicture; // what the menu camera draws its canvas for in the lobby
 
     [Space(10)]
     [Header("Phase Camera")]
@@ -384,6 +385,11 @@ public class PlayerCameraResizer : MonoBehaviour
             playerCamera.enabled = false;
             menuUICamera.enabled = false;
 
+            // Its canvas takes its shape from this picture (the lobby's, 16:9): the pause menu ran off a 16:10 screen
+            if (menuUICamera.targetTexture != null)
+                lobbyPicture = menuUICamera.targetTexture;
+            menuUICamera.targetTexture = null;
+
             try
             {
                 playerCamera.GetUniversalAdditionalCameraData().cameraStack.RemoveAt(0);
@@ -399,6 +405,8 @@ public class PlayerCameraResizer : MonoBehaviour
             drivingUICamera.enabled = false;
             playerCamera.enabled = true;
             menuUICamera.enabled = true;
+            if (lobbyPicture != null)
+                menuUICamera.targetTexture = lobbyPicture;
 
             try
             {

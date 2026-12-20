@@ -208,6 +208,9 @@ public class ResultsMenu : SingletonMonobehaviour<ResultsMenu>
         {
             return;
         }
+        canQuit = false;
+        // A local match goes back to its lobby, everyone still in it, not the title screen (playtest, 2026-12-19)
+        MainMenu.OpenOnLobby = !GameAuthority.IsOnline;
         SceneFlow.Current.ReturnToMenu();
         ClearResultsView();
     }
@@ -242,10 +245,13 @@ public class ResultsMenu : SingletonMonobehaviour<ResultsMenu>
         canQuit = false;
         yield return new WaitForSeconds(2f);
         canQuit = true;
-        OpenVote();
+        if (GameAuthority.IsOnline)
+            OpenVote();
+        else
+            ResultsVoteView.BuildReturn(canvasElements.transform, displayText); // any player's A or B goes back (MenuInteractions)
     }
 
-    // Every player votes on a rematch: the old "press A to quit" stays hidden
+    // Online, every player votes on a rematch: the old "press A to quit" stays hidden
     private void OpenVote()
     {
         if (vote == null)

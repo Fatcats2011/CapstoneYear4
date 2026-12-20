@@ -285,6 +285,9 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
 
         int nextFillSlot = slot.Index + 1;
         slot.Company = companies[slot.Index];
+        // Offline every player starts a different ghost colour (playtest, 2026-12-19: all purple, nobody told apart)
+        if (!online)
+            playerInput.gameObject.GetComponent<PlayerUIHandler>().menuInteractions.StartLook(slot.Index);
 
         // Update tag of player
         switch (nextFillSlot)
@@ -425,20 +428,12 @@ public class PlayerInstantiate : SingletonMonobehaviour<PlayerInstantiate>
     }
 
     ///<summary>
-    /// Lays the views out again (the Split-screen option changed)
-    ///</summary>
-    public void RefreshCameraRects()
-    {
-        UpdatePlayerCameraRects();
-    }
-
-    ///<summary>
     /// Updates the camera rects on all players in scenes
     ///</summary>
     private void UpdatePlayerCameraRects()
     {
-        // Only players on this machine have a split-screen view, in the layout picked for two (SplitScreenLayout)
-        cameraRects = SplitScreenLayout.ForPlayers(roster.LocalCount);
+        // Only players on this machine have a split-screen view (SplitScreenLayout)
+        cameraRects = SplitScreenLayout.CalculateRects(roster.LocalCount);
 
         int cameraRectCounter = 0;
 

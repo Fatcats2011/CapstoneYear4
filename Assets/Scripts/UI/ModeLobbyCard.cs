@@ -14,14 +14,15 @@ public class ModeLobbyCard : MonoBehaviour
     internal const int SORTING_ORDER = 850; // over the lobbies, under MATCH RULES
     const float BELOW_TOP = 14f;
     const float STAMP_SIZE = 26f;
+    const int STAMPS_A_ROW = 4; // more start a new row: in one line they ran the width of the screen
     static readonly float[] STAMP_TILTS = { -3f, 2f, -1.5f, 3f, -2.5f, 1.5f, -2f, 2.5f };
 
     static ModeLobbyCard instance;
 
     Canvas canvas;
     TMP_Text heading, modeName;
-    RectTransform stamps;
-    readonly List<GameObject> shownStamps = new List<GameObject>();
+    RectTransform box, stamps;
+    readonly List<GameObject> shownRows = new List<GameObject>();
     readonly List<string> shownModifiers = new List<string>();
     int shownRules = int.MinValue;
     string shownLanguage;
@@ -40,7 +41,7 @@ public class ModeLobbyCard : MonoBehaviour
     {
         canvas = GameCard.Canvas(gameObject, SORTING_ORDER);
         canvas.enabled = false;
-        RectTransform box = GameCard.Box(transform, "Lobby Card", out RectTransform content);
+        box = GameCard.Box(transform, "Lobby Card", out RectTransform content);
         box.anchorMin = box.anchorMax = new Vector2(0.5f, 1f);
         box.pivot = new Vector2(0.5f, 1f);
         box.anchoredPosition = new Vector2(0f, -BELOW_TOP);
@@ -50,11 +51,30 @@ public class ModeLobbyCard : MonoBehaviour
 
         stamps = new GameObject("Stamps", typeof(RectTransform)).GetComponent<RectTransform>();
         stamps.SetParent(content, false);
-        HorizontalLayoutGroup row = stamps.gameObject.AddComponent<HorizontalLayoutGroup>();
-        row.spacing = 10f;
-        row.childAlignment = TextAnchor.MiddleCenter;
-        row.childControlWidth = row.childControlHeight = true;
-        row.childForceExpandWidth = row.childForceExpandHeight = false;
+        Fit(stamps.gameObject.AddComponent<VerticalLayoutGroup>(), 6f);
+    }
+
+    static void Fit(HorizontalOrVerticalLayoutGroup group, float spacing)
+    {
+        group.spacing = spacing;
+        group.childAlignment = TextAnchor.MiddleCenter;
+        group.childControlWidth = group.childControlHeight = true;
+        group.childForceExpandWidth = group.childForceExpandHeight = false;
+    }
+
+    /// <summary>
+    /// How far down the screen the card reaches, as a share of its height (0 while it's away). It grows with its stamps:
+    /// player select hangs the MATCH RULES prompt under it (playtest, 2026-12-19: the stamps covered it)
+    /// </summary>
+    public static float Reach
+    {
+        get
+        {
+            if (instance == null || !instance.canvas.enabled)
+                return 0f;
+            float height = ((RectTransform)instance.transform).rect.height;
+            return height <= 0f ? 0f : (BELOW_TOP + instance.box.rect.height) / height;
+        }
     }
 
     // The rules everyone in this lobby will play: the host's
@@ -89,23 +109,35 @@ public class ModeLobbyCard : MonoBehaviour
 
     void ShowStamps(List<string> modifiers)
     {
-        foreach (GameObject stamp in shownStamps)
-            Destroy(stamp);
-        shownStamps.Clear();
+        foreach (GameObject row in shownRows)
+        {
+            row.SetActive(false); // destroyed at the frame's end: out of the layout now
+            Destroy(row);
+        }
+        shownRows.Clear();
         shownModifiers.Clear();
         shownModifiers.AddRange(modifiers);
         stamps.gameObject.SetActive(modifiers.Count > 0);
         for (int i = 0; i < modifiers.Count; i++)
-            shownStamps.Add(Stamp(modifiers[i], STAMP_TILTS[i % STAMP_TILTS.Length]));
+        {
+            if (i % STAMPS_A_ROW == 0)
+            {
+                GameObject row = new GameObject("Row", typeof(RectTransform));
+                row.transform.SetParent(stamps, false);
+                Fit(row.AddComponent<HorizontalLayoutGroup>(), 10f);
+                shownRows.Add(row);
+            }
+            Stamp(shownRows[shownRows.Count - 1].transform, modifiers[i], STAMP_TILTS[i % STAMP_TILTS.Length]);
+        }
     }
 
     /// <summary>The modifiers stamped on the card now (tests)</summary>
     internal IReadOnlyList<string> Stamped => shownModifiers;
 
-    GameObject Stamp(string words, float tilt)
+    static void Stamp(Transform row, string words, float tilt)
     {
         Image back = new GameObject("Stamp " + words, typeof(RectTransform)).AddComponent<Image>();
-        back.rectTransform.SetParent(stamps, false);
+        back.rectTransform.SetParent(row, false);
         back.sprite = GameCard.Rounded();
         back.type = Image.Type.Sliced;
         back.pixelsPerUnitMultiplier = 3f;
@@ -117,6 +149,5 @@ public class ModeLobbyCard : MonoBehaviour
         pad.childControlWidth = pad.childControlHeight = true;
         pad.childForceExpandWidth = pad.childForceExpandHeight = false;
         GameCard.Words(back.rectTransform, "Words", STAMP_SIZE, GameCard.FRAME).text = words;
-        return back.gameObject;
     }
 }

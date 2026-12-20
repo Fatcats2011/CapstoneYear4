@@ -122471,7 +122471,7 @@ MonoBehaviour:
   cooldownTime: 4
   postGameLinger: 2.5
   goldIncrementValue: 5
-  goldValueTimer: 2.5
+  goldValueTimer: 1.25
   normalOrders:
   - {fileID: 1039809852}
   - {fileID: 828574814}

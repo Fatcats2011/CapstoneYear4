@@ -1,5 +1,5 @@
 /// <summary>A row of MATCH RULES</summary>
-public enum Rule { Speed, Gravity, Bounce, Waves, WaveLength, RoundTimer, Steals, GoldenOrder, Bots, Tutorial }
+public enum Rule { Speed, Gravity, Bounce, Waves, WaveLength, RoundTimer, Steals, GoldenOrder, Bots, Difficulty, Tutorial }
 
 /// <summary>How a mode treats a rule: shown, hidden (off / not used), or locked on (the mode needs it)</summary>
 public enum RuleShow { Shown, Hidden, LockedOn }
@@ -18,6 +18,7 @@ public static class ModeRules
             case Rule.Gravity:
             case Rule.Bounce:
             case Rule.Bots:
+            case Rule.Difficulty: // the panel hides it while bots are off
                 return RuleShow.Shown;
             case Rule.Waves:
             case Rule.WaveLength:

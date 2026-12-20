@@ -1387,7 +1387,7 @@ MonoBehaviour:
   m_AtlasTextures:
   - {fileID: -6048617116571581019}
   m_AtlasTextureIndex: 0
-  m_IsMultiAtlasTexturesEnabled: 0
+  m_IsMultiAtlasTexturesEnabled: 1
   m_ClearDynamicDataOnBuild: 0
   m_UsedGlyphRects:
   - m_X: 0

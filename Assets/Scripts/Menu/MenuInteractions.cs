@@ -40,7 +40,15 @@ public class MenuInteractions : MonoBehaviour
 
     private SoundPool soundPool;
 
-    // Dispatch (online player select): X opens the customization sliders. Offline it does nothing
+    // Dispatch (online player select): X opens the customization sliders. Offline it spells the player's name (NameRow)
+    NameRow nameRow;
+
+    /// <summary>Local player select's name row (built the first time player select opens offline); null before</summary>
+    internal NameRow Names => nameRow;
+
+    // Whether this player is spelling their name: the lobby's other presses wait
+    bool Spelling => nameRow != null && nameRow.Editing;
+
     private readonly DispatchMenu dispatchMenu = new DispatchMenu();
 
     // F / LB's FIND PLAYERS acts only once held for HoldRule.FIND_HOLD (playtest, 2026-12-12): a tap shows the ring and
@@ -91,7 +99,7 @@ public class MenuInteractions : MonoBehaviour
     {
         if (curentMenuType != MenuType.PlayerSelect)
             Unspin();
-        if (curentMenuType != MenuType.PlayerSelect || ballDriving == null || playerInput == null || RulesPanel.Showing != null)
+        if (curentMenuType != MenuType.PlayerSelect || ballDriving == null || playerInput == null || RulesPanel.Showing != null || Spelling)
             return;
 
         float x = 0f;
@@ -373,6 +381,11 @@ public class MenuInteractions : MonoBehaviour
     {
 
         RefreshDispatchSliders();
+        if (!GameAuthority.IsOnline && customizationSelector != null && ballDriving != null)
+        {
+            if (nameRow == null)
+                nameRow = NameRow.Build(customizationSelector.transform, playerInput, () => Mathf.Max(0, ballDriving.playerIndex - 1));
+        }
 
         uiHandler.SouthFaceEvent.AddListener(PlayerReadyButton);
         uiHandler.SouthReleaseEvent.AddListener(ReadyRelease);
@@ -459,7 +472,10 @@ public class MenuInteractions : MonoBehaviour
         if (RulesTake(null))
             return;
         if (!GameAuthority.IsOnline)
+        {
+            SpellName();
             return;
+        }
         DispatchBoard.Pressed(DispatchBoard.CUSTOMIZE_PROMPT);
 
         DispatchAction action = dispatchMenu.Press(DispatchButton.West, readiedUp, Searching(), InQueue(), Voted, StartPassed());
@@ -472,6 +488,35 @@ public class MenuInteractions : MonoBehaviour
         else
             ShowOffIfRestyled();
         PlayDispatchSound(action == DispatchAction.OpenSliders);
+    }
+
+    ///<summary>
+    /// A player joining Local Play starts in their number's ghost colour (CustomizationSelector.StartColour), so no two
+    /// start alike
+    ///</summary>
+    internal void StartLook(int seat)
+    {
+        if (customizationSelector != null)
+            customizationSelector.StartColour(seat);
+    }
+
+    ///<summary>
+    /// Local X: starts spelling the name, or finishes it on a pad (on a keyboard Q is a letter: Enter finishes). Not once
+    /// clocked in
+    ///</summary>
+    private void SpellName()
+    {
+        if (nameRow == null || Switching())
+            return;
+        if (nameRow.Editing)
+        {
+            if (!nameRow.Typed)
+                nameRow.Finish();
+            return;
+        }
+        if (readiedUp)
+            return;
+        nameRow.Begin(playerInput != null ? playerInput.GetDevice<Keyboard>() : null);
     }
 
     ///<summary>
@@ -491,7 +536,7 @@ public class MenuInteractions : MonoBehaviour
     ///</summary>
     private void FindMatchButton(bool button)
     {
-        if (RulesTake(null))
+        if (Spelling || RulesTake(null))
             return;
         if (!GameAuthority.IsOnline)
             return;
@@ -537,6 +582,11 @@ public class MenuInteractions : MonoBehaviour
     ///</summary>
     private void PlayerReadyButton(bool button)
     {
+        if (Spelling)
+        {
+            nameRow.Finish(); // A finishes spelling, and readies on the next press
+            return;
+        }
         if (RulesTake(CloseRules))
             return;
         if (Switching() || GettingOnline())
@@ -619,6 +669,14 @@ public class MenuInteractions : MonoBehaviour
     ///</summary>
     private void PlayerUnreadyDespawnButton(bool button)
     {
+        if (Spelling)
+        {
+            if (nameRow.Typed)
+                nameRow.Delete(); // Backspace
+            else
+                nameRow.Finish();
+            return;
+        }
         if (RulesTake(CloseRules))
             return;
         OnlinePlay play = OnlinePlay.Instance;
@@ -682,6 +740,12 @@ public class MenuInteractions : MonoBehaviour
 
     private void CustomizationScrollDownButton(bool button)
     {
+        if (Spelling)
+        {
+            if (!nameRow.Typed) // a keyboard's W A S D are letters then
+                nameRow.Change(-1);
+            return;
+        }
         if (RulesTake(RulesDown))
             return;
         if (DispatchScrolls())
@@ -690,6 +754,12 @@ public class MenuInteractions : MonoBehaviour
 
     private void CustomizationScrollUpButton(bool button)
     {
+        if (Spelling)
+        {
+            if (!nameRow.Typed) // a keyboard's W A S D are letters then
+                nameRow.Change(1);
+            return;
+        }
         if (RulesTake(RulesUp))
             return;
         if (DispatchScrolls())
@@ -698,6 +768,12 @@ public class MenuInteractions : MonoBehaviour
 
     private void CustomizationScrollRightButton(bool button)
     {
+        if (Spelling)
+        {
+            if (!nameRow.Typed) // a keyboard's W A S D are letters then
+                nameRow.Move(1);
+            return;
+        }
         if (RulesTake(RulesRight))
             return;
         if (DispatchScrolls())
@@ -706,6 +782,12 @@ public class MenuInteractions : MonoBehaviour
 
     private void CustomizationScrollLeftButton(bool button)
     {
+        if (Spelling)
+        {
+            if (!nameRow.Typed) // a keyboard's W A S D are letters then
+                nameRow.Move(-1);
+            return;
+        }
         if (RulesTake(RulesLeft))
             return;
         if (DispatchScrolls())
@@ -776,6 +858,11 @@ public class MenuInteractions : MonoBehaviour
     ///</summary>
     private void ToggleRules(bool button)
     {
+        if (Spelling)
+        {
+            nameRow.Finish();
+            return;
+        }
         if (!hostPlayer || !GameAuthority.IsAuthority || curentMenuType != MenuType.PlayerSelect)
             return;
         // On a keyboard M opens it. Escape (the same action, the pause key) only closes it
@@ -817,7 +904,7 @@ public class MenuInteractions : MonoBehaviour
     ///</summary>
     private void PlayOnline(bool button)
     {
-        if (RulesTake(null))
+        if (Spelling || RulesTake(null))
             return;
         if (GameAuthority.IsOnline)
             DispatchBoard.Pressed(DispatchBoard.INVITE_PROMPT);
@@ -1094,10 +1181,23 @@ public class MenuInteractions : MonoBehaviour
     {
         ResultsVote vote = ResultsVote.Current;
         if (vote == null)
+        {
+            BackToLocalLobby();
             return;
+        }
 
         vote.Press(ballDriving.playerIndex - 1, true);
         soundPool.PlayEnterUI();
+    }
+
+    // A local match's results have no vote: any player's A or B takes everyone back to the lobby, once the scores have been up
+    // a moment (ResultsMenu.ConfirmMenu)
+    private void BackToLocalLobby()
+    {
+        if (GameAuthority.IsOnline || ResultsMenu.Instance == null || !ResultsMenu.Instance.canQuit)
+            return;
+        soundPool.PlayEnterUI();
+        ResultsMenu.Instance.ConfirmMenu();
     }
 
     ///<summary>
@@ -1107,7 +1207,10 @@ public class MenuInteractions : MonoBehaviour
     {
         ResultsVote vote = ResultsVote.Current;
         if (vote == null)
+        {
+            BackToLocalLobby();
             return;
+        }
 
         vote.Press(ballDriving.playerIndex - 1, false);
         soundPool.PlayBackUI();

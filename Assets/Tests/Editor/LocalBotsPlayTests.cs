@@ -99,7 +99,7 @@ namespace DoA.Tests
 
             // Split-screen is the people's: the one player keeps the whole screen
             Camera view = PlayerInstantiate.Instance.Roster[0].Input.camera;
-            Assert.AreEqual(SplitScreenLayout.ForPlayers(1)[0], view.rect, "one view, the whole screen");
+            Assert.AreEqual(SplitScreenLayout.CalculateRects(1)[0], view.rect, "one view, the whole screen");
 
             // Nobody starts on anybody's head (playtest, 2026-12-11): every scooter apart
             for (int a = 0; a < Constants.MAX_PLAYERS; a++)
@@ -116,12 +116,16 @@ namespace DoA.Tests
             AssertThreeBots("the rematch");
 
             // Back to the menus: the CPU drivers go, and their seats are free
+            // (as a local match's results go: straight to the lobby, not the title screen)
+            MainMenu.OpenOnLobby = true;
             SceneFlow.Current.ReturnToMenu();
             float deadline = Time.realtimeSinceStartup + 60;
             while (!LobbyRules.InTheMenus(State()) && Time.realtimeSinceStartup < deadline)
                 yield return null;
             yield return Wait(1f);
-            Assert.IsTrue(LobbyRules.InTheMenus(State()), "back in the menus");
+            Assert.AreEqual(GameState.PlayerSelect, State(), "back in the lobby");
+            Assert.IsTrue(MainMenu.Instance.PlayerSelectCanvas.enabled, "which shows");
+            Assert.IsFalse(MainMenu.OpenOnLobby, "this once");
             Assert.AreEqual(0, PlayerInstantiate.Instance.BotCount, "the CPU drivers left");
             Assert.AreEqual(1, PlayerInstantiate.Instance.PlayerCount, "the player stays");
             Assert.IsNull(PlayerInstantiate.Instance.Roster[1], "seat 2 is empty again");

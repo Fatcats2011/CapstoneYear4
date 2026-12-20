@@ -18,6 +18,7 @@ namespace DoA.Tests
         public void TearDown()
         {
             SceneFlow.Current = null;
+            MainMenu.OpenOnLobby = false;
             ScoreManager.instance = null;
             PlayerInstantiate.instance = null;
             objects.DestroyAll();
@@ -76,6 +77,9 @@ namespace DoA.Tests
 
             Assert.AreEqual(0, animator.GetInteger(END_STATUS), "the scooter's results animation is back to racing");
             Assert.AreEqual(1, flow.MenuReturns, "back to the menu");
+            Assert.IsTrue(MainMenu.OpenOnLobby, "a local match goes back to its lobby");
+            results.ConfirmMenu();
+            Assert.AreEqual(1, flow.MenuReturns, "a second press does nothing");
         }
     }
 }

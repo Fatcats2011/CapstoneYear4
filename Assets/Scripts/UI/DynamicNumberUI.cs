@@ -167,8 +167,44 @@ public class DynamicNumberUI : MonoBehaviour
             overtimeLabel.text = Loc.Get("hud.overtime");
     }
 
+    // The clock (and the golden order's value, which takes its corner) sits in its view's outer top corner: the right for
+    // a view on the right of the screen. In four-player split-screen players 2 and 4 had theirs by the middle of the
+    // screen, under the scoreboard (playtest, 2026-12-18)
+    internal static bool OnTheRight(Rect view)
+    {
+        return view.x >= 0.5f;
+    }
+
+    const float CLOCK_FROM_RIGHT = 216f; // each as far in from its edge on the right as it is on the left
+    const float VALUE_FROM_RIGHT = 32f;
+    Canvas hud;
+    Vector2? clockLeft, valueLeft; // where the prefab has them
+    bool? shownOnTheRight;
+
+    void PlaceClock()
+    {
+        if (hud == null)
+            hud = waveTimerDynamic.GetComponentInParent<Canvas>(true);
+        Camera view = hud != null ? hud.rootCanvas.worldCamera : null;
+        bool right = view != null && OnTheRight(view.rect);
+        if (shownOnTheRight == right)
+            return;
+        shownOnTheRight = right;
+        PutInCorner((RectTransform)waveTimerDynamic.transform, right, CLOCK_FROM_RIGHT, ref clockLeft);
+        PutInCorner((RectTransform)finalOrderNumber.transform, right, VALUE_FROM_RIGHT, ref valueLeft);
+    }
+
+    static void PutInCorner(RectTransform part, bool right, float fromRight, ref Vector2? left)
+    {
+        if (!left.HasValue)
+            left = part.anchoredPosition;
+        part.anchorMin = part.anchorMax = new Vector2(right ? 1f : 0f, 1f);
+        part.anchoredPosition = right ? new Vector2(-fromRight, left.Value.y) : left.Value;
+    }
+
     private void Update()
     {
+        PlaceClock();
         ShowOvertime(OrderManager.Instance != null && OrderManager.Instance.GameStarted && !OrderManager.Instance.FinalOrderActive
             && ModeMatch.Current != null && ModeMatch.Current.Overtime);
 

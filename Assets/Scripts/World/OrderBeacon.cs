@@ -48,6 +48,14 @@ public class OrderBeacon : MonoBehaviour
 
     internal bool canInteract;
 
+    private DropoffPin pin; // over the drop-off, for its carrier
+
+    /// <summary>The pin over the drop-off (null until a player here has carried this package); tests</summary>
+    internal DropoffPin Pin { get { return pin; } }
+
+    /// <summary>The colour of this package's tier: its flame's at the pickup (at the drop-off the flame is the drop-off's blue)</summary>
+    internal Color PackageColour { get; private set; } = Color.white;
+
     [SerializeField] private Transform flameChecker;
 
     /// <summary>
@@ -88,6 +96,8 @@ public class OrderBeacon : MonoBehaviour
                 break;
         }
 
+        PackageColour = dissolveRend.material.color;
+        HidePin();
         cachedMain = beaconFX.GetVector4("MainColor");
         cachedSub = beaconFX.GetVector4("SubColor");
         beaconFX.gameObject.layer = 28;
@@ -112,6 +122,8 @@ public class OrderBeacon : MonoBehaviour
         isPickup = false;
         beaconFX.SetVector4("MainColor", mainColors[4]);
         beaconFX.SetVector4("SubColor", subColors[4]);
+        Color blue = DropoffSubColor;
+        dissolveRend.material.color = new Color(blue.r, blue.g, blue.b, 1f);
 
         compassMarker.RemoveCompassUIFromAllPlayers();
 
@@ -127,6 +139,7 @@ public class OrderBeacon : MonoBehaviour
         // NOTE: if camera layers change it'll fuck with beacon rendering
         beaconFX.gameObject.layer = order.PlayerHolding.transform.parent.GetComponentInChildren<SphereCollider>().gameObject.layer + 7;
         beaconFX.gameObject.SetActive(true);
+        pin = DropoffPin.Show(pin, order.PlayerHolding, order.Icon, dropoff.position, beaconFX.gameObject.layer);
 
         CheckFlamePosition();
     }
@@ -142,6 +155,8 @@ public class OrderBeacon : MonoBehaviour
         order.compassMarker.InitalizeCompassUIOnAllPlayers();
         beaconFX.SetVector4("MainColor", cachedMain);
         beaconFX.SetVector4("SubColor", cachedSub);
+        dissolveRend.material.color = PackageColour;
+        HidePin();
 
         customer.transform.parent = OrderManager.Instance.transform;
         this.transform.position = order.transform.position;
@@ -153,6 +168,18 @@ public class OrderBeacon : MonoBehaviour
         beaconFX.gameObject.SetActive(true);
 
         CheckFlamePosition();
+    }
+
+    private void HidePin()
+    {
+        if (pin != null)
+            pin.Hide();
+    }
+
+    private void OnDestroy()
+    {
+        if (pin != null)
+            Destroy(pin.gameObject);
     }
 
     private void CheckFlamePosition()
@@ -181,6 +208,8 @@ public class OrderBeacon : MonoBehaviour
         canInteract = status;
         dissolveRend.enabled = status;
         beaconFX.enabled = status;
+        if (!status)
+            HidePin(); // delivered, dropped or stolen
     }
 
     /// <summary>

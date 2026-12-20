@@ -56,6 +56,19 @@ public static class AccentRules
         return true;
     }
 
+    /// <summary>A character no mark can make, in letters every font has: capital sharp s, Turkish dotless ı, … and —. Null for the rest</summary>
+    internal static string Plain(char c)
+    {
+        switch (c)
+        {
+            case 'ẞ': return "SS";
+            case 'ı': return "I";
+            case '…': return "...";
+            case '—': return "-";
+            default: return null;
+        }
+    }
+
     /// <summary>
     /// Text with every character the font lacks that the overlay draws replaced by its base letter, and capital sharp s
     /// by SS. Text that needs nothing comes back as it was (the same string)
@@ -69,10 +82,8 @@ public static class AccentRules
         {
             char c = text[i];
             string with = null;
-            if (c == 'ẞ' && !fontHas(c))
-                with = "SS";
-            else if (c == 'ı' && !fontHas(c))
-                with = "I";
+            if (Plain(c) != null && !fontHas(c))
+                with = Plain(c);
             else if (TryGet(c, out Accented accented) && !fontHas(c))
                 with = accented.Base.ToString();
 

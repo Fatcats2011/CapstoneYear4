@@ -43,6 +43,8 @@ Steps: `EDITOR-TODO.md` sections 16 to 16l (about five hours).
 - [ ] Four real controllers, including a DualSense and a Switch Pro, with Steam Input on and off.
 - [ ] Keyboard and display settings in a build (section 7).
 - [ ] Tuning notes sent to Claude and fixed.
+- [ ] CPU difficulty, Normal and Hard (playtest 2026-12-18: testers scored about half what bots did). A "CPU Drivers" row in Match Rules: Hard is today's bots; Normal is the default and easier (idea: the older driver, fewer boosts, in every mode). Needs strings in every language, GDD and TDD, and a Normal-against-Hard bot race.
+- [ ] Remove the temporary playtest logger (`Assets/Scripts/Temp/PlaytestLog`) when playtesting is done.
 
 ## 4. Performance
 

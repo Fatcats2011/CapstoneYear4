@@ -6,7 +6,8 @@ using UnityEngine.UI;
 /// <summary>
 /// The live scoreboard on the middle of the screen's left edge, through the match (playtest, 2026-11-02; it replaces
 /// each player's own score and placement HUD). One row per player, stacked by money: rows slide up and down as the
-/// money changes, and first place is drawn bigger. Each row: the player's picture (their Steam picture: one per machine,
+/// money changes, and first place is drawn bigger. In local split-screen the rows keep their places, each by its
+/// player's view, and only the leader's size changes (PinnedSpots). Each row: the player's picture (their Steam picture: one per machine,
 /// on that machine's first player. Anyone else, bots included, gets their own ghost in its colour and hat:
 /// GhostPortrait) with a small crown on it if they won the match this one is a rematch of (RematchCrown), their name,
 /// their money, and the packages they hold (a stolen one, worth more, burns purple and wears its "×2"). Built
@@ -61,8 +62,20 @@ public class Scoreboard : MonoBehaviour
     /// <summary>Each row's width: picture, name, money, two packages, and the slanted end</summary>
     internal const float ROW_WIDTH = ROW_HEIGHT + PAD + NAME_WIDTH + MONEY_WIDTH + PACKAGE_SPACING + PACKAGE + 2 * PAD + TIP;
 
-    /// <summary>A compact row's width: picture, money and two packages, with no name and no slanted tip</summary>
-    internal const float COMPACT_ROW_WIDTH = ROW_HEIGHT + PAD + MONEY_WIDTH + PACKAGE_SPACING + PACKAGE + 2 * PAD;
+    /// <summary>A compact row's width: picture, a short name, money and two packages, and no slanted tip</summary>
+    internal const float COMPACT_ROW_WIDTH = ROW_HEIGHT + PAD + COMPACT_NAME_WIDTH + MONEY_WIDTH + PACKAGE_SPACING + PACKAGE + 2 * PAD;
+
+    /// <summary>A compact row's name: five letters (LocalNames.MAX); a longer name shrinks to fit</summary>
+    internal const float COMPACT_NAME_WIDTH = 84f;
+
+    /// <summary>
+    /// The name a compact row shows: "P2" for a player with no name of their own (their "Player 2" is too long for it),
+    /// else the name
+    /// </summary>
+    internal static string CompactName(string name, int seat)
+    {
+        return name == PlayerNames.Fallback(seat) ? LocalNames.Short(seat) : name;
+    }
 
     /// <summary>How far apart the cells of a strip or a grid sit</summary>
     internal const float CELL_GAP = ROW_GAP;
@@ -81,8 +94,9 @@ public class Scoreboard : MonoBehaviour
     RectTransform board;
     readonly List<Row> rows = new List<Row>();
     Transform portraits; // the ghost copies the portraits are taken of, far from the city
+    int leadingSeat = -1; // the seat whose row is drawn bigger
     int leader = -1;     // the seat the board last saw leading
-    BoardLayout shownLayout = LayoutFor(1, SplitLayout.Boxed); // the layout the rows were built for
+    BoardLayout shownLayout = LayoutFor(1); // the layout the rows were built for
 
     /// <summary>The seat the board last saw leading: -1 for none (tests)</summary>
     internal int Leader => leader;
@@ -211,7 +225,7 @@ public class Scoreboard : MonoBehaviour
     /// <summary>The states the board shows in: the match's driving</summary>
     internal static bool ShowsIn(GameState state)
     {
-        return state == GameState.Tutorial || state == GameState.Begin || state == GameState.MainLoop || state == GameState.FinalPackage;
+        return state == GameState.Begin || state == GameState.MainLoop || state == GameState.FinalPackage;
     }
 
     /// <summary>
@@ -266,23 +280,15 @@ public class Scoreboard : MonoBehaviour
     }
 
     /// <summary>
-    /// The board's layout for this many local players: the one-player board for none or one, and for two, whichever
-    /// way the screen is split. Three and four always get quarters
+    /// The board's layout for this many local players: the one-player board for none or one, a strip along the seam
+    /// for two, the empty quarter for three, and the middle of the quarters for four
     /// </summary>
-    internal static BoardLayout LayoutFor(int localPlayers, SplitLayout twoPlayers)
+    internal static BoardLayout LayoutFor(int localPlayers)
     {
         switch (localPlayers)
         {
             case 2:
-                switch (twoPlayers)
-                {
-                    case SplitLayout.SideBySide:
-                        return new BoardLayout { Anchor = new Vector2(0.5f, 0.5f), LeftEdge = false, Shape = BoardShape.Column, Compact = true };
-                    case SplitLayout.Stacked:
-                        return new BoardLayout { Anchor = new Vector2(0.5f, 0.5f), LeftEdge = false, Shape = BoardShape.Strip, Compact = true };
-                    default:
-                        return new BoardLayout { Anchor = new Vector2(0.125f, 0.5f), LeftEdge = false, Shape = BoardShape.Column, Compact = false };
-                }
+                return new BoardLayout { Anchor = new Vector2(0.5f, 0.5f), LeftEdge = false, Shape = BoardShape.Strip, Compact = true };
             case 3:
                 return new BoardLayout { Anchor = new Vector2(0.125f, 0.25f), LeftEdge = false, Shape = BoardShape.Column, Compact = false };
             case 4:
@@ -351,6 +357,56 @@ public class Scoreboard : MonoBehaviour
     }
 
     /// <summary>
+    /// Whether rows keep their places instead of sorting by money: in local split-screen each score belongs to a part of
+    /// the screen (playtest, 2026-12-19). Alone or online the board still ranks
+    /// </summary>
+    internal static bool Pins(BoardLayout layout, bool online)
+    {
+        return !layout.LeftEdge && !online;
+    }
+
+    /// <summary>The order rows are pinned in: this machine's players in the order of their views, then the CPU drivers</summary>
+    internal static List<int> PinnedOrder(IEnumerable<int> localSeats, IEnumerable<int> seats)
+    {
+        List<int> order = new List<int>(localSeats);
+        foreach (int seat in seats)
+        {
+            if (!order.Contains(seat))
+                order.Add(seat);
+        }
+        return order;
+    }
+
+    /// <summary>
+    /// Each pinned row's top-left, in board space, for the place in PinnedOrder. Four players: each score in its own
+    /// view's corner. Two, one view above the other: the top player's score above the seam and the bottom player's below
+    /// it, left of the compass, with CPU drivers the same way right of it. Three: a column in the empty quarter. The
+    /// leader's row is FIRST_SCALE bigger, growing away from the middle so nothing else moves (-1: nobody leads)
+    /// </summary>
+    internal static Vector2[] PinnedSpots(BoardLayout layout, int count, float stripGap, int leading)
+    {
+        Vector2[] spots = new Vector2[count];
+        float width = layout.Compact ? COMPACT_ROW_WIDTH : ROW_WIDTH;
+        float slot = ROW_HEIGHT * FIRST_SCALE; // a column leaves every row the leader's room
+        for (int i = 0; i < count; i++)
+        {
+            float scale = i == leading ? FIRST_SCALE : 1f;
+            if (layout.Shape == BoardShape.Column)
+            {
+                float middle = ((count - 1) / 2f - i) * (slot + ROW_GAP);
+                spots[i] = new Vector2(-width * scale / 2f, middle + ROW_HEIGHT * scale / 2f);
+                continue;
+            }
+            bool strip = layout.Shape == BoardShape.Strip;
+            bool right = (strip ? i / 2 : i % 2) == 1;
+            bool below = (strip ? i % 2 : i / 2) == 1;
+            float side = strip ? stripGap / 2f : CELL_GAP / 2f;
+            spots[i] = new Vector2(right ? side : -side - width * scale, below ? -CELL_GAP / 2f : CELL_GAP / 2f + ROW_HEIGHT * scale);
+        }
+        return spots;
+    }
+
+    /// <summary>
     /// The board's scale for a layout, text size and canvas width (reference units). The one-player board grows with
     /// the text size. A board in a quarter's empty bar grows with it only as far as first place's full row still fits
     /// the bar (a quarter of the canvas, less LEFT each side). A board in the middle of the screen never grows past its
@@ -411,7 +467,7 @@ public class Scoreboard : MonoBehaviour
 
     /// <summary>
     /// Whether the board's rows must be built again: the layout they were built for is not the one wanted now (a local
-    /// player joined or left, or the two-player split changed)
+    /// player joined or left)
     /// </summary>
     internal static bool Relays(BoardLayout shown, BoardLayout now)
     {
@@ -496,7 +552,7 @@ public class Scoreboard : MonoBehaviour
         }
 
         // Where the board sits and how its rows are laid out follow the local players' split of the screen
-        BoardLayout layout = LayoutFor(players.Roster.LocalCount, SplitScreenLayout.TwoPlayers);
+        BoardLayout layout = LayoutFor(players.Roster.LocalCount);
         if (Relays(shownLayout, layout))
         {
             Clear();
@@ -513,7 +569,8 @@ public class Scoreboard : MonoBehaviour
             KeepRowsFor(players.Roster, layout, StripGap(boardScale));
         // Not over a cutscene: the opening one plays with the game already in MainLoop under it (SpawnManager)
         canvas.enabled = showing && rows.Count > 0 && !CameraBudget.CoveredNow()
-            && !UnderCountdown(layout, Time.time, PlayerInstantiate.DrivingFrom);
+            && !UnderCountdown(layout, Time.time, PlayerInstantiate.DrivingFrom)
+            && Time.timeScale > 0f; // paused: player 1's menu has its A SELECT there (playtest, 2026-12-19)
         if (!canvas.enabled)
             return;
 
@@ -532,6 +589,23 @@ public class Scoreboard : MonoBehaviour
         int flame = Mathf.FloorToInt(clock * FLAME_FPS);
         WatchLead(ranked, MoneyIn, HouseRules.Playing.Mode);
 
+        bool pinned = Pins(layout, OnlineGame.Playing != null);
+        if (pinned)
+        {
+            List<int> locals = new List<int>();
+            foreach (PlayerSlot slot in players.Roster.LocalPlayers)
+                locals.Add(slot.Index);
+            List<int> places = PinnedOrder(locals, seats);
+            int leading = ranked.Count > 0 && MoneyIn(ranked[0]) > 0 ? ranked[0] : -1; // nobody leads at $0
+            spots = PinnedSpots(layout, places.Count, StripGap(boardScale), places.IndexOf(leading));
+            ranked = places;
+            leadingSeat = leading;
+        }
+        else
+        {
+            leadingSeat = ranked.Count > 0 ? ranked[0] : -1;
+        }
+
         foreach (Row row in rows)
         {
             int rank = ranked.IndexOf(row.Seat);
@@ -539,7 +613,9 @@ public class Scoreboard : MonoBehaviour
             bool steam = FirstWithId(row.Seat, id, ids);
             row.Show(NameIn(row.Seat, players.Roster, steam), MoneyIn(row.Seat), OrderSync.HandlerIn(row.Seat),
                 steam ? SteamAvatars.Get(id) : null, flame, clock);
-            row.MoveTowards(spots[rank], rank == 0 ? FIRST_SCALE : 1f, step);
+            // A pinned row is in its place from the first frame: it never slides across the screen
+            row.MoveTowards(spots[rank], row.Seat == leadingSeat ? FIRST_SCALE : 1f, pinned && !row.Placed ? 1f : step);
+            row.Placed = true;
         }
     }
 
@@ -636,6 +712,9 @@ public class Scoreboard : MonoBehaviour
                 return PlayerNames.Shown(online.Name, seat);
             return PlayerNames.Fallback(seat);
         }
+        // A local player's own name (spelled in player select: LocalNames) comes first
+        if (OnlineGame.Playing == null && roster[seat] != null && !roster[seat].IsBot && LocalNames.Get(seat).Length > 0)
+            return LocalNames.Get(seat);
         // A local CPU driver's name fits its personality, as online (LocalBots)
         string bot = OnlineGame.Playing == null ? LocalBots.NameOf(seat) : null;
         if (bot != null && roster[seat] != null && roster[seat].IsBot)
@@ -692,9 +771,12 @@ public class Scoreboard : MonoBehaviour
     {
         public readonly int Seat;
         public readonly GameObject Player;
+        /// <summary>Whether it has been put in its place once</summary>
+        public bool Placed;
         readonly RectTransform rect;
         readonly RawImage picture;
-        readonly TMP_Text nameText;   // null on a compact row, which shows no name
+        readonly TMP_Text nameText;
+        readonly bool compact;        // a compact row shows a short name
         readonly TMP_Text moneyText;
         readonly Image[] icons = new Image[2];
         readonly Image[] flames = new Image[2];
@@ -771,6 +853,17 @@ public class Scoreboard : MonoBehaviour
                 nameText = Label(rect, "Name", x, NAME_WIDTH, 28f, FontStyles.Bold);
                 x += NAME_WIDTH;
             }
+            else
+            {
+                // Players on one screen told apart by name too (playtest, 2026-12-19): a short one, a long one shrinks
+                nameText = Label(rect, "Name", x, COMPACT_NAME_WIDTH, 24f, FontStyles.Bold);
+                nameText.enableWordWrapping = false;
+                nameText.enableAutoSizing = true;
+                nameText.fontSizeMin = 12f;
+                nameText.fontSizeMax = 24f;
+                x += COMPACT_NAME_WIDTH;
+            }
+            this.compact = compact;
             moneyText = Label(rect, "Money", x, MONEY_WIDTH, 30f, FontStyles.Normal);
             moneyText.color = GameCard.GOLD;
             // The "+$" of a recent gain: small, in the top of the money column, over the number, so the row doesn't grow
@@ -822,7 +915,7 @@ public class Scoreboard : MonoBehaviour
             if (nameText != null && name != shownName)
             {
                 shownName = name;
-                nameText.text = name;
+                nameText.text = compact ? CompactName(name, Seat) : name;
             }
             // A row can come up a moment before the match's rules do: the mode counts as well as the money
             GameMode mode = HouseRules.Playing.Mode;

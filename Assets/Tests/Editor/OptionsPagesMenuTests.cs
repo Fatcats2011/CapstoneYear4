@@ -36,7 +36,6 @@ namespace DoA.Tests
                 yield return new ExitPlayMode();
             EditorSceneManager.playModeStartScene = null;
             Comfort.ReduceMotion = false;
-            SplitScreenLayout.TwoPlayers = SplitLayout.Boxed;
             GlyphRules.Mode = PromptMode.Auto;
             PlayerNames.Floating = true;
             PauseOnFocusLoss.Enabled = false;
@@ -99,7 +98,7 @@ namespace DoA.Tests
             yield return null;
 
             OptionsMenu options = OptionsMenu.Instance;
-            CollectionAssert.AreEqual(new[] { "LANGUAGE", "UNITS", "SPLIT-SCREEN", "BUTTON PROMPTS", "PLAYER NAMES", "PAUSE ON FOCUS LOSS" },
+            CollectionAssert.AreEqual(new[] { "LANGUAGE", "UNITS", "BUTTON PROMPTS", "PLAYER NAMES", "PAUSE ON FOCUS LOSS" },
                 System.Linq.Enumerable.Select(options.RowsOn(0), row => row.LabelText));
             CollectionAssert.AreEqual(new[] { "FULLSCREEN", "RESOLUTION", "FULLSCREEN STYLE", "VSYNC", "FRAME CAP", "QUALITY" },
                 System.Linq.Enumerable.Select(options.RowsOn(1), row => row.LabelText));
@@ -222,21 +221,14 @@ namespace DoA.Tests
             yield return null;
 
             OptionsMenu options = OptionsMenu.Instance;
-            OptionRow split = options.RowsOn(0)[2];
-            OptionRow prompts = options.RowsOn(0)[3];
-            OptionRow names = options.RowsOn(0)[4];
-            OptionRow pause = options.RowsOn(0)[5];
+            OptionRow prompts = options.RowsOn(0)[2];
+            OptionRow names = options.RowsOn(0)[3];
+            OptionRow pause = options.RowsOn(0)[4];
             Assert.AreEqual("AUTO", prompts.Value.text);
             Assert.AreEqual("ON", names.Value.text, "names float by default");
             Assert.AreEqual("OFF", pause.Value.text, "no pausing on focus loss by default");
 
-            // Split-screen moved here from DISPLAY: same setting, saved at once
             options.ScrollMenuUpDown(true);
-            options.ScrollMenuUpDown(true);
-            Assert.AreSame(split.Setting, options.Book.Selected);
-            options.ScrollMenuLeftRight(true);
-            Assert.AreEqual(SplitLayout.Stacked, SplitScreenLayout.TwoPlayers);
-            StringAssert.Contains("split=1", File.ReadAllText(SettingsFile));
 
             // Button prompts: AUTO, XBOX, PLAYSTATION, KEYBOARD
             options.ScrollMenuUpDown(true);

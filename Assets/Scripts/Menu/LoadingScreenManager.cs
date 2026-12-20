@@ -32,6 +32,7 @@ public class LoadingScreenManager : SingletonMonobehaviour<LoadingScreenManager>
             buttons++;
         }
 
+        ButtonGlyphs.AttachUnder(textConfirm); // PRESS A, or the key, of the device in use
         textConfirm.SetActive(true);
     }
 

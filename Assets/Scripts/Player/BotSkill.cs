@@ -51,4 +51,8 @@ public static class BotSkill
 
     /// <summary>How many personality intervals a bot of skill 0, and of skill 1, waits between its own boosts</summary>
     public const float BOOST_SPACING_LOW = 20f, BOOST_SPACING_HIGH = 12f;
+
+    /// <summary>How many personality intervals a Normal bot waits between its own boosts in a game mode (a Hard one waits one):
+    /// about 8 to 10 seconds</summary>
+    public const float NORMAL_MODE_SPACING = 6.5f;
 }

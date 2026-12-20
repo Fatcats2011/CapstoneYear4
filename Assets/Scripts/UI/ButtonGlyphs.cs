@@ -17,6 +17,23 @@ public static class ButtonGlyphs
         UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
         for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
             OnSceneLoaded(UnityEngine.SceneManagement.SceneManager.GetSceneAt(i), LoadSceneMode.Additive);
+
+        // What's kept between scenes (the loading screen) has left its scene by now, so no scene's roots hold it: its "press A
+        // to continue" showed a pad's A to keyboard players (playtest, 2026-12-19)
+        foreach (GameObject root in KeptRoots())
+            AttachUnder(root);
+    }
+
+    /// <summary>The objects kept between scenes (DontDestroyOnLoad): no loaded scene's roots hold them. Play Mode only</summary>
+    internal static GameObject[] KeptRoots()
+    {
+        if (!Application.isPlaying)
+            return new GameObject[0];
+        GameObject probe = new GameObject("Kept");
+        Object.DontDestroyOnLoad(probe);
+        GameObject[] roots = probe.scene.GetRootGameObjects();
+        Object.Destroy(probe);
+        return roots;
     }
 
     static void OnSceneLoaded(Scene scene, LoadSceneMode mode)

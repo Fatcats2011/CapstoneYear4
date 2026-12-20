@@ -64,7 +64,7 @@ namespace DoA.Tests
             GameModes.Playable = new[] { GameMode.Standard };
             panel.Open(HouseRules.Normal);
 
-            string[] names = { "WAVE LENGTH", "WAVES", "STEALS", "GOLDEN ORDER", "BOTS", "TUTORIAL", "SPEED", "GRAVITY", "BOUNCE" };
+            string[] names = { "WAVE LENGTH", "WAVES", "STEALS", "GOLDEN ORDER", "BOTS", "CPU DRIVERS", "TUTORIAL", "SPEED", "GRAVITY", "BOUNCE" };
             for (int i = 0; i < names.Length; i++)
                 Assert.AreEqual(names[i], panel.NameOf(i));
             Assert.AreEqual(-1, panel.ModeRow, "no Mode row with one mode to play");
@@ -141,6 +141,28 @@ namespace DoA.Tests
 
             Assert.IsFalse(HouseRules.Current.Bots);
             Assert.AreEqual("NO BOTS", HouseRules.Current.Summary);
+        }
+
+        [Test]
+        public void CpuDrivers_NormalByDefault_StepToHard_AndHideWhileBotsAreOff()
+        {
+            panel.Open(HouseRules.Normal);
+            Assert.AreEqual("NORMAL", panel.ValueOf(panel.RowOf(Rule.Difficulty)));
+
+            Select(panel.RowOf(Rule.Difficulty));
+            panel.Step(true);
+            Assert.IsTrue(HouseRules.Current.HardBots);
+            Assert.IsTrue(kept.HardBots, "saved");
+            Assert.AreEqual("HARD BOTS", HouseRules.Current.Summary);
+
+            panel.Move(false); // up, to BOTS
+            panel.Step(false);
+            Assert.AreEqual(-1, panel.RowOf(Rule.Difficulty), "nobody to set it for");
+            Assert.AreEqual(panel.RowOf(Rule.Bots), panel.PickedRow, "still on BOTS");
+            Assert.AreEqual("NO BOTS", HouseRules.Current.Summary);
+
+            panel.Step(true);
+            Assert.AreEqual("HARD", panel.ValueOf(panel.RowOf(Rule.Difficulty)), "the pick is kept");
         }
 
         [Test]

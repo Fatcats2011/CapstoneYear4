@@ -105,6 +105,12 @@ namespace DoA.Tests
             Assert.IsFalse(WideScreens.FitsHeight(2560, 1440), "16:9");
             Assert.IsFalse(WideScreens.FitsHeight(1280, 800), "16:10");
             Assert.IsFalse(WideScreens.FitsHeight(1920, 0));
+            Assert.IsTrue(WideScreens.FitsHeight(1920, 540), "half the screen, two players");
+            Assert.IsTrue(WideScreens.FitsWidth(1280, 800), "16:10");
+            Assert.IsTrue(WideScreens.FitsWidth(1024, 768), "4:3");
+            Assert.IsFalse(WideScreens.FitsWidth(1920, 1080), "16:9");
+            Assert.IsFalse(WideScreens.FitsWidth(1366, 768), "16:9, rounded");
+            Assert.IsFalse(WideScreens.FitsWidth(3440, 1440), "21:9");
         }
 
         [Test]
