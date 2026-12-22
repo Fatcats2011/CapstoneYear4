@@ -8,7 +8,7 @@ namespace DoA.Tests
     /// <summary>
     /// The props a scooter knocks about (Kickable). One that stands frozen until it's kicked costs the physics nothing: 160
     /// of them were simulated every step, held by their constraints but never asleep, 2.7 ms a step (docs/performance.md).
-    /// Kicked, it flies as it always did, and it still counts as a loose thing rather than a wall
+    /// Kicked, it flies as it always did, and a scooter that hits one keeps its speed
     /// </summary>
     public class KickableTests
     {
@@ -63,7 +63,7 @@ namespace DoA.Tests
             Steps(50);
 
             Assert.AreEqual(0f, Vector3.Distance(AT, stone.transform.position), 0.001f, "it hangs where it was put");
-            Assert.IsTrue(kickable.Rb.isKinematic, "held with no physics to work out (constraints kept it awake for ever)");
+            Assert.IsTrue(kickable.Rb.IsSleeping(), "asleep, so the physics has nothing to work out");
         }
 
         [Test]
@@ -98,18 +98,41 @@ namespace DoA.Tests
             Assert.AreEqual(0f, Vector3.Distance(flew, stone.transform.position - AT), 0.05f, "the same flight");
         }
 
-        [Test]
-        public void AFrozenProp_IsLoose_NotAWall()
+        // The scooter's own ball (Ball Of Fun: 300 against a prop's 1) driven into a prop, with nothing kicking it: how fast
+        // it still goes once it's through
+        float SpeedThrough(float speed)
         {
-            Kickable kickable = Gravestone(true);
-            Assert.IsTrue(Kickable.IsLoose(kickable.Rb), "held until it's kicked");
+            Bounds prop = stone.GetComponent<Collider>().bounds;
+            GameObject ball = new GameObject("Ball");
+            try
+            {
+                ball.AddComponent<SphereCollider>().radius = 1f;
+                Rigidbody body = ball.AddComponent<Rigidbody>();
+                body.mass = 300f;
+                body.useGravity = false;
+                ball.transform.position = prop.center - Vector3.right * (prop.extents.x + 1.5f);
+                Physics.SyncTransforms();
+                body.velocity = Vector3.right * speed;
+                Steps(10);
+                return body.velocity.x;
+            }
+            finally
+            {
+                Object.DestroyImmediate(ball);
+            }
+        }
 
-            Rigidbody mover = new GameObject("Mover").AddComponent<Rigidbody>();
-            Assert.IsTrue(Kickable.IsLoose(mover), "anything the physics moves");
-            mover.isKinematic = true;
-            Assert.IsFalse(Kickable.IsLoose(mover), "a thing driven by its script stands like a wall");
-            Object.DestroyImmediate(mover.gameObject);
-            Assert.IsFalse(Kickable.IsLoose(null), "scenery");
+        [TestCase(15f)]
+        [TestCase(40f)]
+        public void DrivingIntoAFrozenOne_KeepsTheSpeed(float speed)
+        {
+            Gravestone(true);
+            Steps(50);
+            Assert.Greater(SpeedThrough(speed), speed * 0.95f, "a light prop, not a wall (playtest, 2026-12-21)");
+
+            Assert.AreEqual(0f, Vector3.Distance(AT, stone.transform.position), 0.001f, "nothing kicked it: it stands");
+            Steps(50);
+            Assert.IsTrue(stone.GetComponent<Rigidbody>().IsSleeping(), "asleep again after the hit");
         }
     }
 }

@@ -9,12 +9,13 @@ centre at ground level and the foot is sunk a little below it. The statue is mad
 
 Textures sit beside the .fbx: the stone sheet is painted by stone_sheet.py (run that first),
 and the gold is baked here. Every block is real geometry with its own bevels, and each of its faces is fitted to one of
-the sheet's 24 painted faces, picked by where it stands: moss low down, rain stains under the rim, a wet line at the pool.
+the sheet's 24 painted faces, picked by where it stands: damp and a little green low down and at the pool, dry above.
 """
 import math
 import os
 import random
 import sys
+from collections import Counter
 
 import bmesh
 import bpy
@@ -312,6 +313,19 @@ def add_core(out, r, z0, z1, top=True, inward=False):
     return faces
 
 
+def add_rim_core(out, r_out, r_in, z0, z1):
+    """The mortar inside the rim, closed all round. Without it the lamps over the pool shine down through the rim's
+    joints, and the light bake spreads that light over the edges of the wall's blocks as bright slivers."""
+    uv = out.loops.layers.uv.verify()
+    rows = [[out.verts.new((*polar(r, 45 * i + 22.5), z)) for i in range(8)]
+            for r, z in ((r_out, z0), (r_out, z1), (r_in, z1), (r_in, z0))]
+    for lo, hi in zip(rows, rows[1:] + rows[:1]):
+        for i in range(8):
+            f = out.faces.new((lo[i], lo[(i + 1) % 8], hi[(i + 1) % 8], hi[i]))
+            for loop in f.loops:
+                loop[uv].uv = MORTAR
+
+
 def add_disc(out, r, z0, z1, bevel, seg=32):
     """A round slab. The paint runs round its edge there and back, so it has no seam, and lies flat on its top."""
     uv = out.loops.layers.uv.verify()
@@ -371,10 +385,10 @@ def build_basin(stone):
     ring(bm, STEP2_R, WALL_R - 0.10, STEP1_Z - 0.03, STEP2_Z, 3, shift=0.5, bevel=0.014, chips=(9, 25), jitter=0.004,
          front=["moss", "dry", "dry"], top=["dry", "moss"], back=False)
     middle = (STEP2_Z + WALL_Z) / 2
-    ring(bm, WALL_R, WALL_R - 0.08, STEP2_Z - 0.02, middle, 3, corner=0.055, bevel=0.012, jitter=0.006,
+    ring(bm, WALL_R, WALL_R - 0.08, STEP2_Z - 0.02, middle, 3, corner=0.055, bevel=0.012, jitter=0.003,
          front=["moss", "dry"], back=False)
-    ring(bm, WALL_R, WALL_R - 0.08, middle + GAP, WALL_Z, 3, shift=0.5, corner=0.055, bevel=0.012, chips=(7,),
-         jitter=0.006, front=["streak", "streak", "dry"], back=False)
+    ring(bm, WALL_R, WALL_R - 0.08, middle + GAP, WALL_Z + 0.008, 3, shift=0.5, corner=0.055, bevel=0.012,
+         jitter=0.003, front=["streak", "streak", "dry"], back=False)
     # the posts at the corners, and the rim with its own corner stones
     corner_blocks(bm, WALL_R + 0.045, WALL_R - 0.08, 0.075, STEP2_Z - 0.02, WALL_Z, 0.014, chips=(3,),
                   front=["moss", "dry"], back=False)
@@ -396,7 +410,9 @@ def build_basin(stone):
     # mortar behind it all, and the inside of the bowl
     add_core(bm, STEP1_R - 0.02, FOOT, STEP1_Z - 0.012)
     add_core(bm, STEP2_R - 0.02, STEP1_Z - 0.02, STEP2_Z - 0.012)
-    add_core(bm, WALL_R - 0.02, STEP2_Z - 0.02, WALL_Z + 0.02, top=False)
+    # nearly flush with the wall, like the town's own stonework, so no lamplight shows on the blocks' ends
+    add_core(bm, WALL_R - 0.008, STEP2_Z - 0.02, WALL_Z + 0.02, top=False)
+    add_rim_core(bm, RIM_OUT - 0.03, RIM_IN + 0.012, WALL_Z + 0.002, RIM_Z - 0.03)
     # the bowl shows through the water: slabs on its floor and a course round its wall
     add_core(bm, RIM_IN + 0.02, FLOOR_Z - 0.012, WALL_Z + 0.03, inward=True)
     ring(bm, RIM_IN + 0.01, PED_R + 0.22, FLOOR_Z - 0.03, FLOOR_Z, 2, bevel=0.010)
@@ -1065,6 +1081,16 @@ def export(solid, water):
         bpy.ops.object.join()
         assert [m.name for m in whole.data.materials] == list(order), [m.name for m in whole.data.materials]
         assert len(whole.data.uv_layers) == 1
+        # Unity numbers the materials in the order the faces first use them, so the faces go in the materials' order
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.mesh.sort_elements(type="MATERIAL", elements={"FACE"})
+        bpy.ops.object.mode_set(mode="OBJECT")
+        used = [f.material_index for f in whole.data.polygons]
+        assert used == sorted(used) and set(used) == set(range(len(order)))
+        whole.data.calc_loop_triangles()
+        counts = Counter(tri.material_index for tri in whole.data.loop_triangles)
+        print("SLOTS", name, [(m, counts[i]) for i, m in enumerate(order)])
         made.append(whole)
     for ob in made:
         ob.select_set(True)

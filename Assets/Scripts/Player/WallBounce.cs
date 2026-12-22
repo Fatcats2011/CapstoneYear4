@@ -57,7 +57,8 @@ public class WallBounce : MonoBehaviour
         if (RemoteAvatar.IsRemote(this) || driving.Phasing || body.isKinematic)
             return;
         // Light things knocked about (cans, bins) and other scooters aren't a wall
-        if (Kickable.IsLoose(collision.rigidbody))
+        Rigidbody hit = collision.rigidbody;
+        if (hit != null && !hit.isKinematic)
             return;
         Transform parent = collision.collider.transform.parent;
         if (parent != null && parent.GetComponentInChildren<OrderHandler>(true) != null)

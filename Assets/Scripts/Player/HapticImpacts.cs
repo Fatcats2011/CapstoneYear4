@@ -95,7 +95,8 @@ public class HapticImpacts : MonoBehaviour
         }
 
         // Light things knocked about (cans, bins, pedestrians' props) aren't a wall: a very faint kick
-        if (Kickable.IsLoose(collision.rigidbody))
+        Rigidbody hitBody = collision.rigidbody;
+        if (hitBody != null && !hitBody.isKinematic)
         {
             rumbler.Play(HapticKind.Kick);
             return;

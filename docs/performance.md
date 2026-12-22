@@ -49,7 +49,7 @@ Release build, 1920×1080, High, VSync off, on the main PC. The **main CPU threa
 
 ## What the code does now
 
-- **Props that stay put until kicked** (`Kickable`, 159 in the town) are held kinematic. Frozen bodies never sleep, so each cost physics time every step: 2.7 ms a step before, 0.06 after.
+- **Props that stay put until kicked** (`Kickable`, 159 in the town) are locked and put to sleep. Locked bodies never fall asleep by themselves, so each cost physics time every step: 2.9 ms a step before, 0.07 after. Not kinematic: that stopped a scooter dead when it hit one.
 - **Sounds** are loaded before a match (Preload Audio Data on every shipped clip; music Compressed In Memory). Before, a clip was unpacked the first time it played: 992 ms for the golden round's music. A new clip needs the same settings: `SoundLoadingTests` checks.
 - **World icons** (`WorldIcons`): the arrows over rivals, the order packages and their prices are drawn by each view's HUD camera. A whole icon camera a player drew them before: 0.8 ms a frame with 4 views.
 - **The backdrop** (`Black Camera`) is off while the players' views fill the screen (1, 2 or 4 players).

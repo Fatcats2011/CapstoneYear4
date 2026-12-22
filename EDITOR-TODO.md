@@ -204,6 +204,18 @@ Nothing here has been played yet.
   - Options → DISPLAY: FULLSCREEN STYLE is dimmed. Switch to windowed with A: the window fits with its title bar showing. Go to a match and back: the window keeps its size.
   - Send the log. Mac: `~/Library/Logs/The Boo Crew/Dead on Arrival/Player.log`. Linux: `~/.config/unity3d/The Boo Crew/Dead on Arrival/Player.log`.
 
+## 16zl. New fountain (5 minutes, one PC)
+
+- **City square:** drive round the fountain. The big ghost holds the baby out and up, the four spouts run, and the pool ripples.
+- **Up close:** the dark stone fits the town and the courtyard, the gold and the coins look right, and no stain stands out as a repeat.
+- **Light:** a warm glow round the statue, and no patches on the stone. Both levels were baked again, so look round the rest of the city and the final area for anything lit differently.
+- **Driving into it and boosting through it:** both feel the same as before (its collider hasn't changed).
+- **While boosting:** the fountain looks right in the purple view.
+- **Golden round:** the same fountain stands in the mansion courtyard.
+- **Results in the city:** it looks right beside the stage.
+- **Frame rate:** with 4 players near the square, compare F6 with your usual number.
+- **To go back to the old one:** put `Foutain (Original)` (in `Assets/Prefabs`, nothing changed) in its place, then bake both levels.
+
 ## 16zk. Results on a stage (20 minutes in the editor, then 30 minutes of play, 1 to 4 players on one PC, then two PCs online)
 
 - **Setup first (in the editor):** run `DoA/Setup/Results Stage` once, then save both scenes, `Design Scene(Main)` and `FinalAreaScene`. Until then a match without the golden order still loads the courtyard, and the city has no stage.
@@ -227,7 +239,7 @@ Nothing here has been played yet.
 
 ## 16zj. Frame rate fixes (10 minutes, 3 or 4 players on one PC)
 
-- **Props:** drive into gravestones, barrels, benches and cans. They should fly as before, with no bounce or rumble off them, and come back later.
+- **Props:** drive into gravestones, barrels, benches and cans. They should fly without slowing you down, with no bounce off them, and come back later.
 - **Icons:** the arrows over rivals, the packages over orders and their prices show in every view, through walls, and still while phasing.
 - **Sounds:** the first pickup, delivery, steal and the golden round's music start without a freeze.
 - **3 players:** the purple backdrop still shows beside the bottom view. Pause and unpause: no black or leftover picture.

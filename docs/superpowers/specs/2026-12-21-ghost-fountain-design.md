@@ -21,8 +21,11 @@ statue is under half of the height.
 - **Water:** four horned ghost faces round the pedestal, their horns set into their heads, each pouring a moving stream into the pool.
 - **Colours:** the game's gold, stone tones and green water.
 - **Textures (Ryan, 2026-12-21: "a slight details pass and some texture work"):** its own 2048 stone sheet of 24 painted
-  block faces, with worn edges, moss low down, rain stains under the rim and a wet line at the pool; and a 1024 gold,
-  slightly aged and hand-beaten. Every mark is soft, so nothing reads as a repeat. Colour and normal map for each.
+  block faces, and a 1024 gold, slightly aged and hand-beaten. Colour and normal map for each.
+- **Stone (Ryan, 2026-12-22: "out of place with the rest of the area around it"):** dark charcoal, painted flat with a
+  second tone, crisp dark joints and a thin worn edge, a little green low down. The first stone was pale, soft and mossy,
+  nearly twice as light as the walls and kerbs around it. Ryan picked this one ("C") from four in both levels; the others
+  were mid-grey street stone, red-brown town brick, and this stone with a bronze ghost.
 - **Small details:** a round plinth with a gold band under the statue, coins in the pool and a few on the rim, foam where
   the water meets the stone.
 - **Collision:** unchanged (one round collider).
@@ -40,9 +43,19 @@ New sounds, gameplay on the fountain, changes to the square or the courtyard rou
 ## How
 
 - `tools/fountain/stone_sheet.py` paints the stone; run it first. The gold is baked during the build.
-- `tools/fountain/build_fountain.py` builds `Assets/Models/City Center Models/Source~/Ghost_Fountain.blend`. Unity ignores
-  `Source~`, so nothing in the game changes until the look is approved.
+- `tools/fountain/build_fountain.py` builds `Assets/Models/City Center Models/Source~/Ghost_Fountain.blend` (Unity
+  ignores `Source~`) and exports `Ghost_Fountain.fbx`: two meshes, the fountain and its water. The faces are sorted by
+  material, because Unity numbers a model's materials in the order its faces first use them.
 - **Checks:** bounds against `Fountain.fbx`, triangle count, renders from every side.
-- **After approval:** export, move the textures out of `Source~`, make the fountain its own stone and gold materials (the
-  game's `Fountain` and `GhostGold` materials are shared with other things), swap the mesh in the shared fountain prefab, refit the pool and the glow, scroll the
-  streams, rebake the city's lighting, update the GDD and TDD.
+
+## In the game (21 December 2026)
+
+- Approved, with "put it in but keep the original in the file structure".
+- **Model, textures, materials, water shader:** `Assets/Models/City Center Models/Ghost Fountain`.
+- **Prefab:** `Foutain.prefab` keeps its name and id, so the city and the final area both picked it up. Only its mesh,
+  its materials and its water changed. The collider and the boost glow are as they were.
+- **Original:** `Assets/Prefabs/Foutain (Original).prefab`, with its model, textures and materials untouched.
+- **Light:** the levels keep baked light by object, so the new model has a child object of its own ("Ghost Fountain");
+  on the root it took the old model's lightmap and showed as a checkerboard. The lamps round the fountain are baked only,
+  so both levels were baked again on 21 December 2026 to give it its warm glow. A new mesh, or new lightmap settings on
+  its import, needs another bake of both. The gold has a little light of its own, or its night side goes nearly black.

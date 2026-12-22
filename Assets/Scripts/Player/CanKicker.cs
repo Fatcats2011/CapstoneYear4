@@ -27,8 +27,8 @@ public class CanKicker : MonoBehaviour
 
         if (other.tag == "Kickable" && !kickable.Kicked)
         {
-            kickable.GetKicked(sphereCol); // first: a push on one still held is lost
-            DoKick(other);
+            DoKick(other);            
+            kickable.GetKicked(sphereCol);
         }
     }
 

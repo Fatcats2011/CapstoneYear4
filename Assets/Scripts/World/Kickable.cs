@@ -22,6 +22,8 @@ public class Kickable : MonoBehaviour
     [Tooltip("Whether this kickable is frozen in place until kicked.")]
     [SerializeField] private bool frozenAtStart = false;
 
+    private const float HELD_SLEEP_THRESHOLD = 1000f;
+
     private IEnumerator respawnCoroutine;
     private IEnumerator checkVelocityCoroutine;
 
@@ -36,28 +38,23 @@ public class Kickable : MonoBehaviour
 
         rb = GetComponent<Rigidbody>();
 
-        rb.constraints = RigidbodyConstraints.None;
         Hold(frozenAtStart);
     }
 
     /// <summary>
-    /// Keeps it where it stands, or lets the physics have it. Held as kinematic: frozen by its constraints it never went to
-    /// sleep, and the 160 gravestones and umbrellas of the map took 2.7 ms of every physics step
+    /// Keeps it where it stands, or lets the physics have it. Held, it's locked but still light: a kinematic body would
+    /// stop a scooter dead. Locked bodies don't fall asleep by themselves (the map's 160 took 2.7 ms of every physics
+    /// step), so it's put to sleep, and without gravity and with a high threshold it goes back to sleep after a touch
     /// </summary>
     private void Hold(bool held)
     {
-        rb.isKinematic = held;
-        if (!held)
+        rb.constraints = held ? RigidbodyConstraints.FreezeAll : RigidbodyConstraints.None;
+        rb.useGravity = !held;
+        rb.sleepThreshold = held ? HELD_SLEEP_THRESHOLD : Physics.sleepThreshold;
+        if (held)
+            rb.Sleep();
+        else
             rb.WakeUp();
-    }
-
-    /// <summary>
-    /// Whether a body gives way when it's hit: one the physics moves, or a prop that stands frozen until it's kicked.
-    /// Anything else (scenery, things moved by a script) is a wall
-    /// </summary>
-    public static bool IsLoose(Rigidbody body)
-    {
-        return body != null && (!body.isKinematic || body.GetComponent<Kickable>() != null);
     }
 
     private void OnTriggerEnter(Collider other)

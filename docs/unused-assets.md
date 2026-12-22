@@ -453,4 +453,5 @@ Tick a line once the team agrees, then delete those files in the Unity editor (n
   - [ ] The test scenes: `GrassTest` (+ folder and `Assets/GrassTest.asset`), `PedestrianTesting` (+ folder), `Shader Work`, `NewDrive Test`, `Programming Scene`, `Design Scene-Ryan/`, `Design Scene/`, `Bake Low Res.lighting`, `Baking Test.lighting`
   - [ ] `Assets/TerrainData_36fe901f-...asset`, `Assets/NormalCracker.png`
 - **Artists decide:** each row of "Check with the artists" above. Textures are the big one (660 MB).
+- **Kept on purpose:** the 2023 fountain, replaced on 2026-12-21: `Assets/Prefabs/Foutain (Original).prefab`, `Fountain.fbx`, `Fountain.mat`, `GhostGold.mat`, `FountainWater.mat` and the two `Fountain_Stone` textures. Ryan wants it in the project.
 - **Never delete:** `Assets/DefaultNetworkPrefabs.asset` (Netcode's own file), or any build scene's bake folder.
