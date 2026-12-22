@@ -15,6 +15,8 @@ Templates for when the Steam App ID is ready. `Builds/` is already git-ignored.
 
 - Build in Unity: Tools → Dead on Arrival → Build → All Three. It writes `Builds/Windows/`, `Builds/macOS/` and `Builds/Linux/` (release builds; the Mac one is Universal). Each platform switch reimports assets, so the first run is slow.
 - Or in batch mode, with the editor closed: `Unity.exe -batchmode -quit -projectPath <project> -buildTarget Linux64 -executeMethod PlatformBuilds.BuildLinux` (`OSXUniversal` + `BuildMac`, `Win64` + `BuildWindows`).
+- Windows is built with IL2CPP. Use the menu above, not Build Settings (that makes a Mono build). The PC needs the Windows Build Support (IL2CPP) module (Unity Hub) and Visual Studio's C++ tools. The first build takes about 15 minutes.
+- For each release, copy `Builds/Windows/DeadOnArrival_BackUpThisFolder_ButDontShipItWithYourGame` somewhere safe: it is needed to read that version's crash reports, and the next build replaces it. The upload skips it.
 - The upload sends all three depots; a missing folder fails it.
 - Run from this folder, with the path to your unzipped SDK:
 

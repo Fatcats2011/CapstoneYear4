@@ -43,7 +43,9 @@ Release build, 1920×1080, High, VSync off, on the main PC. The **main CPU threa
 
 **Saves time but changes the look** (4 views): hiding props under 4 m far away 1.9 ms, all renderer features off 1.4, no shadows from small things 1.3, extra lights off 0.9, grass hidden 0.6.
 
-**Still to try, same look:** IL2CPP (step 6 below), and joining the 2,886 grass and 506 fence pieces into larger meshes (a guess of 0.5–1 ms).
+**IL2CPP, used for Windows builds since 2026-12-21:** 4 players with the bots planning averaged 70 fps against 63 on Mono, and 1% lows 38 against 31 (6 pairs of 15 s runs, 1080p High, VSync off). About 1.5 ms a frame. Other programs, Blender among them, were using the graphics card on and off, so treat it as roughly 10%. The frozen scene was too noisy to use.
+
+**Still to try, same look:** joining the 2,886 grass and 506 fence pieces into larger meshes (a guess of 0.5–1 ms).
 
 ## What the code does now
 
@@ -112,7 +114,7 @@ Make one change, then measure again (a 4-player match, then the `Perf:` line). E
 4. **HDR.** In the URP asset, HDR off, if the bloom still looks right.
 5. **One bloom.** The `Main Volume` profile has both Bloom and BenDayBloom. Keep the one the art wants, and turn the other off.
 6. **Player Settings → Other Settings:**
-   - **Scripting Backend:** IL2CPP. Scripts run roughly 1.5–3× faster. It needs the Windows Build Support (IL2CPP) module, which isn't installed on the main PC (Visual Studio's C++ tools are).
+   - **Scripting Backend:** IL2CPP, done for Windows (`PlatformBuilds`; leave Player Settings on Mono). Measured at about 10% more fps with 4 players (see above). The Windows module is installed on the main PC; a build from scratch took 14 minutes. The setting is shared by Windows, Mac and Linux, and Mac IL2CPP can only be built on a Mac, so `PlatformBuilds` picks it per platform. Still to try: Linux, once someone can play a build there. Never ship the `_BackUpThisFolder_ButDontShipItWithYourGame` folder.
    - **Graphics Jobs:** on. Test both settings; with 4 split-screen views it usually helps.
 7. **Animator culling on the prefabs.** `Civilian` prefabs and `PlayerAvatar`: Culling Mode → Cull Update Transforms. The code sets this at runtime for pedestrians already.
 8. **The `Driving Canvas` prefab:**

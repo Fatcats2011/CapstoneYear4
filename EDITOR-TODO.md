@@ -27,7 +27,7 @@ Things only you can do in the Unity editor (and on two PCs), top to bottom. Upda
   - SSAO: Downsample, Low samples; remove it from the Phase renderers.
   - URP Asset shadows: 150 m, 2 cascades, 2048, extra-light shadows off.
   - HDR off if the bloom still looks right; keep one of Bloom and BenDayBloom.
-  - Player Settings: IL2CPP; Graphics Jobs on.
+  - Player Settings: Graphics Jobs on. (IL2CPP is done: the build menu uses it for Windows. Leave Player Settings on Mono.)
   - Prefabs: animator culling; the compass on its own Canvas; static scenery. No occlusion rebake: measured, it is slower.
 - **For 120 FPS** you need a 120 Hz+ monitor, or `vsync=0` in `settings.cfg`.
 
