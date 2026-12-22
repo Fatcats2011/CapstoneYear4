@@ -385,9 +385,9 @@ def build_basin(stone):
     ring(bm, STEP2_R, WALL_R - 0.10, STEP1_Z - 0.03, STEP2_Z, 3, shift=0.5, bevel=0.014, chips=(9, 25), jitter=0.004,
          front=["moss", "dry", "dry"], top=["dry", "moss"], back=False)
     middle = (STEP2_Z + WALL_Z) / 2
-    ring(bm, WALL_R, WALL_R - 0.08, STEP2_Z - 0.02, middle, 3, corner=0.055, bevel=0.012, jitter=0.003,
+    ring(bm, WALL_R, WALL_R - 0.08, STEP2_Z - 0.02, middle, 3, corner=0.040, bevel=0.012, jitter=0.003,
          front=["moss", "dry"], back=False)
-    ring(bm, WALL_R, WALL_R - 0.08, middle + GAP, WALL_Z + 0.008, 3, shift=0.5, corner=0.055, bevel=0.012,
+    ring(bm, WALL_R, WALL_R - 0.08, middle + GAP, WALL_Z + 0.008, 3, shift=0.5, corner=0.040, bevel=0.012,
          jitter=0.003, front=["streak", "streak", "dry"], back=False)
     # the posts at the corners, and the rim with its own corner stones
     corner_blocks(bm, WALL_R + 0.045, WALL_R - 0.08, 0.075, STEP2_Z - 0.02, WALL_Z, 0.014, chips=(3,),

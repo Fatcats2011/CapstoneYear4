@@ -60,6 +60,9 @@ def main():
             replace(visuals, ' && ball.GetComponent<BotDriver>() == null',
                     ' && !PlayerInstantiate.Instance.Roster[seat].IsBot')
 
+    # Filming must not write into the real playtest logs
+    shutil.rmtree(os.path.join(COPY, 'Assets', 'Scripts', 'Temp', 'PlaytestLog'), ignore_errors=True)
+
     trailer = os.path.join(COPY, 'Assets', 'Scripts', 'Trailer')
     editor = os.path.join(COPY, 'Assets', 'Scripts', 'Editor')
     os.makedirs(trailer, exist_ok=True)

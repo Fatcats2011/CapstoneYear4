@@ -178,7 +178,7 @@ public class Order : MonoBehaviour
     /// the x2 stamp over it used to bob at three different paces (playtest, 2026-12-11), and before that the arrow
     /// drifted into the package (2026-11-25). Hidden while a ghost holds the package in its hands (GhostProps)
     /// </summary>
-    internal const float ARROW_GAP = 0.7f, ARROW_BOB = 0f, ARROW_BOB_SECONDS = 2f;
+    internal const float ARROW_GAP = 0.35f, ARROW_BOB = 0f, ARROW_BOB_SECONDS = 2f;
     private Renderer[] arrowRenderers;
     private Quaternion initMeshRotation;
     /// <summary>How the package mesh is turned at rest, for other things drawn like packages (ModeVisuals); before Awake, as the scene has it</summary>

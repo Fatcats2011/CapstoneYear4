@@ -16,10 +16,10 @@ using UnityEngine.Rendering.Universal;
 using Debug = UnityEngine.Debug;
 
 // stage.py writes every field of every object, so nothing here relies on a default
-[Serializable] public class StageFile { public StageShot[] shots; }
+[Serializable] public class StageFile { public TrailerShot[] shots; }
 
 [Serializable]
-public class StageShot
+public class TrailerShot
 {
     public string name;
     public bool survey;        // writes the map instead of a video
@@ -293,7 +293,7 @@ public class TrailerStage : MonoBehaviour
 
     string folder, ffmpeg;
     int qp;
-    StageShot shot;
+    TrailerShot shot;
     float clock; // the shot's time
     bool playing, recording;
     int frames, channels, inFlight;
@@ -364,7 +364,7 @@ public class TrailerStage : MonoBehaviour
         FeatSync.Sank += OnSank;
         ModeMatch.Happened += OnMode;
         StartCoroutine(EndOfFrames());
-        foreach (StageShot next in stage.shots)
+        foreach (TrailerShot next in stage.shots)
             yield return next.survey ? Survey(next) : Play(next);
         FeatSync.Struck -= OnStruck;
         FeatSync.Delivered -= OnDelivered;
@@ -377,7 +377,7 @@ public class TrailerStage : MonoBehaviour
 
     // ---- A shot
 
-    IEnumerator Play(StageShot next)
+    IEnumerator Play(TrailerShot next)
     {
         for (int wait = 0; wait < 900 && AnyoneRespawning(); wait++)
             yield return null;
@@ -740,12 +740,10 @@ public class TrailerStage : MonoBehaviour
         bool own = shot.camera.type == "player";
         foreach (PhaseIndicator horns in FindObjectsOfType<PhaseIndicator>(true))
         {
-            if (horns.enabled != own)
-            {
-                horns.enabled = own;
-                if (!own)
-                    typeof(PhaseIndicator).GetMethod("SetHornColor", ANY)?.Invoke(horns, new object[] { 0f, 1f });
-            }
+            horns.enabled = own;
+            // Every frame: dressing a ghost gives it new horns at full glow (it only redraws when something changed)
+            if (!own)
+                horns.SetHornColor(0f, 1f);
             foreach (Transform part in new[] { horns.ring != null ? horns.ring.transform : null })
                 if (part != null)
                     foreach (Renderer drawn in part.GetComponentsInChildren<Renderer>(true))
@@ -755,6 +753,11 @@ public class TrailerStage : MonoBehaviour
             foreach (SpriteRenderer arrow in (SpriteRenderer[])typeof(DrivingIndicators).GetField("rotationSprites", ANY).GetValue(arrows))
                 if (arrow != null)
                     arrow.forceRenderingOff = !shot.markers;
+        // The arrow over a carried package is its driver's own business
+        foreach (Order order in FindObjectsOfType<Order>())
+            if (order.arrow != null)
+                foreach (Renderer part in order.arrow.GetComponentsInChildren<Renderer>(true))
+                    part.forceRenderingOff = !own;
         foreach (Canvas canvas in FindObjectsOfType<Canvas>())
             if (canvas.name == "Boost Prompt")
                 canvas.enabled = shot.ring && own;
@@ -945,7 +948,7 @@ public class TrailerStage : MonoBehaviour
 
     static string At(Vector3 v) => string.Format(CultureInfo.InvariantCulture, "{0:0.0},{1:0.0},{2:0.0}", v.x, v.y, v.z);
 
-    IEnumerator Survey(StageShot next)
+    IEnumerator Survey(TrailerShot next)
     {
         shot = next;
         bool town = OrderManager.Instance.normalOrders[0].HomePickup != null; // the golden round's area has no normal orders

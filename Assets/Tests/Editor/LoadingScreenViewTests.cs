@@ -731,6 +731,9 @@ namespace DoA.Tests
             Assert.IsFalse(oldPicture.activeSelf, "the old picture stays hidden");
             Assert.IsTrue(view.Logo.gameObject.activeInHierarchy, "the logo");
             Assert.IsNotNull(view.Logo.sprite, "the logo's picture (Resources/Loading/Logo)");
+            Image backdrop = view.transform.Find("Background").GetComponent<Image>();
+            Assert.IsNotNull(backdrop.sprite, "the backdrop's picture (Resources/Loading/Background)");
+            Assert.IsNull(view.transform.Find("Border"), "the flat frame is only the fallback");
             view.Step(10f); // no tips to cycle: nothing to index
         }
 

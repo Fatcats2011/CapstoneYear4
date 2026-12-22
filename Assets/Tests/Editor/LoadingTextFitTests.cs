@@ -258,7 +258,7 @@ namespace DoA.Tests
         }
 
         float lowestBadgeGap = float.MaxValue;
-        int mostBadges;
+        int mostBadges, mostBadgeRows;
 
         // The page's blocks, box against box: nothing may overlap, in any language at any size
         void CheckBoxes(LoadingScreenView view, string language, string size, List<string> failures)
@@ -287,6 +287,10 @@ namespace DoA.Tests
             }
 
             mostBadges = Mathf.Max(mostBadges, badgeCount);
+            int badgeRows = view.BadgeBoxes.Select(badge => Mathf.RoundToInt(Edges((RectTransform)badge.parent).yMax)).Distinct().Count();
+            mostBadgeRows = Mathf.Max(mostBadgeRows, badgeRows);
+            if (badgeRows > 2)
+                failures.Add(where + "the badges take " + badgeRows + " rows (two at most)");
             if (view.Players.Showing)
                 foreach (RectTransform part in view.Players.Boxes)
                 {
@@ -300,10 +304,30 @@ namespace DoA.Tests
                 failures.Add(where + "the countdown bar touches the tip row");
         }
 
+        // No word under the backdrop's slime edge: every drawn line stays LoadingScreenView.SAFE in from the page's edges
+        static void CheckClearOfTheEdge(LoadingScreenView view, string language, string size, List<string> failures)
+        {
+            RectTransform page = (RectTransform)view.transform;
+            Rect safe = page.rect;
+            safe = Rect.MinMaxRect(safe.xMin + LoadingScreenView.SAFE, safe.yMin + LoadingScreenView.SAFE, safe.xMax - LoadingScreenView.SAFE, safe.yMax - LoadingScreenView.SAFE);
+            foreach (TMP_Text text in view.Texts)
+            {
+                if (text == null || !text.gameObject.activeInHierarchy || string.IsNullOrEmpty(text.text) || text.textInfo.characterCount == 0)
+                    continue;
+                Bounds drawn = text.textBounds;
+                Vector3 low = page.InverseTransformPoint(text.transform.TransformPoint(drawn.min));
+                Vector3 high = page.InverseTransformPoint(text.transform.TransformPoint(drawn.max));
+                if (low.x < safe.xMin - 0.5f || low.y < safe.yMin - 0.5f || high.x > safe.xMax + 0.5f || high.y > safe.yMax + 0.5f)
+                    failures.Add(language + " " + size + " \"" + text.text.Replace("\n", " ") + "\" (" + text.name + ") reaches under the slime edge: drawn from ("
+                        + low.x.ToString("0") + ", " + low.y.ToString("0") + ") to (" + high.x.ToString("0") + ", " + high.y.ToString("0") + ")");
+            }
+        }
+
         void Check(LoadingScreenView view, LoadingPage page, string language, string size, List<string> failures)
         {
             Settle(view);
             CheckBoxes(view, language, size, failures);
+            CheckClearOfTheEdge(view, language, size, failures);
             foreach (TMP_Text text in Lines(view))
                 CheckOne(text, language, size, failures);
 
@@ -313,6 +337,7 @@ namespace DoA.Tests
                 LocalizedText.On(view.TipText, tip.Key, tip.Args);
                 Settle(view);
                 CheckOne(view.TipText, language, size, failures);
+                CheckClearOfTheEdge(view, language, size, failures);
             }
         }
 
@@ -369,6 +394,7 @@ namespace DoA.Tests
                 Assert.IsTrue(checkedKeys.Contains(key), key + " was never shown on a page the test visited");
             Assert.IsTrue(checkedKeys.Any(k => k.StartsWith("badge")), "the badges were checked");
             Assert.GreaterOrEqual(mostBadges, 8, "a page with nearly every modifier on was measured, so the badge block was tested at its fullest");
+            Assert.AreEqual(2, mostBadgeRows, "a page with two rows of badges was measured");
             TestContext.WriteLine("most badges " + mostBadges + ", the lowest badge clears the header's bottom by " + lowestBadgeGap.ToString("0.#"));
             List<string> distinct = failures.Distinct().ToList();
             Assert.IsEmpty(distinct, distinct.Count + " lines do not fit:\n" + string.Join("\n", distinct.Take(60)));

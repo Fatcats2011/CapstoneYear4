@@ -54,8 +54,11 @@ New sounds, gameplay on the fountain, changes to the square or the courtyard rou
 - **Model, textures, materials, water shader:** `Assets/Models/City Center Models/Ghost Fountain`.
 - **Prefab:** `Foutain.prefab` keeps its name and id, so the city and the final area both picked it up. Only its mesh,
   its materials and its water changed. The collider and the boost glow are as they were.
+- **Light leaks (22 December 2026):** the lamps over the pool shone down through the rim's open joints and left bright
+  slivers on the wall's blocks. The rim now has mortar inside it, the wall's mortar is nearly flush, and the wall runs into
+  the corner posts. The levels and their lamps were not touched.
 - **Original:** `Assets/Prefabs/Foutain (Original).prefab`, with its model, textures and materials untouched.
 - **Light:** the levels keep baked light by object, so the new model has a child object of its own ("Ghost Fountain");
   on the root it took the old model's lightmap and showed as a checkerboard. The lamps round the fountain are baked only,
-  so both levels were baked again on 21 December 2026 to give it its warm glow. A new mesh, or new lightmap settings on
+  so both levels are baked with it (last on 22 December 2026) to give it its warm glow. A new mesh, or new lightmap settings on
   its import, needs another bake of both. The gold has a little light of its own, or its night side goes nearly black.

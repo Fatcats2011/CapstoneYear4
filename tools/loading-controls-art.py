@@ -3,6 +3,9 @@
                                                     but a PlayStation one)
   Assets/Resources/Loading/Controls_PlayStation.png the same pad's PlayStation twin, built from the cut-out's own colours and pieces
   Assets/Resources/Loading/Icons/*.png              15 flat white 128 px icons (tinted in game)
+  Assets/Resources/Loading/Background.png           the page's backdrop: a purple glow, faint diagonal stripes and a wavy
+                                                    green slime edge no deeper than SLIME_DEEPEST px (LoadingScreenView.SAFE
+                                                    keeps every word clear of it)
 The keyboard has no picture: its keys are drawn by code (ControlsPicture).
 
 The cut-out: Assets/Sprites/UI/DOA_LoadingScreenNEW.png's controller, its white leader lines taken out. The pad is mirror
@@ -18,7 +21,7 @@ its green; the sticks, d-pad and emblem are the cut-out's own pieces, the face b
 
 Both are put in one canvas size, so the game draws them the same size. Prints the controls' places as ControlsAnchors.cs
 wants them (0..1 from the bottom left): keep that file in step.
-Usage: python tools/loading-controls-art.py [pads|icons]  (default both; needs Pillow, numpy and OpenCV; the .meta files
+Usage: python tools/loading-controls-art.py [pads|icons|background]  (default all; needs Pillow, numpy and OpenCV; the .meta files
 beside the PNGs are kept)
 """
 import math
@@ -637,6 +640,37 @@ ICON_DRAWERS = {
 }
 
 
+# ---------------------------------------------------------------- the backdrop
+
+SLIME_DEEPEST = 40  # the slime's deepest reach from an edge, px; LoadingScreenView.SAFE (46) is this plus its soft rim
+
+
+def background():
+    """The glow and edge of the game's old painted loading screens, drawn clean: lighter purple in the middle, dark at
+    the corners, faint diagonal stripes, and a wavy green slime edge with a dark rim under it"""
+    w, h = 1920, 1080
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    r = np.sqrt(((xx - w / 2) / (w / 2)) ** 2 + ((yy - h / 2) / (h / 2)) ** 2) / 1.414
+    t = (np.clip(r * 1.25, 0, 1) ** 1.3)[..., None]
+    glow = np.array([158, 44, 222.]) / 255 * (1 - t) + np.array([58, 14, 118.]) / 255 * t
+    stripes = (((xx + yy) // 46) % 2)[..., None]
+    back = glow * (0.95 + 0.10 * stripes)
+
+    def wave(along, phase):  # 8..40 px deep
+        return 24 + 8 * np.sin(along / 97 + phase) + 5 * np.sin(along / 41 + 2 * phase) + 3 * np.sin(along / 23 + 3 * phase)
+
+    slime = ((yy < wave(xx, 0.3)) | (h - yy < wave(xx, 1.7)) | (xx < wave(yy, 2.9)) | (w - xx < wave(yy, 4.1))).astype(np.uint8) * 255
+    edge = np.minimum(np.minimum(xx, w - xx), np.minimum(yy, h - yy))
+    assert not slime[edge > SLIME_DEEPEST].any(), "the slime reaches deeper than SLIME_DEEPEST"
+    soft = cv2.GaussianBlur(slime, (0, 0), 1.5).astype(np.float32)[..., None] / 255
+    rim = cv2.GaussianBlur(slime, (0, 0), 18).astype(np.float32)[..., None] / 255
+    e = np.clip(edge / 40, 0, 1)[..., None]
+    colour = np.array([0.0, 0.92, 0.80]) * (1 - e) + np.array([0.07, 0.86, 0.50]) * e
+    out = back * (1 - 0.35 * rim)
+    out = out * (1 - soft) + colour * soft
+    save(Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8), "RGB"), os.path.join(OUT, "Background.png"))
+
+
 def main():
     what = sys.argv[1] if len(sys.argv) > 1 else "all"
     if what in ("all", "pads"):
@@ -647,6 +681,8 @@ def main():
     if what in ("all", "icons"):
         for name, draw in ICON_DRAWERS.items():
             icon(name, draw)
+    if what in ("all", "background"):
+        background()
 
 
 if __name__ == "__main__":

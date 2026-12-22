@@ -568,7 +568,7 @@ namespace DoA.Tests
             // The Scene Manager's own loading screen, as a load puts it up
             const BindingFlags ANY = BindingFlags.Instance | BindingFlags.NonPublic;
             global::SceneManager scenes = global::SceneManager.Instance;
-            LoadingScreenView view = (LoadingScreenView)typeof(global::SceneManager).GetMethod("LoadingView", ANY).Invoke(scenes, null);
+            LoadingScreenView view = LoadingScreenView.On((Canvas)typeof(global::SceneManager).GetMethod("LoadingCanvas", ANY).Invoke(scenes, null));
             typeof(global::SceneManager).GetMethod("ShowLoadingScreen", ANY).Invoke(scenes, null);
             Camera filming = Object.FindObjectsOfType<Camera>(true).FirstOrDefault(c => c.name == "Tutorial Rendering Camera");
             yield return Wait(1f);

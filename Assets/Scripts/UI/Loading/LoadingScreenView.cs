@@ -19,13 +19,20 @@ public sealed class LoadingScreenView : MonoBehaviour
     // The old picture's frame on the canvas: what the loading camera films
     static readonly Vector2 FRAME = new Vector2(1920f, 1080f);
     const float EDGE = 60f, BORDER = 10f;
-    const float MIDDLE_TOP = 290f, MIDDLE_HEIGHT = 510f, TILES_WIDTH = 560f, TILE_HEIGHT = 154f, TILE_STEP = 178f, TILE_LINE_HEIGHT = 100f; // a line box holds two lines at the full size, no room for a third
-    const float PICTURE_LEFT = 660f, STRIP_TOP = 812f, STRIP_HEIGHT = 142f;
+    const float MIDDLE_TOP = 240f, MIDDLE_HEIGHT = 510f, TILES_WIDTH = 560f, TILE_HEIGHT = 154f, TILE_STEP = 178f, TILE_LINE_HEIGHT = 100f; // a line box holds two lines at the full size, no room for a third
+    const float PICTURE_LEFT = 660f, STRIP_TOP = 772f, STRIP_HEIGHT = 142f;
     const float WIN_TOP = 158f; // clear of the name above it: the marks drawn over its capitals (Ő, Ű) rise well above the letters
     const float BOARD_ONLY_WIDTH = 1300f; // the leaderboard alone, centred: a name stays near its money
-    const float BAR_TOP = 966f, BAR_WIDTH = 1000f, BAR_HEIGHT = 14f, TIP_TOP = 988f, TIP_HEIGHT = 80f, TIP_WIDTH = 1100f, TIP_PREFIX = 170f;
+    const float BAR_TOP = 938f, BAR_WIDTH = 1000f, BAR_HEIGHT = 14f, TIP_TOP = 966f, TIP_HEIGHT = 60f, TIP_WIDTH = 1100f, TIP_PREFIX = 170f;
     const float ARRIVE_SECONDS = 0.25f, TILE_STAGGER = 0.12f, TILE_SLIDE = 80f, TIP_FADE = 0.25f;
-    const string LOGO = "Loading/Logo";
+    const string LOGO = "Loading/Logo", BACKGROUND = "Loading/Background";
+    /// <summary>
+    /// How far in from the page's edges every word stays: the backdrop's slime edge reaches 40 px in at its deepest
+    /// (tools/loading-controls-art.py, SLIME_DEEPEST) and has a soft rim
+    /// </summary>
+    internal const float SAFE = 46f;
+    const float BADGES_TOP = 50f;
+    const float TITLE_WIDTH = 1040f, TITLE_NARROWEST = 480f, HEADER_GAP = 40f; // the name and win line's boxes; the least room they keep beside the badges; the gap between them and a badge row
 
     static readonly Color GREEN = new Color(0.094f, 0.878f, 0.549f);
     static readonly Color PURPLE = new Color(0.416f, 0.122f, 0.753f);
@@ -173,6 +180,28 @@ public sealed class LoadingScreenView : MonoBehaviour
         Animate();
     }
 
+    // The badges along the top, then the name and win line in the room they leave: one row of badges when it fits beside
+    // the name at its full size, else two. The name gives way to the wider row; the win line only to a row that reaches
+    // down to it (rows of two-line badges)
+    void LayHeader(List<string> words)
+    {
+        float inside = FRAME.x - 2f * EDGE;
+        title.ForceMeshUpdate();
+        float name = title.GetPreferredValues(title.text, float.PositiveInfinity, float.PositiveInfinity).x;
+        badges.Show(words, Mathf.Min(LoadingBadges.WIDEST, inside - HEADER_GAP - name));
+
+        float titleWidth = TITLE_WIDTH, winWidth = TITLE_WIDTH;
+        for (int row = 0; row < badges.Rows; row++)
+        {
+            float beside = Mathf.Clamp(inside - HEADER_GAP - badges.RowWidth(row), TITLE_NARROWEST, TITLE_WIDTH);
+            titleWidth = Mathf.Min(titleWidth, beside); // both rows stand beside the name
+            if (BADGES_TOP + badges.RowBottom(row) > WIN_TOP - 8f)
+                winWidth = Mathf.Min(winWidth, beside);
+        }
+        title.rectTransform.sizeDelta = new Vector2(titleWidth, title.rectTransform.sizeDelta.y);
+        win.rectTransform.sizeDelta = new Vector2(winWidth, win.rectTransform.sizeDelta.y);
+    }
+
     // The page's name, win line, badges, tiles and tips
     void Fill(LoadingPage page)
     {
@@ -180,7 +209,7 @@ public sealed class LoadingScreenView : MonoBehaviour
         win.gameObject.SetActive(!page.Win.IsEmpty);
         if (!page.Win.IsEmpty)
             LocalizedText.On(win, page.Win.Key, page.Win.Args);
-        badges.Show(page.Badges);
+        LayHeader(page.Badges);
         for (int i = 0; i < tiles.Count; i++)
         {
             bool showing = i < page.Tiles.Length;
@@ -345,8 +374,19 @@ public sealed class LoadingScreenView : MonoBehaviour
         root.anchorMin = root.anchorMax = root.pivot = new Vector2(0.5f, 0.5f);
         root.sizeDelta = FRAME;
 
-        Panel(root, "Border", GREEN, Vector2.zero, FRAME, 1f);
-        Panel(root, "Background", PURPLE, new Vector2(BORDER, -BORDER), FRAME - 2f * BORDER * Vector2.one, 1f);
+        // The backdrop: the painted glow, stripes and slime edge; the flat frame only if the picture is missing
+        Sprite backdrop = Resources.Load<Sprite>(BACKGROUND);
+        if (backdrop != null)
+        {
+            Image back = Area(root, "Background", Vector2.zero, FRAME).gameObject.AddComponent<Image>();
+            back.sprite = backdrop;
+            back.raycastTarget = false;
+        }
+        else
+        {
+            Panel(root, "Border", GREEN, Vector2.zero, FRAME, 1f);
+            Panel(root, "Background", PURPLE, new Vector2(BORDER, -BORDER), FRAME - 2f * BORDER * Vector2.one, 1f);
+        }
 
         Image logoImage = new GameObject("Logo", typeof(RectTransform)).AddComponent<Image>();
         logoImage.rectTransform.SetParent(root, false);
@@ -362,9 +402,9 @@ public sealed class LoadingScreenView : MonoBehaviour
         // Top: the mode's name and how to win on the left, the badges on the right
         RectTransform top = Area(body, "Header", Vector2.zero, new Vector2(FRAME.x, MIDDLE_TOP));
         header = top.gameObject.AddComponent<CanvasGroup>();
-        title = Words(top, "Mode", 100f, LoadingTextFit.TITLE_FLOOR, GREEN, new Vector2(EDGE, -36f), new Vector2(1040f, 110f), TextAlignmentOptions.Left, true);
-        win = Words(top, "Win", 46f, LoadingTextFit.WIN_FLOOR, Color.white, new Vector2(EDGE, -WIN_TOP), new Vector2(1040f, 70f), TextAlignmentOptions.TopLeft, true);
-        badges = new LoadingBadges(top, new Vector2(-EDGE, -32f), new Vector2(740f, MIDDLE_TOP - 40f), DARK, Icon);
+        title = Words(top, "Mode", 100f, LoadingTextFit.TITLE_FLOOR, GREEN, new Vector2(EDGE, -46f), new Vector2(TITLE_WIDTH, 110f), TextAlignmentOptions.Left, true);
+        win = Words(top, "Win", 46f, LoadingTextFit.WIN_FLOOR, Color.white, new Vector2(EDGE, -WIN_TOP), new Vector2(TITLE_WIDTH, 70f), TextAlignmentOptions.TopLeft, true);
+        badges = new LoadingBadges(top, new Vector2(-EDGE, -BADGES_TOP), new Vector2(LoadingBadges.WIDEST, MIDDLE_TOP - BADGES_TOP - 8f), DARK, Icon);
 
         // Middle: three rule tiles on the left, the controls picture (the biggest thing) on the right
         RectTransform tileArea = Area(body, "Tiles", new Vector2(EDGE, -MIDDLE_TOP), new Vector2(TILES_WIDTH, MIDDLE_HEIGHT));

@@ -18401,7 +18401,7 @@ MonoBehaviour:
   playerInstantiate: {fileID: 128304937}
   loadingScreenEnabled: 0
   enableConfirm: 0
-  loadingScreenDelay: 8
+  loadingScreenDelay: 2
   UIRender: {fileID: 1664159849}
   loadingScreenAnimation: {fileID: 1202921222}
   leaderboardGO: {fileID: 4539493}

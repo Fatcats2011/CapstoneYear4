@@ -6,13 +6,18 @@ using UnityEngine.UI;
 
 /// <summary>
 /// The loading screen's modifier badges (top right): an icon and the words of each thing that differs from normal
-/// (HouseRules.Modifiers, already in words), right-aligned in rows that wrap. Badges are pooled: a new page reuses them
+/// (HouseRules.Modifiers, already in words), right-aligned along the top. One row when they fit beside the mode's name,
+/// else two rows with the longer one on top; never a third. Badges are pooled: a new page reuses them
 /// </summary>
 public sealed class LoadingBadges
 {
-    const int A_ROW = 3;
+    const int ROWS = 2;
+    /// <summary>The widest a row can be: the most badges that can be on at once (9) in two rows, each at its widest</summary>
+    public const float WIDEST = 5f * BADGE_WIDEST + 4f * GAP;
+    const float GAP = 10f, ROW_GAP = 8f, PAD_LEFT = 12f, PAD_RIGHT = 16f, PAD_Y = 4f, ICON_GAP = 8f;
+    const float BADGE_WIDEST = PAD_LEFT + ICON_SIZE + ICON_GAP + TEXT_WIDTH + PAD_RIGHT;
     const float TEXT_SIZE = 32f, ICON_SIZE = 34f;
-    // A badge's words wrap inside this width (three badges make a row of the badges' area) and take a second line's height only when they need it
+    // A badge's words wrap inside this width and take a second line's height only when they need it
     const float TEXT_WIDTH = 170f, ONE_LINE = 40f, TWO_LINES = 64f;
 
     // A badge's icon by the key its words come from
@@ -31,6 +36,7 @@ public sealed class LoadingBadges
     readonly List<GameObject> rows = new List<GameObject>();
     readonly List<TMP_Text> texts = new List<TMP_Text>();
     readonly List<Image> icons = new List<Image>();
+    readonly float[] rowWidth = new float[ROWS], rowHeight = new float[ROWS];
 
     /// <summary>The badges' area under a parent, its top right corner at a place from the parent's</summary>
     public LoadingBadges(RectTransform parent, Vector2 topRight, Vector2 size, Color back, Func<string, Sprite> icon)
@@ -42,8 +48,25 @@ public sealed class LoadingBadges
         area.anchorMin = area.anchorMax = area.pivot = Vector2.one;
         area.anchoredPosition = topRight;
         area.sizeDelta = size;
-        Group(area.gameObject.AddComponent<VerticalLayoutGroup>(), 8f, TextAnchor.UpperRight);
+        Group(area.gameObject.AddComponent<VerticalLayoutGroup>(), ROW_GAP, TextAnchor.UpperRight);
+        for (int i = 0; i < ROWS; i++)
+        {
+            GameObject row = new GameObject("Row", typeof(RectTransform));
+            row.transform.SetParent(area, false);
+            HorizontalLayoutGroup line = row.AddComponent<HorizontalLayoutGroup>();
+            Group(line, GAP, TextAnchor.MiddleRight);
+            line.childForceExpandHeight = true; // a row's badges stand as tall as its tallest (one with two lines of words)
+            row.AddComponent<LayoutElement>().flexibleHeight = 0f; // and the row itself no taller than that
+            rows.Add(row);
+        }
     }
+
+    /// <summary>How many rows are showing (0 to 2)</summary>
+    public int Rows { get; private set; }
+
+    /// <summary>A showing row's width, and how far down from the area's top its bottom edge is</summary>
+    public float RowWidth(int row) => rowWidth[row];
+    public float RowBottom(int row) => row == 0 ? rowHeight[0] : rowHeight[0] + ROW_GAP + rowHeight[1];
 
     /// <summary>Every badge's words, shown or not</summary>
     public IReadOnlyList<TMP_Text> Texts => texts;
@@ -59,11 +82,16 @@ public sealed class LoadingBadges
         }
     }
 
-    public void Show(List<string> words)
+    /// <summary>
+    /// Shows a page's badges. They take one row when that row is no wider than oneRowWidth (the room beside the mode's
+    /// name); otherwise two, the first holding the odd one
+    /// </summary>
+    public void Show(List<string> words, float oneRowWidth)
     {
         int count = words != null ? words.Count : 0;
         for (int i = texts.Count; i < count; i++)
             NewBadge();
+        float[] widths = new float[count], heights = new float[count];
         for (int i = 0; i < texts.Count; i++)
         {
             bool showing = i < count;
@@ -74,34 +102,45 @@ public sealed class LoadingBadges
             SizeText(texts[i], words[i]);
             icons[i].sprite = icon(IconOf(words[i]));
             icons[i].gameObject.SetActive(icons[i].sprite != null);
+            LayoutElement words_ = texts[i].GetComponent<LayoutElement>();
+            widths[i] = PAD_LEFT + (icons[i].sprite != null ? ICON_SIZE + ICON_GAP : 0f) + words_.preferredWidth + PAD_RIGHT;
+            heights[i] = words_.preferredHeight + 2f * PAD_Y;
         }
-        for (int row = 0; row < rows.Count; row++)
-            rows[row].SetActive(row * A_ROW < count);
+
+        float all = GAP * Mathf.Max(0, count - 1);
+        foreach (float width in widths)
+            all += width;
+        int first = all <= oneRowWidth ? count : (count + 1) / 2;
+        Rows = count == 0 ? 0 : first == count ? 1 : 2;
+        for (int row = 0; row < ROWS; row++)
+        {
+            rowWidth[row] = rowHeight[row] = 0f;
+            rows[row].SetActive(row < Rows);
+        }
+        for (int i = 0; i < count; i++)
+        {
+            int row = i < first ? 0 : 1;
+            Transform badge = texts[i].transform.parent;
+            if (badge.parent != rows[row].transform)
+                badge.SetParent(rows[row].transform, false);
+            badge.SetSiblingIndex(row == 0 ? i : i - first);
+            rowWidth[row] += widths[i] + (rowWidth[row] > 0f ? GAP : 0f);
+            rowHeight[row] = Mathf.Max(rowHeight[row], heights[i]);
+        }
     }
 
     void NewBadge()
     {
-        if (texts.Count % A_ROW == 0)
-        {
-            GameObject row = new GameObject("Row", typeof(RectTransform));
-            row.transform.SetParent(area, false);
-            HorizontalLayoutGroup line = row.AddComponent<HorizontalLayoutGroup>();
-            Group(line, 10f, TextAnchor.MiddleRight);
-            line.childForceExpandHeight = true; // a row's badges stand as tall as its tallest (one with two lines of words)
-            row.AddComponent<LayoutElement>().flexibleHeight = 0f; // and the row itself no taller than that
-            rows.Add(row);
-        }
-
         Image badge = new GameObject("Badge", typeof(RectTransform)).AddComponent<Image>();
-        badge.rectTransform.SetParent(rows[rows.Count - 1].transform, false);
+        badge.rectTransform.SetParent(rows[0].transform, false);
         badge.sprite = GameCard.Rounded();
         badge.type = Image.Type.Sliced;
         badge.pixelsPerUnitMultiplier = 2f;
         badge.color = back;
         badge.raycastTarget = false;
         HorizontalLayoutGroup pad = badge.gameObject.AddComponent<HorizontalLayoutGroup>();
-        pad.padding = new RectOffset(12, 16, 4, 4);
-        Group(pad, 8f, TextAnchor.MiddleLeft);
+        pad.padding = new RectOffset((int)PAD_LEFT, (int)PAD_RIGHT, (int)PAD_Y, (int)PAD_Y);
+        Group(pad, ICON_GAP, TextAnchor.MiddleLeft);
 
         Image picture = new GameObject("Icon", typeof(RectTransform)).AddComponent<Image>();
         picture.rectTransform.SetParent(badge.rectTransform, false);

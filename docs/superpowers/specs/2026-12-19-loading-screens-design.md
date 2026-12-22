@@ -117,8 +117,8 @@ With STEALS off in Standard, tile 3 becomes a line about harder orders paying mo
 | Local, first match | Ready prompt appears 5 s after loading finishes, then waits for every player | Ready prompt appears as soon as loading finishes, but never sooner than 2 s after the screen has covered the lobby, so a press carried over from the lobby can't skip it (the 2 s is Claude's call). Then it waits for every player; the press is what gives players time to read |
 | Online, any match load | Shows as soon as every machine has loaded | Shows when every machine has loaded **and** the screen has been up 8 seconds, with a small countdown bar (Ryan's decision). The 8 s is a floor counted from when the screen has finished covering, never added on top of a slow load: the match shows at whichever comes later. The host decides, so every machine leaves together |
 | Golden round, local / online | As the two rows above | As the two rows above |
-| Rematch and Restart | Shows by itself 8 s after loading finishes (the scene's `loadingScreenDelay`), no ready press | Unchanged, and no extra online minimum on top (open question for Ryan: keep 8 s or shorten). The golden round load later in a rematch is a normal golden load, not a rematch load |
-| Back to the menu | Controls picture, shows by itself 8 s after loading finishes | The frame and the game logo only (Claude's call); wait unchanged (same open question) |
+| Rematch and Restart | Shows by itself 8 s after loading finishes (the scene's `loadingScreenDelay`), no ready press | Shows by itself 2 s after loading finishes (Ryan, 2026-12-22: shortened from 8 s), and no extra online minimum on top. The golden round load later in a rematch is a normal golden load, not a rematch load |
+| Back to the menu | Controls picture, shows by itself 8 s after loading finishes | The frame and the game logo only (Claude's call); shows by itself 2 s after loading finishes (Ryan, 2026-12-22) |
 
 ## Movement
 

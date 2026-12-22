@@ -208,7 +208,7 @@ Nothing here has been played yet.
 
 - **City square:** drive round the fountain. The big ghost holds the baby out and up, the four spouts run, and the pool ripples.
 - **Up close:** the dark stone fits the town and the courtyard, the gold and the coins look right, and no stain stands out as a repeat.
-- **Light:** a warm glow round the statue, and no patches on the stone. Both levels were baked again, so look round the rest of the city and the final area for anything lit differently.
+- **Light:** a warm glow round the statue, and no bright slivers or patches on the stone. Both levels were baked again, so look round the rest of the city and the final area for anything lit differently.
 - **Driving into it and boosting through it:** both feel the same as before (its collider hasn't changed).
 - **While boosting:** the fountain looks right in the purple view.
 - **Golden round:** the same fountain stands in the mansion courtyard.
@@ -247,6 +247,8 @@ Nothing here has been played yet.
 
 ## 16zi. New loading screens (30 minutes, 1 to 4 players on one PC, then two PCs online)
 
+- **Background:** every loading screen has a glowing striped purple backdrop with a wavy green slime edge. Is the colour right on your screen, and does any word touch the slime?
+- **Rematch, Restart, back to menu:** the screen lifts 2 seconds after loading (it was 8). Too quick to read, or about right?
 - **Local, 1 to 4 players, pads and the keyboard:** start a match. The page names the mode, says how to win, has three rule tiles, the controls picture, a card per player and a tip along the bottom.
 - **Every mode:** Standard, Gold Rush, Kings Crown, Infection, Hot Potato. Each says its own rules and tips. Do the rules match what you play?
 - **Match rules:** turn some on (short, hard CPU drivers, speed, gravity, bounce, waves, no steals). A badge shows for each, and only for what differs. With steals off, no tile or tip talks about stealing.
@@ -285,7 +287,7 @@ Nothing here has been played yet.
 - **Pause:** the scoreboard goes while paused and comes back.
 - **Lobby:** change six or more match rules. The stamps wrap onto rows and MATCH RULES stays under the card.
 - **Results:** one prompt, BACK TO LOBBY. It lands in player select with looks and rules kept. Is losing the rematch crown in local play fine?
-- **Carrying:** the blue arrow reads at a diagonal, and the blue pin shows which drop-off is yours. With two packages, each pin shows its own package. Too big, too small?
+- **Carrying:** the slim white arrow (back since 12-22) reads at a diagonal, and the blue pin shows which drop-off is yours. With two packages, each pin shows its own package. Too big, too small?
 - **Golden order:** it grows $5 every 1.25 s, twice as fast as before. Right, or still too slow?
 - **CPU drivers:** MATCH RULES → CPU DRIVERS. Play a Standard match on NORMAL, then HARD, then one game mode on each. Can a new player beat Normal?
 - **Languages:** German, Polish and Turkish. No letters in a different font, nothing on top of anything, mode names and PLAYER 1 in English.

@@ -737,7 +737,7 @@
   },
   {
    "name": "podium",
-   "seconds": 6,
+   "seconds": 13,
    "pre": 0.3,
    "keep": true,
    "results": true,
@@ -791,12 +791,12 @@
    "camera": {
     "type": "fixed",
     "look": [
-     -92.8,
-     44.6,
-     -1418.5
+     0,
+     1.1,
+     0
     ],
-    "lookseat": -1,
-    "fov": 40,
+    "lookseat": 0,
+    "fov": 25,
     "from": [
      -99.5,
      46.2,

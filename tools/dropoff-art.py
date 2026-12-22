@@ -1,10 +1,9 @@
-"""Draws the carrier's arrow and the drop-off pin, in the drop-off's blue.
+"""Draws the drop-off pin, in the drop-off's blue.
 
     python tools/dropoff-art.py
 
-Writes Assets/Prefabs/Packages/DropoffArrow.png (over a carried package, Order.prefab) and
-Assets/Resources/Effects/DropoffPin.png (over the carrier's drop-off, DropoffPin.cs). Flat shapes with a dark outline and a
-white rim, so they read on the dark streets and at an angle. Needs Pillow."""
+Writes Assets/Resources/Effects/DropoffPin.png (over the carrier's drop-off, DropoffPin.cs). A flat shape with a dark outline
+and a white rim, so it reads on the dark streets. Needs Pillow."""
 import os
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
@@ -33,11 +32,6 @@ def layered(size, draw_shape, rim, outline, path, extra=None):
 
 def scaled(points):
     return [(x * SCALE, y * SCALE) for x, y in points]
-
-
-# A fat head and a short fat tail: which way it points reads even seen nearly edge on
-layered((512, 512), lambda d: d.polygon(scaled([(256, 52), (452, 262), (336, 262), (336, 448), (176, 448), (176, 262), (60, 262)]), fill=255),
-        12, 22, 'Assets/Prefabs/Packages/DropoffArrow.png')
 
 
 # A map pin: a round head on a point, with a white disc for the package's icon

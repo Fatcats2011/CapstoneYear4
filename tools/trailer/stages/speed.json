@@ -88,7 +88,7 @@
   {
    "name": "sp_north",
    "seconds": 4,
-   "pre": 1,
+   "pre": 0.75,
    "actors": [
     {
      "seat": 0,

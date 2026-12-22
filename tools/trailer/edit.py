@@ -37,7 +37,7 @@ BODY = [
     (3, 'open_out', 2.60, 1.2),
     (2, 'chase', 0.00, 1.0),
     (2, 'job_pickup', 0.30, 1.0),
-    (2, 'job_drift', 1.55, 1.0),
+    (2, 'job_drift', 1.76, 1.0),
     (2, 'job_deliver2', 0.10, 1.0),
     (2, 'smug', 2.70, 1.0),
     (2, 'smug_wide', 0.72, 1.2),
@@ -73,7 +73,7 @@ BODY = [
     (2, 'cpu_street', 0.00, 1.0),
 ]
 FINALE = [
-    (3, 'golden_intro', 2.98, 0.7),
+    (3, 'golden_intro', 3.02, 0.7),
     (3, 'golden_count', 11.35 - 2 * BEAT2, 0.9),  # GO! 11.35 s in, on FINAL_GO
     (1, 'go_line', 1.30, 1.0),
     (2, 'go_front', 0.00, 1.0),
@@ -82,7 +82,7 @@ FINALE = [
     (2, 'go_jump_side', 0.60, 1.0),
     (2, 'go_street', 0.40, 1.0),
     (2, 'go_deliver', 0.00, 1.1),
-    (3, 'podium', 3.40, 0.8),
+    (3, 'podium', 2.35, 0.8),
     (3, 'podium_close', 4.05, 0.8),
 ]
 SWITCH = DROP + sum(cut[0] for cut in BODY) * BEAT
