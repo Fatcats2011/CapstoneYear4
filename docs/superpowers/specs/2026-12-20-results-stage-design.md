@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-20
 **Branch:** `steam-phase1a`
-**Status:** draft, waiting for Ryan's approval
+**Status:** approved by Ryan 2026-12-20; plan in `docs/superpowers/plans/2026-12-20-results-stage.md`
 **Size:** a project (new stage art, a new results area in the city, a new end-of-match path, a new reveal)
 
 Items marked **(my call)** were decided by Claude, not by Ryan. Everything else is as Ryan said it.
@@ -44,10 +44,10 @@ The results are the last thing players see of a match, and the picture they scre
 
 ## The stage (the same in both areas)
 
-- **Podium:** stone, matching the fountains' brickwork, modelled as a real model (not blocks). Four steps in a row, left to right: second, first, third, fourth. First is tallest; fourth is a low step, so nobody stands on the floor. Each step has its number on a plaque on the front. The first step is wide enough for two ghosts (ties). **(my call)**
+- **Podium:** an awards stage: dark polished wood with gold trim and purple carpet on each step's top, modelled as a real model (not blocks). No stone brick: there is already a lot of it in both areas (Ryan, 2026-12-21: "I dont love the stone brick texture cause there is already alot of it on screen"; he picked the awards stage from three looks). Four steps in a row, left to right: second, first, third, fourth. First is tallest; fourth is a low step, so nobody stands on the floor. Each step has its number on a plaque on the front. The first step is wide enough for two ghosts (ties). **(my call)**
 - **Banner:** a cloth banner on two posts behind and above the podium carries the title, "EMPLOYEE OF THE MONTH", with the mode's name small beneath it, written in the world in the current language. They replace the title and mode name that sit on the screen today; nothing is left at the top of the screen except during a close finish (below). **(my call)**
 - **Light:** when the results start, the surroundings drop darker and the stage is lit warm. One spotlight per step with a visible beam, plus a soft wash on the crowd. The winner's light is the brightest thing in the picture.
-- **Crowd:** 10 to 14 of the city's pedestrian ghosts stand in two groups either side of the stage, facing it. They murmur and sway while waiting, lean in during the stand-off, hop and cheer at each arrival, loudest for the winner. The pedestrians that wander the level are hidden during the results. **(my call)**
+- **Crowd:** 10 to 14 ghosts stand in two groups either side of the stage, facing it. They are the same ghost model the players use, without scooters, in mixed colours and hats (Ryan, 2026-12-21: "the same ghosts model as the player uses no scooter"); not the city's pedestrians. They murmur and sway while waiting, lean in during the stand-off, hop and cheer at each arrival, loudest for the winner. The pedestrians that wander the level are hidden during the results. **(my call)**
 - **Confetti** falls from above the stage when the winner arrives, and keeps drifting lightly afterwards.
 - **Only there for the results:** the stage, banner, crowd and lights are hidden during play and appear behind the wipe.
 
@@ -114,6 +114,7 @@ Ryan (2026-12-20): a mode where the score does not decide the winner should have
 - **Contents unchanged:** picture, name, score, money breakdown, award, vote mark. Kept sparse.
 - **Arrival:** each card pops up as its player is revealed, instead of all sliding in together. The award part fills in after the winner is up.
 - **Place:** each card sits directly under its own ghost's step, in a strip along the bottom that the camera keeps clear of the podium.
+  - **In the stand-off (added 2026-12-21 after the first films; my call):** the finalists glide forward to stand in front of the steps they will share, in the order they waited in, and their cards stand under them there. Which of them gets which step is not shown: at the winner's beat the ghosts rise through their true steps and a card slides across if its step is the other one. Without this the cards' places named the winner as soon as they popped up.
 - **Winner's card** keeps its gold frame and slightly larger size.
 - **Rematch prompt:** one slim line along the bottom edge, under the cards ("A Rematch", "B Back to lobby", and the wait count online). It leaves the top-left corner. **(my call)**
 
@@ -124,6 +125,7 @@ Ryan (2026-12-20): a mode where the score does not decide the winner should have
 - The purple blocks and their grass patch are removed; the stage takes their place in front of the fountain.
 - The camera is turned so the fountain and its statue sit to one side and the mansion's front frames the winner.
 - The mansion's green windows dim when the results start, so they stop competing with the stage.
+- The ghosts' purple horn glow is toned down while the results are on (players and the guests in the crowd), so it does not flare over their faces; it goes back to normal when the results end. (Ryan, 2026-12-20: the glow is that bright in a match, "but that could be toned down for this screen".)
 - The two dead trees stay at the picture's edges as a frame.
 
 ### City centre (no golden round)
@@ -171,7 +173,7 @@ All of this section is Claude's call. Ryan decided what the player sees, not how
 - The podium, banner and beam are real models (Blender, headless, as the art passes have used). The plaques' numbers are part of the model or a texture; digits need no translation.
 - The banner's title is world-space text driven by the same localisation and fonts as the screen title, shrinking to fit.
 - Spotlights are realtime lights; the pipeline allows 4 to 8 extra lights per object and no extra-light shadows, so beams are meshes, not shadows. The darkening of the surroundings (and the mansion windows) is the builder's choice of method, as long as it reverses when the results end.
-- The crowd uses the existing civilian prefabs, standing (no pathing).
+- The crowd uses the players' own ghost model (the ghost from the player's scooter, on its own: no scooter, no game scripts), dressed in mixed colours and hats, with the ghost's own cheer and clap animations where they read without a scooter.
 - The stage replaces `Podium`, `Podium Grass` and the P1 to P4 spots in `FinalAreaScene`; the mayor and first lady already under `EnableThisForResults` join the crowd.
 
 ### Results in the city (no golden round)

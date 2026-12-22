@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using TMPro;
 using Udar.SceneManager;
@@ -108,7 +109,7 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
     void IMatchLoader.LoadHeld(MatchScene scene)
     {
         if (scene == MatchScene.Game)
-            StartGameLoad(true);
+            StartGameLoad(true, reload: GameManager.Instance.MainState == GameState.Results);
         else
             StartFinalOrderLoad(true);
     }
@@ -179,6 +180,7 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
             }
             HideLeaderboard();
             tutorialImage.sprite = ControlsScreen(); // change this if we have a different loading screen for after results
+            ShowOnView(view => view.ShowPlain());
             ShowLoadingScreen();
             sceneLoadCoroutune = StartCoroutine(LoadSceneAsync(PlayerSelectScene.BuildIndex, loadingScreenDelay, false, true));
         }
@@ -207,6 +209,8 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
 
             HideLeaderboard();
             tutorialImage.sprite = ControlsScreen();
+            // A rematch (and Restart) shows by itself, with no online minimum: MatchReset.ForRematch has just run
+            ShowPreMatch(holdForHost, reload || TutorialManager.SkipNextTutorial);
             ShowLoadingScreen();
             sceneLoadCoroutune = StartCoroutine(LoadSceneAsync(GameScene.BuildIndex, loadingScreenDelay, waitForConfirm, false, holdForHost));
             
@@ -237,7 +241,8 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
             if (golden)
                 tutorialImage.sprite = finalTut;
             ShowLoadingScreen();
-            ShowLeaderboard();
+            // Always the golden page (or the leaderboard alone): it replaces a pre-match page still up from the load before
+            ShowLeaderboard(holdForHost);
             sceneLoadCoroutune = StartCoroutine(LoadSceneAsync(FinalOrderScene.BuildIndex, loadingScreenDelay, golden, false, holdForHost));
         }
     }
@@ -283,7 +288,12 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
                 // Wait for player confirm
                 if (waitForConfirm)
                 {
-                    yield return new WaitForSeconds(5f);
+                    // The ready prompt shows as soon as loading is done, but 2 s after the screen covered at the earliest
+                    while (loadingScreenEnabled && coveredAt < 0f)
+                        yield return null; // the 2 s count from the cover, not from before it
+                    float wait = LoadingTiming.PromptWait(SecondsCovered);
+                    if (wait > 0f)
+                        yield return new WaitForSecondsRealtime(wait);
                     // Sets up the loading scene with the amount of players
                     LoadingScreenManager.Instance.InitalizeButtonGameobjects(PlayerInstantiate.Instance.Roster);
                     enableConfirm = true;
@@ -349,6 +359,51 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
         SwapToSceneAfterConfirm();
     }
 
+    Canvas loadingCanvas;
+
+    // The loading canvas, found even while it is inactive (Graphic.canvas is null then); cached once found
+    Canvas LoadingCanvas()
+    {
+        if (loadingCanvas == null && tutorialImage != null)
+            loadingCanvas = tutorialImage.GetComponentInParent<Canvas>(true);
+        return loadingCanvas;
+    }
+
+    // The page already built on the loading canvas, or null (clearing never builds one)
+    LoadingScreenView ExistingView()
+    {
+        Canvas canvas = LoadingCanvas();
+        return canvas != null ? LoadingScreenView.Existing(canvas) : null;
+    }
+
+    // The live loading screen on the loading canvas (the old picture's): built the first time it's asked for
+    // With no loading canvas to build on there is no live page (null): the old picture shows and the load goes on
+    // A failure in the page's code is logged and the screen falls back to the old picture: the scene load always goes on
+    void ShowOnView(Action<LoadingScreenView> show)
+    {
+        Canvas canvas = LoadingCanvas();
+        if (canvas == null)
+            return;
+        LoadingScreenView.Guarded(canvas, view =>
+        {
+            view.SecondsCovered = () => SecondsCovered;
+            show(view);
+        });
+    }
+
+    // The page before a match, from the rules it will play by: on an online client the host's shared ones, as the lobby
+    // card shows them (HouseRules.Playing is still the last match's during the first load). Online loads are the held ones
+    void ShowPreMatch(bool online, bool rematch)
+    {
+        OnlineGame shared = OnlineGame.Playing;
+        bool client = GameAuthority.IsOnline && GameAuthority.Role != NetworkRole.Host;
+        ShowOnView(view =>
+        {
+            HouseRules rules = LoadingRules.ForPreMatch(client, shared != null ? shared.SharedRules : null, HouseRules.Current, OrderManager.PublicLobby());
+            view.ShowPreMatch(LoadingContent.PreMatch(rules), PlayerInstantiate.Instance.Roster, online, rematch);
+        });
+    }
+
     const string KEYBOARD_SCREEN = "Loading/DOA_LoadingScreen_Keyboard"; // tools/loading-keyboard-art.py
     Sprite keyboardTut;
 
@@ -400,17 +455,25 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
         loadingScreenAnimation.SetTrigger("LoadIn");
     }
 
-    private void ShowLeaderboard()
+    // The golden round's page on the live loading screen: its rule tiles and a leaderboard of every player (the old text rows
+    // stay hidden), or the leaderboard alone when the match has no golden round. The ready prompt is the player strip's
+    private void ShowLeaderboard(bool online)
     {
-        leaderboardGO.SetActive(true);
-        for(int i=0;i<PlayerInstantiate.Instance.PlayerCount;i++)
+        ShowOnView(view =>
         {
-            OrderHandler oh = ScoreManager.Instance.GetHandlerOfIndex(i);
-            playerNames[i].gameObject.SetActive(true);
-            playerScores[i].gameObject.SetActive(true);
-            playerNames[i].text = $"{oh.Placement}. ({oh.transform.parent.name}) {oh.CompanyInfo.name}";
-            playerScores[i].text = $"${oh.Score}";
-        }
+        HouseRules rules = HouseRules.Playing;
+        PlayerRoster roster = PlayerInstantiate.Instance != null ? PlayerInstantiate.Instance.Roster : null;
+        // A missing roster or score manager is an empty leaderboard, still a page: the load goes on
+        var players = LoadingLeaderboardRules.Players(roster != null ? roster.Players.Select(slot => slot.Index) : null,
+            seat =>
+            {
+                OrderHandler handler = ScoreManager.Instance != null ? ScoreManager.Instance.GetHandlerOfIndex(seat) : null;
+                return handler != null ? (handler.Placement, handler.Score) : ((int, int)?)null;
+            },
+            Scoreboard.ShownName);
+        List<LeaderRow> rows = LoadingLeaderboardRules.Rows(players, rules.Mode);
+        view.ShowGolden(LoadingContent.Golden(rules), rows, roster, online);
+        });
     }
 
     private void HideLeaderboard()
@@ -421,6 +484,18 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
             playerScores[i].gameObject.SetActive(false);
         }
         leaderboardGO.SetActive(false);
+
+        // The live page's leaderboard gives its portraits back; the next page replaces the rest
+        try
+        {
+            LoadingScreenView view = ExistingView();
+            if (view != null)
+                view.Leaderboard.Clear();
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e); // the load goes on
+        }
     }
 
     private void HideLoadingScreen()
@@ -434,8 +509,8 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
         loadingScreenAnimation.SetTrigger("LoadOut");
     }
 
-    void LoadIn() { screenCovered = false; StartCoroutine(AnimateMaterial(false)); } // nothing switches scenes until it's covered (SwapToSceneAfterConfirm)
-    void LoadOut() { screenCovered = true; StartCoroutine(AnimateMaterial(true)); }
+    void LoadIn() { screenCovered = false; coveredAt = -1f; StartCoroutine(AnimateMaterial(false)); } // nothing switches scenes until it's covered (SwapToSceneAfterConfirm)
+    void LoadOut() { screenCovered = true; coveredAt = -1f; StartCoroutine(AnimateMaterial(true)); }
     const float WIPE_SPEED = 2.5f; // the loading screen's wipe covers in 0.4 s
 
     private IEnumerator AnimateMaterial(bool type)
@@ -453,6 +528,14 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
                 value += Time.deltaTime;
                 UIRenderMaterial.SetFloat("_Value", value);
             }
+
+            // Gone: the live page stops, unless the next load has already put the screen back up
+            LoadingScreenView view = ExistingView();
+            if (!loadingScreenEnabled && view != null)
+            {
+                try { view.Clear(); }
+                catch (Exception e) { Debug.LogException(e); LoadingScreenView.RestoreOld(view); }
+            }
         }
         // Decrease value unitl 0
         else
@@ -466,6 +549,12 @@ public class SceneManager : SingletonMonobehaviour<SceneManager>, ISceneFlow, IM
                 UIRenderMaterial.SetFloat("_Value", Mathf.Max(value, 0f));
             }
             screenCovered = true;
+            coveredAt = Time.unscaledTime;
         }
     }
+
+    float coveredAt = -1f; // unscaled time the cover wipe finished; -1 while uncovered
+
+    /// <summary>Unscaled seconds since the cover wipe finished (0 while uncovered): the loading screen's minimum is counted from it</summary>
+    public float SecondsCovered { get { return coveredAt < 0f ? 0f : Time.unscaledTime - coveredAt; } }
 }

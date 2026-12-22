@@ -49,6 +49,15 @@ Inventory for the Steam release (2026-09-22). "Used" = referenced by a build sce
   - `warning.ogg` (30 seconds left, Kings Crown and Infection): `impactBell_heavy_002.ogg` from Impact Sounds 1.0, https://kenney.nl/assets/impact-sounds
   - `pad.ogg` (a scooter crosses a boost pad; picked by the user 2026-11-16): `maximize_006.ogg` from Interface Sounds 1.0, https://kenney.nl/assets/interface-sounds
   - Loaded by name (`FeedbackSounds`), not through an Audio Object. A `steal` file placed here would replace the Steal whoosh above, which still plays.
+- `Assets/Audio/SFX/Results/` — the results show's eight sounds (`ResultsSound`), all **CC0** ✅ (public domain; each one's licence re-checked on its own page, checked 2026-12-20; attribution not required but given here). Picked by Ryan on 2026-12-20 and downloaded by him; the untouched originals are kept in `Logs/results-stage/sounds/` (git-ignored). `tools/results-stage/build_sounds.sh` makes each file from its original; edits are trims, fades, crossfaded loops, one layering and a level cap, nothing generated.
+  - `drumroll_loop.ogg` (the roll under the reveal): "Drum Roll 1 L" by Joseph SARDIN, BigSoundBank, https://bigsoundbank.com/drum-roll-1-l-s2402.html, CC0. Edit: the steady 0.75 s to 3.75 s of the roll, a 2.5 s loop with a 0.5 s crossfaded seam.
+  - `drum_slow.ogg` (the slow beat of a close finish's stand-off, one a second): "Timpani C2" by Terry93D, Freesound 369394, https://freesound.org/s/369394, CC0 1.0. Edit: the first second, the tail faded out.
+  - `cymbal.ogg` (the winner's crash): "CRASH 18 ZILDJIAN A CUSTOM PROJECTION.wav" by folktelemetry, Freesound 60987, https://freesound.org/s/60987, CC0 1.0. Edit: trimmed to 4.2 s, faded out, level capped.
+  - `murmur_loop.ogg` (the crowd under the whole show): "happy crowd at interval.wav" by PitchyWobble, Freesound 506719, https://freesound.org/people/PitchyWobble/sounds/506719, CC0 1.0. Edit: a steady 12 s stretch (31 s to 44 s), a loop with a 1 s crossfaded seam.
+  - `cheer.ogg` (each ghost's arrival): "Applause concert bar #3" by Joseph SARDIN, BigSoundBank, https://bigsoundbank.com/applause-concert-bar-3-s2481.html, CC0. Edit: trimmed to 2.3 s, faded out.
+  - `cheer_big.ogg` (the winner's cheer): "hooray.wav" by Vesperia94, Freesound 403057, https://freesound.org/s/403057, CC0 1.0, layered with the applause above. Edit: trimmed to 3.9 s and faded out, the applause mixed under it, level capped.
+  - `spotlight.ogg` (a light stops on a ghost): "Industrial switch #2" by Joseph SARDIN, BigSoundBank, https://bigsoundbank.com/industrial-switch-2-s3062.html, CC0. Edit: trimmed to the click and its ring (0.5 s), faded out.
+  - `tick.ogg` (the close finish's score count-up): "8-Bit - Collect sound / Timer / Countdown" by Breviceps, Freesound 450614, https://freesound.org/s/450614, CC0 1.0. Edit: trimmed to the blip (0.08 s).
 
 ## Art, models, textures
 

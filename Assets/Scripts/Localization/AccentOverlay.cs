@@ -17,6 +17,7 @@ public class AccentOverlay : MonoBehaviour
     // Where a mark sits on its letter, and how big, as a share of the letter's capital height
     const float ABOVE_GAP = 0.08f;
     const float LEAN = 0.12f; // the fonts lean right: marks above shift right a little
+    const float MARK_HALF = 0.17f; // half a mark's ink height, as a share of its square (tools/accent-art.py centres it)
 
     struct Placed
     {
@@ -168,6 +169,7 @@ public class AccentOverlay : MonoBehaviour
                 Image image = ImageAt(used++);
                 image.sprite = set != null ? set.Of(mark.Mark) : null;
                 image.color = letter.color;
+                image.material = LookOf(text.fontSharedMaterial);
                 Lay(image.rectTransform, letter, mark.Mark, set != null ? set.capUnits : 180f);
                 break;
             }
@@ -176,12 +178,42 @@ public class AccentOverlay : MonoBehaviour
             images[i].gameObject.SetActive(false);
     }
 
-    // A mark's square on a letter: above it (most), under it (ogonek, comma below), or across its stem (Ł)
+    static readonly Dictionary<Material, Material> looks = new Dictionary<Material, Material>();
+
+    /// <summary>
+    /// How a text's marks are drawn: as a plain UI image (null), unless the text's own look is brighter than white or
+    /// drawn later than usual (the results banner: a face 12 times white, after the light beams). Then the marks get a UI
+    /// material tinted as bright and drawn as late, or they show grey under the beams beside glowing letters (film
+    /// 2026-12-21). One per text look, made once
+    /// </summary>
+    internal static Material LookOf(Material text)
+    {
+        if (text == null || !text.HasProperty(ShaderUtilities.ID_FaceColor))
+            return null;
+        Color face = text.GetColor(ShaderUtilities.ID_FaceColor);
+        bool bright = face.maxColorComponent > 1f;
+        Material plain = Canvas.GetDefaultCanvasMaterial();
+        if (!bright && text.renderQueue <= plain.renderQueue)
+            return null;
+        if (!looks.TryGetValue(text, out Material look) || look == null)
+        {
+            look = new Material(plain) { name = "Accent Marks (" + text.name + ")", hideFlags = HideFlags.DontSave };
+            looks[text] = look;
+        }
+        look.SetColor("_Color", face);
+        look.renderQueue = text.renderQueue;
+        return look;
+    }
+
+    // A mark's square on a letter: above it (most), under it (ogonek, comma below), or across its stem (Ł). A mark above
+    // sits on the letter's own top (its glyph's), not the font's ascender line: in the game's fonts that line is well
+    // above the capitals, and the marks floated (film 2026-12-21: the results banner's and cards' carons)
     static void Lay(RectTransform square, TMP_CharacterInfo letter, AccentMark mark, float capUnits)
     {
         float cap = letter.ascender - letter.baseLine;
         float size = cap * 128f / capUnits;
         float centre = (letter.bottomLeft.x + letter.bottomRight.x) / 2f;
+        float top = letter.textElement != null ? letter.baseLine + letter.textElement.glyph.metrics.horizontalBearingY * letter.scale : letter.ascender;
         Vector2 at;
         switch (mark)
         {
@@ -195,7 +227,7 @@ public class AccentOverlay : MonoBehaviour
                 at = new Vector2(letter.bottomLeft.x + (letter.bottomRight.x - letter.bottomLeft.x) * 0.35f, letter.baseLine + cap * 0.45f);
                 break;
             default:
-                at = new Vector2(centre + cap * LEAN, letter.ascender + cap * ABOVE_GAP + size * 0.2f);
+                at = new Vector2(centre + cap * LEAN, top + cap * ABOVE_GAP + size * MARK_HALF);
                 break;
         }
         square.sizeDelta = new Vector2(size, size);

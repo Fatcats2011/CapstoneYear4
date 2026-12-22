@@ -208,6 +208,14 @@ public class ModeVisuals : MonoBehaviour
         ModeMatch match = ModeMatch.Current;
         // The highlight reel replays the round with stand-ins: the match's own crown, package and pillars wait until it's over
         bool reel = HighlightReel.Playing;
+        // An out player's WATCHING label is on its own overlay canvas: under the wipe to the results it would sit on top,
+        // naming the last player in (the winner) before the reveal (Scoreboard.UnderTheWipe)
+        if (spectateCanvas != null)
+        {
+            bool labelsShow = !Scoreboard.UnderTheWipe();
+            if (spectateCanvas.enabled != labelsShow)
+                spectateCanvas.enabled = labelsShow;
+        }
         bool crownShows = !reel && match != null && match.Mode == GameMode.KingsCrown;
         bool potatoShows = !reel && match != null && match.Mode == GameMode.HotPotato && match.PotatoSeat != ModeMatch.NONE;
 

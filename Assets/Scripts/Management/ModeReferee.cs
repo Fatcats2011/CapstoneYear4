@@ -136,7 +136,7 @@ public static class ModeReferee
         return ball.Sphere.transform.position;
     }
 
-    static void AddScore(int seat, int points)
+    internal static void AddScore(int seat, int points)
     {
         OrderHandler handler = OrderSync.HandlerIn(seat);
         if (handler == null)

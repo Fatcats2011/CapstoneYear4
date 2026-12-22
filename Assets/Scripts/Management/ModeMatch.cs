@@ -102,13 +102,17 @@ public class ModeMatch
 
     /// <summary>
     /// A player left mid-match: they hold nothing and count as gone. The potato waits POTATO_DELAY before it's lit again;
-    /// in Infection a new hunter is picked when the last one left, so the thieves can still be caught
+    /// in Infection a new hunter is picked when the last one left, so the thieves can still be caught. In Hot Potato
+    /// someone still in who leaves counts as out then: everyone left in is paid for outlasting them
     /// </summary>
-    public void Leave(int seat, float now)
+    public void Leave(int seat, float now, Action<int, int> addScore = null)
     {
         if (seat < 0)
             return;
+        bool wasIn = Mode == GameMode.HotPotato && (Players & ~Out & 1 << seat) != 0;
         Players &= ~(1 << seat);
+        if (wasIn)
+            PayOutlasted(addScore);
         Infected &= ~(1 << seat);
         if (CrownSeat == seat)
             CrownSeat = NONE; // back to its spot on the road
@@ -245,9 +249,7 @@ public class ModeMatch
                 if (PotatoSeat == NONE && now >= nextPotatoAt && !IsOver)
                     Light(now);
                 else if (PotatoSeat != NONE && now >= FuseEnd)
-                    Explode(now);
-                foreach (int seat in TimedModeRules.Seats(Players & ~Out))
-                    Pay(seat, TimedModeRules.SURVIVOR_POINTS_PER_SECOND, deltaTime, addScore);
+                    Explode(now, addScore);
                 break;
         }
     }
@@ -287,10 +289,11 @@ public class ModeMatch
         Changed?.Invoke();
     }
 
-    void Explode(float now)
+    void Explode(float now, Action<int, int> addScore)
     {
         int seat = PotatoSeat;
         Out |= 1 << seat;
+        PayOutlasted(addScore);
         PotatoSeat = NONE;
         nextPotatoAt = now + TimedModeRules.POTATO_DELAY;
         Happened?.Invoke(new ModeMoment(ModeMomentKind.PotatoExploded, seat, NONE));
@@ -300,6 +303,15 @@ public class ModeMatch
                 Happened?.Invoke(new ModeMoment(ModeMomentKind.LastStanding, winner, seat));
         }
         Changed?.Invoke();
+    }
+
+    // Hot Potato places by the order out: each one out pays everyone still in a point, so the last out holds the most
+    void PayOutlasted(Action<int, int> addScore)
+    {
+        if (addScore == null)
+            return;
+        foreach (int seat in TimedModeRules.Seats(Players & ~Out))
+            addScore(seat, TimedModeRules.OUTLASTED_POINTS);
     }
 
     void Pay(int seat, float perSecond, float deltaTime, Action<int, int> addScore)

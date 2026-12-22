@@ -1,6 +1,12 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.TestTools;
+using static DoA.Tests.TestHelpers;
 
 namespace DoA.Tests
 {
@@ -57,6 +63,8 @@ namespace DoA.Tests
     /// - Only the host starts loads. The host takes everyone back to the menu; a client going back alone leaves the
     ///   session first.
     /// - The loading screen never waits for A.
+    /// - With the real loader (Play Mode, the game scene): a rematch from the city's results loads the game scene again
+    ///   on the host and on a client; during a match a load of the game scene still does nothing.
     /// </summary>
     public class OnlineSceneFlowTests
     {
@@ -127,9 +135,11 @@ namespace DoA.Tests
             flow.LoadGameScene();
 
             loader.RaiseHeldSceneReady();
+            now = LoadingTiming.ONLINE_MIN_SECONDS; flow.Tick(); // time alone isn't what holds it
             Assert.AreEqual(0, loader.Shows, "the other machine is still loading");
 
             link.RaiseMachineLoaded(CLIENT, MatchScene.Game);
+            now = LoadingTiming.ONLINE_MIN_SECONDS; flow.Tick(); // the screen has been up its minimum
             Assert.AreEqual(1, loader.Shows, "shown here");
             CollectionAssert.AreEqual(new[] { MatchScene.Game }, link.Shows, "and on every machine");
 
@@ -157,8 +167,92 @@ namespace DoA.Tests
             loader.RaiseHeldSceneReady();
 
             flow.MachineLeft(CLIENT);
+            now = LoadingTiming.ONLINE_MIN_SECONDS; flow.Tick();
 
             Assert.AreEqual(1, loader.Shows, "the match starts without it");
+        }
+
+        [Test]
+        public void Host_EveryoneLoadedInTwoSeconds_ShowsAtEight()
+        {
+            LinkAsHost();
+            flow.LoadGameScene();
+            now = 2f; loader.RaiseHeldSceneReady();
+            link.RaiseMachineLoaded(CLIENT, MatchScene.Game);
+
+            for (now = 2f; now < 8f; now += 0.5f)
+                flow.Tick();
+            CollectionAssert.IsEmpty(link.Shows, "everyone has it, but the screen hasn't been up 8 s");
+            Assert.AreEqual(0, loader.Shows);
+
+            now = 8f; flow.Tick();
+            now = 9f; flow.Tick();
+            CollectionAssert.AreEqual(new[] { MatchScene.Game }, link.Shows, "exactly one show");
+            Assert.AreEqual(1, loader.Shows);
+        }
+
+        [Test]
+        public void Host_AMachineLeavesMidLoad_StillWaitsForEight_ThenShows()
+        {
+            LinkAsHost();
+            flow.LoadGameScene();
+            now = 2f; loader.RaiseHeldSceneReady();
+
+            now = 3f; flow.MachineLeft(CLIENT);
+            CollectionAssert.IsEmpty(link.Shows, "the one that left doesn't show the match early");
+
+            now = 7.9f; flow.Tick();
+            CollectionAssert.IsEmpty(link.Shows);
+            now = 8f; flow.Tick();
+            CollectionAssert.AreEqual(new[] { MatchScene.Game }, link.Shows, "and it isn't stranded");
+        }
+
+        [Test]
+        public void Host_ReturnToMenuWhileWaitingOutTheMinimum_NeverShowsTheMatch()
+        {
+            LinkAsHost();
+            flow.LoadGameScene();
+            now = 2f; loader.RaiseHeldSceneReady();
+            link.RaiseMachineLoaded(CLIENT, MatchScene.Game);
+
+            flow.ReturnToMenu();
+            now = 9f; flow.Tick();
+
+            CollectionAssert.IsEmpty(link.Shows);
+            Assert.AreEqual(0, loader.Shows);
+        }
+
+        [Test]
+        public void Host_LeaveToMenuWhileWaitingOutTheMinimum_NeverShowsTheMatch()
+        {
+            LinkAsHost();
+            flow.LoadGameScene();
+            now = 2f; loader.RaiseHeldSceneReady();
+            link.RaiseMachineLoaded(CLIENT, MatchScene.Game);
+
+            flow.LeaveToMenu();
+            now = 9f; flow.Tick();
+
+            CollectionAssert.IsEmpty(link.Shows);
+            Assert.AreEqual(0, loader.Shows);
+        }
+
+        [Test]
+        public void Host_ARematch_ShowsAsSoonAsEveryoneHasIt()
+        {
+            LinkAsHost();
+            try
+            {
+                flow.Rematch();
+                loader.RaiseHeldSceneReady();
+                link.RaiseMachineLoaded(CLIENT, MatchScene.Game);
+
+                CollectionAssert.AreEqual(new[] { MatchScene.Game }, link.Shows, "no minimum on a rematch");
+            }
+            finally
+            {
+                TutorialManager.SkipNextTutorial = false;
+            }
         }
 
         [Test]
@@ -169,6 +263,7 @@ namespace DoA.Tests
             flow.LoadFinalOrderScene();
             link.RaiseMachineLoaded(CLIENT, MatchScene.FinalOrder);
             loader.RaiseHeldSceneReady();
+            now = LoadingTiming.ONLINE_MIN_SECONDS; flow.Tick();
 
             CollectionAssert.AreEqual(new[] { MatchScene.FinalOrder }, link.Loads);
             CollectionAssert.AreEqual(new[] { MatchScene.FinalOrder }, loader.HeldLoads);
@@ -394,6 +489,153 @@ namespace DoA.Tests
             {
                 TutorialManager.SkipNextTutorial = false;
             }
+        }
+
+        // ---- The real loader (Play Mode, the game scene). No lambda captures a local: after EnterPlayMode even
+        // assigning one throws, so nothing here uses the fields SetUp filled ----
+
+        const string MENU_SCENE = "Assets/Scenes/Alex Player Testing.unity";
+        const float RELOAD = 90f; // seconds, wall clock, for the game scene to load again in batch mode
+
+        [UnityTearDown]
+        public IEnumerator LeavePlayMode()
+        {
+            if (!Application.isPlaying)
+                yield break;
+
+            yield return new ExitPlayMode();
+            EditorSceneManager.playModeStartScene = null;
+            TestPlayers.RemoveAll();
+            SceneFlow.Current = null;
+            HouseRules.Current = HouseRules.Playing = HouseRules.Normal;
+            TutorialManager.SkipNextTutorial = false;
+        }
+
+        static float RealNow() { return Time.realtimeSinceStartup; }
+
+        static IEnumerable<ulong> HostAlone() { return new[] { HOST }; }
+
+        // Play Mode starts in the menu (the test yields EnterPlayMode itself: an Edit Mode test can't from a nested one)
+        static EnterPlayMode InTheMenu()
+        {
+            ResultsStageSetup.EnsureBuilt();
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            return new EnterPlayMode();
+        }
+
+        // Then a local match in the city with no golden round, its results showing there as such a match ends
+        static IEnumerator IntoTheCitysResults()
+        {
+            yield return ResultsScreenTests.IntoAMatch(1);
+            GameManager.Instance.SetGameState(GameState.Results);
+            yield return null;
+            Assert.AreEqual(GameState.Results, State(), "the results in the city");
+        }
+
+        static bool WaitingForA() { return ((ISceneFlow)SceneManager.Instance).WaitingForConfirm; }
+
+        // The loading screen's page before a match, as seen while a rematch loads: whether it showed, and whether its online
+        // bar (shown only before a first online match, not a rematch: LoadingScreenView.ShowPreMatch) ever showed with it
+        static bool pageSeen, barSeen;
+
+        static void WatchThePage()
+        {
+            foreach (LoadingScreenView view in UnityEngine.Object.FindObjectsOfType<LoadingScreenView>(true))
+            {
+                if (!view.PageShowing)
+                    continue;
+                pageSeen = true;
+                barSeen |= view.BarShowing;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Host_RematchFromTheGameScene_LoadsItAgain()
+        {
+            yield return InTheMenu();
+            yield return IntoTheCitysResults();
+            GameObject oldCity = new GameObject("Something of the city before the rematch");
+            FakeMatchLink session = new FakeMatchLink { IsHost = true };
+            OnlineSceneFlow online = new OnlineSceneFlow(SceneManager.Instance, SceneManager.Instance, RealNow);
+            online.Link(session, HostAlone, HOST, null);
+
+            pageSeen = barSeen = false;
+            online.Rematch();
+            bool waitedForA = false;
+            float deadline = Time.realtimeSinceStartup + RELOAD;
+            while (!(session.Shows.Count > 0 && oldCity == null) && Time.realtimeSinceStartup < deadline)
+            {
+                waitedForA |= WaitingForA();
+                WatchThePage();
+                yield return null;
+            }
+
+            CollectionAssert.AreEqual(new[] { MatchScene.Game }, session.Shows, "loaded here (HeldSceneReady): shown on every machine");
+            Assert.IsTrue(oldCity == null, "the game scene loaded again");
+            Assert.AreNotEqual(GameState.Results, State(), "the results are over");
+            Assert.IsFalse(waitedForA, "a rematch never waits for a press to start");
+            Assert.IsTrue(pageSeen, "the page before the match shows while it loads");
+            Assert.IsFalse(barSeen, "as a rematch's: no online bar");
+            online.Unlink();
+        }
+
+        [UnityTest]
+        public IEnumerator Client_RematchFromTheGameScene_LoadsItAgain()
+        {
+            yield return InTheMenu();
+            yield return IntoTheCitysResults();
+            GameObject oldCity = new GameObject("Something of the city before the rematch");
+            FakeMatchLink session = new FakeMatchLink { IsHost = false };
+            OnlineSceneFlow online = new OnlineSceneFlow(SceneManager.Instance, SceneManager.Instance, RealNow);
+            online.Link(session, BothMachines, CLIENT, null);
+
+            pageSeen = barSeen = false;
+            session.RaiseRematchRequested();
+            session.RaiseLoadRequested(MatchScene.Game);
+            bool waitedForA = false;
+            float deadline = Time.realtimeSinceStartup + RELOAD;
+            while (session.Reported.Count == 0 && Time.realtimeSinceStartup < deadline)
+            {
+                waitedForA |= WaitingForA();
+                WatchThePage();
+                yield return null;
+            }
+            CollectionAssert.AreEqual(new[] { MatchScene.Game }, session.Reported, "loaded here (HeldSceneReady): the host hears it");
+            Assert.IsTrue(oldCity != null, "held until the host shows it");
+
+            session.RaiseShowRequested(MatchScene.Game);
+            deadline = Time.realtimeSinceStartup + RELOAD;
+            while (oldCity != null && Time.realtimeSinceStartup < deadline)
+            {
+                waitedForA |= WaitingForA();
+                WatchThePage();
+                yield return null;
+            }
+
+            Assert.IsTrue(oldCity == null, "the game scene loaded again");
+            Assert.IsFalse(waitedForA, "a rematch never waits for a press to start");
+            Assert.IsTrue(pageSeen, "the page before the match shows while it loads");
+            Assert.IsFalse(barSeen, "as a rematch's: no online bar");
+            online.Unlink();
+        }
+
+        [UnityTest]
+        public IEnumerator LoadHeldGame_DuringAMatch_StillDoesNotReload()
+        {
+            yield return InTheMenu();
+            yield return ResultsScreenTests.IntoAMatch(1);
+            GameObject city = new GameObject("Something of the city");
+            FakeMatchLink session = new FakeMatchLink { IsHost = false };
+            OnlineSceneFlow online = new OnlineSceneFlow(SceneManager.Instance, SceneManager.Instance, RealNow);
+            online.Link(session, BothMachines, CLIENT, null);
+
+            session.RaiseLoadRequested(MatchScene.Game);
+            yield return Wait(3f);
+
+            Assert.AreEqual(GameState.Begin, State(), "the match goes on");
+            Assert.IsTrue(city != null, "the game scene isn't loaded again under it");
+            CollectionAssert.IsEmpty(session.Reported, "nothing loaded");
+            online.Unlink();
         }
     }
 }

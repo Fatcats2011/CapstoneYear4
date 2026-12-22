@@ -53,9 +53,10 @@ public class CompassIconUI : MonoBehaviour
     public void SetDistanceText()
     {
         // Called every frame: the texts change (and their canvas rebuilds) only when the whole distance does
-        if (distance == shownDistance)
+        if (distance == shownDistance || !TextDue(Time.unscaledTime, textAt))
             return;
 
+        textAt = Time.unscaledTime;
         shownDistance = distance;
         string text = DistanceText(distance);
         distanceText.text = text;
@@ -70,6 +71,19 @@ public class CompassIconUI : MonoBehaviour
     }
 
     int shownDistance = int.MinValue; // the distance the texts show
+    float textAt = float.NegativeInfinity; // when they last changed
+
+    /// <summary>How often a distance is rewritten at most, in seconds</summary>
+    internal const float TEXT_EVERY = 0.2f;
+
+    /// <summary>
+    /// Whether a distance may be rewritten. At speed it changes about every frame, and each change lays out three texts for
+    /// each mark of each player's compass: far faster than anyone reads, and the most the HUD cost
+    /// </summary>
+    internal static bool TextDue(float now, float changedAt)
+    {
+        return now - changedAt >= TEXT_EVERY || now < changedAt;
+    }
 
     internal const float PRICE_SIZE = 18f;
     TMP_Text[] priceLines;

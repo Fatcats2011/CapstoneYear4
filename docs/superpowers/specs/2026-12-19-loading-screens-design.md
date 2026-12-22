@@ -1,6 +1,6 @@
 # Loading screens overhaul: design
 
-Date: 2026-12-19. Branch: steam-phase1a. Status: awaiting Ryan's approval.
+Date: 2026-12-19. Branch: steam-phase1a. Status: approved by Ryan 2026-12-19.
 
 Mockups (layout only, stand-in art): `.superpowers/brainstorm/1060-1797712046/content/loading-screens-v3.html` (English) and `loading-screens-lang.html` (German, Hungarian, awkward names).
 
@@ -93,8 +93,8 @@ With STEALS off in Standard, tile 3 becomes a line about harder orders paying mo
 - **Left:** three picture tiles: ONE GOLDEN PACKAGE / WORTH MORE THE LONGER IT'S HELD / BOOST INTO THE HOLDER TO STEAL IT.
 - **Right: leaderboard,** one row per player in placement order: place, ghost, colour, name, seat label, money. No company name. Nothing else.
 - **Bottom:** the ready prompt with its count, or online the countdown bar; then the tip line.
-- Only Standard and Gold Rush have a golden round, and both score in money.
-- When the match has no golden round (GOLDEN ORDER off, or a timed mode passing through this load on its way to the results), this load shows the leaderboard only, with no tiles and no hold. The figure in each row is that seat's score exactly as the in-match scoreboard shows it (Claude's call).
+- Only Standard has a golden round (ModeRules: GOLDEN ORDER is a Standard rule; Gold Rush's big moments are its Mother Lodes), and only with GOLDEN ORDER on. Every other load through this screen (Gold Rush, Kings Crown, Infection, Hot Potato, or Standard with it off) is the RESULTS page below.
+- When the match has no golden round (GOLDEN ORDER off, or a timed mode passing through this load on its way to the results), this load shows the leaderboard only, titled RESULTS, with no tiles and no ready press. Online it still takes the 8-second minimum and shows the countdown bar, as every non-rematch online load does (see Timing). The figure in each row is that seat's score exactly as the in-match scoreboard shows it (Claude's call).
 
 ## Tips
 
@@ -171,3 +171,16 @@ Ryan left the how to Claude.
 - GDD: the loading screens, tips, timing and the golden leaderboard. TDD: the new classes and tests. Both get a revision line and a minor version bump.
 - `docs/controls.md`: the "Stays English" line and the "doesn't change with a rebind" line both become untrue and are corrected.
 - A playtest entry in EDITOR-TODO.
+
+## As built
+
+Deliberate differences found while building (2026-12-20):
+
+- **Controller pictures:** the pad is cut out of the last loading painting (`DOA_LoadingScreenNEW.png`) with its lines and words taken out, and there is a matching PlayStation pad. A player on a PlayStation pad (by the same button-art rule the button prompts use) sees the PlayStation picture, every other pad the Xbox-style one. The words, lines and a small button symbol beside a word are drawn by the game, so they translate and follow rebinds. If a rebind leaves no clean line for a word, it loses its line and shows its button beside it.
+- **Keyboard picture:** a grid of six cells in two columns of three, each the player's own key cap(s) and the word, with no lines. The arrow keys are not shown.
+- **Switching:** one picture area changes between the kinds of device in use (Xbox-style pad, PlayStation pad, keyboard) every 8 seconds, 4 online, with a short fade. There is no corner keyboard box.
+- **Leaderboard-only title:** a load with no golden round is titled RESULTS (the game's existing line), not GOLDEN ORDER.
+- **Infection and Hot Potato figures:** Infection is won on points, so its rows show them as a bare number (its in-match board rows show none). Hot Potato is won by being the last one in, not on points ("no score where score doesn't decide", Ryan, 2026-12-20), so its rows have no figure and the name takes the room; the place is the same placement the results use (who went out when).
+- **Online minimum:** the host counts the 8 seconds from the start of the round's load, using an injected clock, about 0.4 s before the wipe finishes. The countdown bar counts from the wipe. Leaving or returning to the menu cancels a round still waiting out its minimum.
+- **Local pre-match page:** it never shows a CPU card, because local CPU drivers are seated only at the opening cutscene.
+- **"PLAYER n":** the seat label stays English in every language (no translated key exists).

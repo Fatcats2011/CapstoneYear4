@@ -62,6 +62,8 @@ public class OnlineSceneFlow : ISceneFlow
     ulong self;                       // this machine's Netcode client id
     Action leave;                     // client: leaves the session
     LoadRound round;                  // host: the load in progress
+    float roundBegunAt;               // host: when it began (real time): the screen's minimum is counted from here
+    bool roundIsRematch;              // host: it's a rematch's load: no minimum
     MatchScene loading;               // client: the scene the host asked for
 
     /// <param name="localFlow">The local loader: it takes this machine back to the menu</param>
@@ -91,6 +93,9 @@ public class OnlineSceneFlow : ISceneFlow
         string report = watch.Tick(realTime());
         if (report != null)
             LoadTimed?.Invoke(report);
+
+        if (round != null && round.Ready)
+            ShowIfEveryoneHasIt();
     }
 
     /// <summary>
@@ -165,7 +170,7 @@ public class OnlineSceneFlow : ISceneFlow
         link.RequestRematch();
         MatchReset.ForRematch();
         RematchStarted?.Invoke();
-        Begin(MatchScene.Game);
+        Begin(MatchScene.Game, true);
     }
 
     /// <summary>Host: a rematch starts (its load follows): the seats the match plays with are settled here (OnlineGame tops up CPU drivers)</summary>
@@ -173,6 +178,7 @@ public class OnlineSceneFlow : ISceneFlow
 
     public void ReturnToMenu()
     {
+        round = null; // a load still waiting out its minimum time is cancelled: it must not show later
         if (IsHost)
             link.RequestReturn();
         else if (link != null && leave != null)
@@ -188,6 +194,7 @@ public class OnlineSceneFlow : ISceneFlow
     /// </summary>
     public void LeaveToMenu()
     {
+        round = null; // as in ReturnToMenu
         if (link != null && leave != null)
             leave();
 
@@ -230,12 +237,14 @@ public class OnlineSceneFlow : ISceneFlow
     }
 
     // Host: a match scene loads on every machine. A client's own countdown or clock starts nothing: the host decides
-    void Begin(MatchScene scene)
+    void Begin(MatchScene scene, bool rematch = false)
     {
         if (!IsHost || loader == null)
             return;
 
-        watch.Start(scene, realTime());
+        roundBegunAt = realTime();
+        roundIsRematch = rematch;
+        watch.Start(scene, roundBegunAt);
         round = new LoadRound(scene, machines());
         link.RequestLoad(scene);
         loader.LoadHeld(scene);
@@ -268,9 +277,11 @@ public class OnlineSceneFlow : ISceneFlow
         ShowIfEveryoneHasIt();
     }
 
+    // Host: shows the match once every machine has it (or has left) and the screen has been up long enough. Tick asks
+    // again each frame while only the time is missing
     void ShowIfEveryoneHasIt()
     {
-        if (round == null || !round.Ready)
+        if (round == null || !LoadingTiming.MayShow(round.Ready, realTime() - roundBegunAt, roundIsRematch))
             return;
 
         MatchScene scene = round.Scene;

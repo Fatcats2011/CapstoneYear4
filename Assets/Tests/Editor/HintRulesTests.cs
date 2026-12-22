@@ -65,10 +65,17 @@ namespace DoA.Tests
         }
 
         [Test]
-        public void HintsShow_InEveryStateButTheTutorial()
+        public void HintsShow_InEveryStateButTheTutorialAndTheResults()
         {
             foreach (GameState state in System.Enum.GetValues(typeof(GameState)))
-                Assert.AreEqual(state != GameState.Tutorial, HintRules.ShowsIn(state), state.ToString());
+                Assert.AreEqual(state != GameState.Tutorial && state != GameState.Results, HintRules.ShowsIn(state), state.ToString());
+        }
+
+        [Test]
+        public void ShowsIn_NotInResults()
+        {
+            // The results can play in the city, where the match was: no hint over the reveal
+            Assert.IsFalse(HintRules.ShowsIn(GameState.Results));
         }
 
         [Test]

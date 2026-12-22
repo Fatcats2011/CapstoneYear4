@@ -92,6 +92,22 @@ public class PlayerCameraResizer : MonoBehaviour
         phaseRender.GetComponent<Image>().material = phaseTransitionMaterialMain;
     }
 
+    static readonly List<PlayerCameraResizer> views = new List<PlayerCameraResizer>();
+
+    void OnEnable()
+    {
+        views.Add(this);
+    }
+
+    void OnDisable()
+    {
+        views.Remove(this);
+        CameraBudget.ShowBackdrop(views);
+    }
+
+    /// <summary>The part of the screen this player's view draws this frame: none of it while the camera is off</summary>
+    internal Rect ScreenDrawn { get { return referenceCam != null && referenceCam.isActiveAndEnabled && referenceCam.targetTexture == null ? referenceCam.rect : Rect.zero; } }
+
     bool viewHidden;    // the main camera is off because a full-screen camera covers it (CameraBudget)
     bool previewHidden; // the menu preview camera is off outside player select (CameraBudget)
 
@@ -113,6 +129,7 @@ public class PlayerCameraResizer : MonoBehaviour
                 viewHidden = false;
             }
         }
+        CameraBudget.ShowBackdrop(views);
 
         if (playerCamera != null && GameManager.Instance != null)
         {
@@ -273,6 +290,9 @@ public class PlayerCameraResizer : MonoBehaviour
 
         //// Add via bitwise to include the camera layer
         iconCamera.cullingMask |= (1 << iconLayer);
+
+        // The HUD's camera draws its icons, so it needn't render
+        WorldIcons.Attach(gameObject, iconCamera, drivingUICamera, referenceCam);
     }
 
     public static void UpdatePlayerObjectLayer(List<GameObject> objectsToChange, int playerPos, Camera iconCamera)

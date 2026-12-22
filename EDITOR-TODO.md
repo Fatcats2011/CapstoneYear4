@@ -28,7 +28,7 @@ Things only you can do in the Unity editor (and on two PCs), top to bottom. Upda
   - URP Asset shadows: 150 m, 2 cascades, 2048, extra-light shadows off.
   - HDR off if the bloom still looks right; keep one of Bloom and BenDayBloom.
   - Player Settings: IL2CPP; Graphics Jobs on.
-  - Prefabs: animator culling; the compass on its own Canvas; static scenery and an occlusion rebake per scene.
+  - Prefabs: animator culling; the compass on its own Canvas; static scenery. No occlusion rebake: measured, it is slower.
 - **For 120 FPS** you need a 120 Hz+ monitor, or `vsync=0` in `settings.cfg`.
 
 ## 13. Optional: tidy the game scene (2 minutes, main editor only)
@@ -203,6 +203,63 @@ Nothing here has been played yet.
   - The opening and other cutscenes show, not black. Join someone else's game: no bright blob or broken lighting.
   - Options → DISPLAY: FULLSCREEN STYLE is dimmed. Switch to windowed with A: the window fits with its title bar showing. Go to a match and back: the window keeps its size.
   - Send the log. Mac: `~/Library/Logs/The Boo Crew/Dead on Arrival/Player.log`. Linux: `~/.config/unity3d/The Boo Crew/Dead on Arrival/Player.log`.
+
+## 16zk. Results on a stage (20 minutes in the editor, then 30 minutes of play, 1 to 4 players on one PC, then two PCs online)
+
+- **Setup first (in the editor):** run `DoA/Setup/Results Stage` once, then save both scenes, `Design Scene(Main)` and `FinalAreaScene`. Until then a match without the golden order still loads the courtyard, and the city has no stage.
+- **Local, 4 players, one match of each kind:** golden order off (results on a stage in the city, no loading screen), golden order on (the stage in the courtyard). Last place is shown first, the winner last. No score, place or winner shows before its turn.
+- **Online:** one match on two PCs with the golden order off. Both show the same order and winner at the same time. Vote a rematch from the city results: it starts on both.
+- **Hot Potato:** the cards show places (1ST, 2ND...), never money. Get knocked out before the end: your WATCHING label shows while you watch, and is gone before the wipe to the results.
+- **Online, quit as the match ends:** on three PCs, have one player quit just as the results' wipe starts. The other two still show the real winner on the top step with their own score.
+- **Main Menu under the wipe:** pause as the wipe to the results starts and pick Main Menu. You reach the menu; the results never show.
+- **Close finish and tie:** if you can, finish with second place within a tenth of first (e.g. $500 and $455), then on the same money. TOO CLOSE TO CALL shows, the finalists' scores count up together as one number, and on a tie every tied winner's card goes gold.
+- **Listen:** the drum roll and the crowd's murmur loop with no click or gap. The cheer as each player lands is not too loud. The drum roll hands over smoothly to the slow drum. Check every sound against the music.
+- **Look:**
+  - The winner's crown, held out to the side for about 2 seconds after the reveal: does it read as held, or floating?
+  - Between the highlight reel and the wipe, the game shows for about half a second. Fine, or a glitch?
+  - Pause during the reel or the wipe: the results wait until you unpause.
+  - In the courtyard, the mayor and the first lady stand about 1.7 times a player's size. Right size?
+  - The horns' glow is toned down on this screen only. Still looks right?
+  - Under the wipe and on the stage, the live scoreboard and the button hints are gone.
+  - In the stand-off, the finalists step forward out of the row to stand in front of the steps, and each card stands under its own ghost. Their cards look alike (plain frame, no gold) and, when it's close, every finalist's score counts up as one number, also in a three- or four-way tie. At the winner, any card whose player ends on another step slides across to it, and only then the frames take their colours. Does anything tell you the winner before that moment?
+- **Czech and Hungarian:** the accents the fonts lack are drawn over the letters (Ě, Č, Ű). They used to float about half a letter too high on every screen and showed grey on the banner; they now sit on the letter's top and glow as the banner's letters do. Check them on screen (results banner, cards, the BACK TO LOBBY strip), and that `results.tooclose` reads right in each language (ask a native speaker if you can).
+- **Was 16zi:** "With it off, a page titled RESULTS shows the leaderboard alone" in 16zi is now only seen when a scene has no stage. With the stage set up, a no-golden match shows its results on the city stage instead.
+
+## 16zj. Frame rate fixes (10 minutes, 3 or 4 players on one PC)
+
+- **Props:** drive into gravestones, barrels, benches and cans. They should fly as before, with no bounce or rumble off them, and come back later.
+- **Icons:** the arrows over rivals, the packages over orders and their prices show in every view, through walls, and still while phasing.
+- **Sounds:** the first pickup, delivery, steal and the golden round's music start without a freeze.
+- **3 players:** the purple backdrop still shows beside the bottom view. Pause and unpause: no black or leftover picture.
+- **Frame rate:** press F6, or read the `Perf:` lines in `Player.log`. VSync stops it at the monitor's refresh rate.
+
+## 16zi. New loading screens (30 minutes, 1 to 4 players on one PC, then two PCs online)
+
+- **Local, 1 to 4 players, pads and the keyboard:** start a match. The page names the mode, says how to win, has three rule tiles, the controls picture, a card per player and a tip along the bottom.
+- **Every mode:** Standard, Gold Rush, Kings Crown, Infection, Hot Potato. Each says its own rules and tips. Do the rules match what you play?
+- **Match rules:** turn some on (short, hard CPU drivers, speed, gravity, bounce, waves, no steals). A badge shows for each, and only for what differs. With steals off, no tile or tip talks about stealing.
+- **Ready press:** the ready button shows after about 2 seconds, never at once. Press it on each pad and on Space. It turns into a tick, and the match starts when everyone has pressed.
+- **Controls picture:** with a pad and the keyboard together it changes every 8 seconds. All on pads shows only the pad. The keyboard shows a grid of your own keys next to each word. Can you read it in 2 seconds?
+- **PlayStation pad:** plug one in. The PlayStation picture shows, and the words point at the right buttons. This picture has never been seen with a real pad.
+- **Mixed devices:** a local game with an Xbox-style pad, a PlayStation pad and a keyboard cycles through all three pictures.
+- **Rebind:** move Boost and Drift to other keys, then to other buttons. The picture follows. With two players on the same kind of pad it shows the default buttons.
+- **Rebind on a pad:** put Boost on Y and Drift on X. One word shows a button symbol instead of a line. Check it still reads.
+- **Golden order on, then off:** with it on, the page before the golden round shows a leaderboard (ghost, name, seat, money). It has no top value, no "who can win" and no gap. With it off, a page titled RESULTS shows the leaderboard alone and nobody has to press anything.
+- **Online, host and client:** the screen stays at least 8 seconds, with a bar that drains. Each machine shows only its own device. The client shows the host's mode and rules, not the last match's. Is 8 seconds right, or too long?
+- **Rematch:** no bar and no minimum wait. Then leave to the menu while a load is waiting: the match must not show afterwards.
+- **Another language and large text:** German and Hungarian, then Options → ACCESSIBILITY → TEXT SIZE at the biggest. Nothing cut off or on top of anything. Is the keyboard grid still readable in another language at large text?
+- **Back to the menu:** the plain screen shows the logo and nothing else.
+
+⚠️ To watch:
+- **Tips:** a few were written from the code, not tested in play ("the crown makes your boost recharge slower", "the ring glows when boost is ready", "boost recharges slower while you carry a package"). Tell me if one is wrong.
+- **CPU cards:** a local pre-match page has no card for CPU drivers. They are only seated at the opening cutscene. Online and golden pages do show them.
+- **Leaving after the others pressed ready:** the load keeps waiting. This was already so before the new screens.
+- **Infection and Hot Potato:** Hot Potato rows show no number (score does not decide it); Infection shows points. Check both read right.
+- **Keyboard grid:** it leaves out the arrow keys and reads a little left-heavy with short English words. Good enough?
+- **Accent marks:** on letters like Ő and Ű the drawn marks float a little high. This is the whole game, not just these screens.
+- **PLAYER n:** stays English in every language.
+- **Translations:** not reviewed. A native check is wise for Hungarian, Romanian and Turkish.
+- **The old loading pictures:** still in the project until you have played these.
 
 ## 16zh. Fixes from 19 December (20 minutes, 2 to 4 players on one PC)
 

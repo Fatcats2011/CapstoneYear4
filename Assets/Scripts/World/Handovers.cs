@@ -45,6 +45,7 @@ public class Handovers : MonoBehaviour
         public MeshRenderer parcel, light;
         public MaterialPropertyBlock block;
         public bool pickup, calm;
+        public bool alone;              // the smoke and hearts only, with no package (Poof)
         public Transform target, rider; // the order's own mesh, and the scooter
         public OrderGhost customer;
         public Vector3 from, to, at;    // where the package left, where it's going, and where the light is
@@ -97,10 +98,45 @@ public class Handovers : MonoBehaviour
         Draw(show);
     }
 
+    /// <summary>
+    /// The drop-off's happy puff of ghost smoke, its star and hearts, alone at a spot with no package (the results reveal:
+    /// a ghost leaving the waiting row, and arriving on its step)
+    /// </summary>
+    public static void Poof(Vector3 at, Color colour)
+    {
+        Handovers made = Ready();
+        Show show = made.shows[made.next];
+        made.next = (made.next + 1) % POOL;
+        show.pickup = false;
+        show.alone = true;
+        show.calm = Comfort.ReduceMotion;
+        show.target = show.rider = null;
+        show.customer = null;
+        show.from = show.to = show.at = at;
+        show.age = 0f;
+        show.life = DROPOFF_LIFE;
+
+        show.lightMesh.sharedMesh = made.poof;
+        show.block.SetColor(COLOUR, colour);
+        show.block.SetVector(FOOT, at);
+        show.block.SetFloat(SIZE, 1f);
+        show.block.SetFloat(CALM, show.calm ? 1f : 0f);
+        show.block.SetFloat(CATCHES, 0f); // the star and the hearts at once,
+        show.block.SetFloat(POOFS, 0f);   // ...and the smoke
+        show.block.SetFloat(SEED, Random.value * 10f);
+        show.block.SetVector(FROM, new Vector4(at.x, at.y, at.z, 0f));
+        show.block.SetVector(TO, at);
+        show.block.SetFloat(ALONG, 10f);  // no package, so no trail: it has long caught up
+        show.light.gameObject.SetActive(true);
+        show.parcel.gameObject.SetActive(false);
+        Draw(show);
+    }
+
     Show Begin(Order order, Vector3 from, Vector3 beam, bool pickup)
     {
         Show show = shows[next];
         next = (next + 1) % POOL;
+        show.alone = false;
 
         Transform mesh = order.orderMeshObject.transform;
         MeshFilter shape = mesh.GetComponent<MeshFilter>();
@@ -163,7 +199,7 @@ public class Handovers : MonoBehaviour
     {
         if (show.pickup)
             DrawPickup(show);
-        else
+        else if (!show.alone)
             DrawDropoff(show);
         show.light.transform.position = show.at;
         show.block.SetVector(RIDER, show.at);

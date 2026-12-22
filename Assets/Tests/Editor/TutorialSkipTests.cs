@@ -62,6 +62,19 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void ACutscene_EndsForItsNextState_ALoad_OrTheResults()
+        {
+            // With no golden round the match goes from its round straight to the results, with no load between
+            for (int cutscene = 0; cutscene < 2; cutscene++)
+            {
+                Assert.IsTrue(CutsceneManager.EndsFor(GameState.Loading, cutscene), "a load, cutscene " + cutscene);
+                Assert.IsTrue(CutsceneManager.EndsFor(GameState.Results, cutscene), "the results, cutscene " + cutscene);
+                Assert.IsTrue(CutsceneManager.EndsFor(CutsceneManager.NextStateOf(cutscene), cutscene), "its next state, cutscene " + cutscene);
+                Assert.IsFalse(CutsceneManager.EndsFor(GameState.MainLoop, cutscene), "the opening plays on under MainLoop, cutscene " + cutscene);
+            }
+        }
+
+        [Test]
         public void MenuOrPlayerSelect_ClearsTheSkip()
         {
             GameManager game = objects.Add<GameManager>();

@@ -236,6 +236,77 @@ namespace DoA.Tests
             Assert.AreEqual(taker, TimedModeRules.PotatoTaker(holder, a, b, safe));
         }
 
+        // Runs one potato to its explosion and returns who went out
+        int NextOut(ModeMatch match, float from)
+        {
+            Run(match, from, 0.1f);
+            int holder = match.PotatoSeat;
+            Assert.AreNotEqual(ModeMatch.NONE, holder, "a potato is lit");
+            match.BurnFuse(from + 0.1f);
+            Run(match, from + 0.1f, 0.2f);
+            Assert.IsTrue(match.IsOut(holder));
+            return holder;
+        }
+
+        [Test]
+        public void HotPotato_PaysNothingForTime()
+        {
+            ModeMatch match = ModeMatch.Begin(GameMode.HotPotato, FOUR, Vector3.zero, 0f, new System.Random(5));
+            Run(match, 0f, 2f);
+            Assert.IsFalse(match.IsOut(0) || match.IsOut(1) || match.IsOut(2) || match.IsOut(3));
+            Assert.AreEqual(0, scores.Count, "a lit potato still burning: nobody is paid for the time");
+        }
+
+        [Test]
+        public void HotPotato_EachExplosion_PaysEveryoneStillIn()
+        {
+            ModeMatch match = ModeMatch.Begin(GameMode.HotPotato, FOUR, Vector3.zero, 0f, new System.Random(5));
+            int first = NextOut(match, TimedModeRules.POTATO_DELAY);
+            int second = NextOut(match, match.FuseEnd + TimedModeRules.POTATO_DELAY + 1f);
+            int third = NextOut(match, match.FuseEnd + TimedModeRules.POTATO_DELAY + 1f);
+            int last = 6 - first - second - third;
+
+            Assert.AreEqual(0, Score(first));
+            Assert.AreEqual(1, Score(second));
+            Assert.AreEqual(2, Score(third));
+            Assert.AreEqual(3, Score(last));
+        }
+
+        [Test]
+        public void HotPotato_ALeaver_CountsAsOutThen()
+        {
+            ModeMatch match = ModeMatch.Begin(GameMode.HotPotato, FOUR, Vector3.zero, 0f, new System.Random(5));
+            match.Leave(2, 1f, AddScore);
+            Assert.AreEqual(1, Score(0));
+            Assert.AreEqual(1, Score(1));
+            Assert.AreEqual(1, Score(3));
+            Assert.AreEqual(0, Score(2), "the leaver isn't paid");
+
+            // Someone already out leaving later pays nothing
+            ModeMatch second = ModeMatch.Begin(GameMode.HotPotato, FOUR, Vector3.zero, 0f, new System.Random(5));
+            scores.Clear();
+            int gone = NextOut(second, TimedModeRules.POTATO_DELAY);
+            scores.Clear();
+            second.Leave(gone, second.FuseEnd + 1f, AddScore);
+            Assert.AreEqual(0, scores.Count, "already out: nothing more to pay");
+        }
+
+        [Test]
+        public void HotPotato_SafetyLimit_LeavesSurvivorsLevel()
+        {
+            ModeMatch match = ModeMatch.Begin(GameMode.HotPotato, FOUR, Vector3.zero, 0f, new System.Random(5));
+            NextOut(match, TimedModeRules.POTATO_DELAY);
+            NextOut(match, match.FuseEnd + TimedModeRules.POTATO_DELAY + 1f);
+            // Two left; the round limit stops it with no more explosions
+            int[] left = new int[2];
+            int n = 0;
+            for (int seat = 0; seat < 4; seat++)
+                if (!match.IsOut(seat))
+                    left[n++] = seat;
+            Assert.AreEqual(Score(left[0]), Score(left[1]));
+            Assert.AreEqual(2, Score(left[0]));
+        }
+
         [Test]
         public void HotPotato_PlayersOutAreIgnored_AndTheLastOneInWins()
         {

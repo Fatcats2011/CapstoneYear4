@@ -117,6 +117,12 @@ public class ControllerPrompts : MonoBehaviour
         hintHideTime = Time.unscaledTime + seconds;
     }
 
+    /// <summary>Takes down the hint showing, if any (the results' wipe: nothing of the match over it or the reveal)</summary>
+    public void HideHint()
+    {
+        hintPanel.SetActive(false);
+    }
+
     internal void Update()
     {
         // Unscaled time, so hints still go away while the game is paused

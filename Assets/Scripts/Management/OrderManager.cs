@@ -859,7 +859,14 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
     }
 
     /// <summary>
-    /// Called when the main game ends. Lingers for a set amout of time before switching to the final order sequence.
+    /// Whether the results show here, in the city the match was played in: no golden round to play, and the city has its
+    /// stage and results screen. Otherwise the golden scene loads (its courtyard holds the results)
+    /// </summary>
+    internal static bool ResultsHere => !HouseRules.Playing.GoldenOn && ResultsStage.InScene != null && ResultsMenu.Instance != null;
+
+    /// <summary>
+    /// Called when the main game ends. Lingers for a set amout of time, then the highlight reel, then the golden round
+    /// loads, or the wipe covers the city and the results show here (ResultsHere)
     /// </summary>
     /// <returns></returns>
     internal IEnumerator PostGameClarity(bool isFinal)
@@ -869,10 +876,14 @@ public class OrderManager : SingletonMonobehaviour<OrderManager>
         GameAuthority.SetTimeScale(1.0f);
         if (!isFinal)
         {
-            // The main round's highlight reel, if it had moments worth showing; the golden round loads after it (not if
-            // the reel was cut short by another scene load)
+            // The main round's highlight reel, if it had moments worth showing; then on (not if the reel was cut short by
+            // another scene load)
             if (HighlightDirector.Instance != null)
-                yield return HighlightDirector.Instance.ReelThen(() => SceneFlow.Current.LoadFinalOrderScene());
+                yield return HighlightDirector.Instance.ReelThen(ResultsHere
+                    ? (System.Action)(() => StartCoroutine(ResultsMenu.Instance.WipeThenResults()))
+                    : () => SceneFlow.Current.LoadFinalOrderScene());
+            else if (ResultsHere)
+                yield return ResultsMenu.Instance.WipeThenResults();
             else
                 SceneFlow.Current.LoadFinalOrderScene();
         }

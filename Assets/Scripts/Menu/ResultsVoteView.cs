@@ -3,21 +3,21 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// The rematch vote on the results screen, built by code under the results canvas (no prefab edits): the A REMATCH and
-/// B BACK TO LOBBY prompts (ButtonGlyph art from ButtonArtSet.Results, words only without it), the countdown, and each
-/// player's READY or OUT: a tag on their results card (ResultsAwardsView), or without cards a mark under their score.
-/// In the scores' font
+/// The rematch vote on the results screen, built by code under the results canvas (no prefab edits): one slim line
+/// along the bottom edge, under the cards, with the A REMATCH and B BACK TO LOBBY prompts (ButtonGlyph art from
+/// ButtonArtSet.Results, words only without it) side by side and the wait count at its right end, and each player's READY
+/// or OUT: a tag on their results card (ResultsAwardsView), or without cards a mark under their score. In the scores' font
 /// </summary>
 public class ResultsVoteView : MonoBehaviour
 {
-    const float PROMPT_HEIGHT = 56f;
-    const float CORNER_X = 60f; // in from the left edge
-    const float LABEL_SIZE = 42f;
+    const float PROMPT_HEIGHT = 38f;  // the buttons: inside the strip's line
+    const float LABEL_SIZE = 32f;
     const float LINE_SIZE = 44f;
-    const float BLOCK_WIDTH = 440f;   // the countdown and prompts: clear of EMPLOYEE OF THE MONTH
+    const float PROMPT_GAP = 48f;     // between the prompts, and the count
     const float BACKING_PAD = 18f;
     const float BACKING_ALPHA = 0.72f;
-    const float COUNTDOWN_SIZE = 36f; // short of the title in the top middle, in the longest languages too
+    const float COUNTDOWN_SIZE = 30f;
+    const float COUNTDOWN_WIDTH = 470f; // fixed, so the count's changing text never moves the prompts
     static readonly Color DIMMED = new Color(1f, 1f, 1f, 0.35f);
 
     Canvas canvas; // the view covers it all, whatever box it's under
@@ -47,11 +47,12 @@ public class ResultsVoteView : MonoBehaviour
         view.CoverCanvas();
         TMP_FontAsset font = scores.Length > 0 && scores[0] != null ? scores[0].font : null;
 
-        RectTransform row = view.Corner(font, true);
+        RectTransform row = view.Strip(font);
 
         ButtonArtSet art = ButtonArtSet.Results();
         Prompt(row, "results.rematch", font, art != null ? art.confirmXbox : null, art != null ? art.confirmPlayStation : null, art != null ? art.confirmKeyboard : null);
         Prompt(row, BackKey(GameAuthority.IsOnline, GameAuthority.IsAuthority), font, art != null ? art.backXbox : null, art != null ? art.backPlayStation : null, art != null ? art.backKeyboard : null);
+        view.line = Countdown(row, font);
         view.scores = scores;
         view.marks = new TMP_Text[scores.Length];
         view.scoreColours = new Color[scores.Length];
@@ -73,43 +74,53 @@ public class ResultsVoteView : MonoBehaviour
         return view;
     }
 
-    // The dark card in the corner: the countdown over the prompts of a vote, or room for one prompt. Returns the prompts' column
-    RectTransform Corner(TMP_FontAsset font, bool vote)
+    // The strip: one line centred along the bottom edge, on a dark card so the words read over the scene. Returns the line the prompts go in
+    RectTransform Strip(TMP_FontAsset font)
     {
-        // The top-left corner: the title takes the top middle, the scores and their award cards the bottom. On a dark card,
-        // so the words read over the bright windows behind, and never wider than the gap left of the title
+        GameObject strip = new GameObject("Strip", typeof(RectTransform));
+        strip.transform.SetParent(transform, false);
+        RectTransform rect = (RectTransform)strip.transform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+        rect.pivot = new Vector2(0.5f, 0f);
+        rect.anchoredPosition = Vector2.zero;
+        rect.sizeDelta = new Vector2(0f, ResultsAwardsView.PROMPT_STRIP);
+
+        HorizontalLayoutGroup layout = strip.AddComponent<HorizontalLayoutGroup>();
+        layout.spacing = PROMPT_GAP;
+        layout.padding = new RectOffset((int)BACKING_PAD, (int)BACKING_PAD, 0, 0);
+        layout.childAlignment = TextAnchor.MiddleCenter;
+        layout.childControlWidth = layout.childControlHeight = true;
+        layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+        ContentSizeFitter fit = strip.AddComponent<ContentSizeFitter>();
+        fit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+
         Image backing = new GameObject("Backing", typeof(RectTransform)).AddComponent<Image>();
-        backing.transform.SetParent(transform, false);
+        backing.transform.SetParent(strip.transform, false);
         backing.sprite = GameCard.Rounded();
         backing.type = Image.Type.Sliced;
         backing.color = new Color(GameCard.FRAME.r, GameCard.FRAME.g, GameCard.FRAME.b, BACKING_ALPHA);
         backing.raycastTarget = false;
-        Place(backing.rectTransform, new Vector2(CORNER_X - BACKING_PAD, -60 + BACKING_PAD), new Vector2(BLOCK_WIDTH + 2 * BACKING_PAD, (vote ? 50 + PROMPT_HEIGHT * 2 + 16 : PROMPT_HEIGHT) + 2 * BACKING_PAD));
+        backing.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+        Stretch(backing.rectTransform);
+        return rect;
+    }
 
-        if (vote)
-        {
-            line = Text(transform, "Countdown", font, COUNTDOWN_SIZE);
-            line.alignment = TextAlignmentOptions.Left;
-            line.enableAutoSizing = true;
-            line.fontSizeMin = COUNTDOWN_SIZE * 0.6f;
-            line.fontSizeMax = COUNTDOWN_SIZE;
-            Place(line.rectTransform, new Vector2(CORNER_X, -60), new Vector2(BLOCK_WIDTH, 60));
-        }
-
-        GameObject row = new GameObject("Prompts", typeof(RectTransform));
-        row.transform.SetParent(transform, false);
-        RectTransform rowRect = (RectTransform)row.transform;
-        Place(rowRect, new Vector2(CORNER_X, vote ? -110 : -60), new Vector2(BLOCK_WIDTH, PROMPT_HEIGHT * 2 + 16));
-        VerticalLayoutGroup rowLayout = row.AddComponent<VerticalLayoutGroup>();
-        rowLayout.spacing = 16;
-        rowLayout.childAlignment = TextAnchor.UpperLeft;
-        rowLayout.childControlWidth = rowLayout.childControlHeight = true;
-        rowLayout.childForceExpandWidth = rowLayout.childForceExpandHeight = false;
-        return rowRect;
+    // The wait count, last in the line: its own width, so a changing number doesn't move the prompts
+    static TMP_Text Countdown(Transform row, TMP_FontAsset font)
+    {
+        TMP_Text count = Text(row, "Countdown", font, COUNTDOWN_SIZE);
+        count.alignment = TextAlignmentOptions.Left;
+        count.enableWordWrapping = false;
+        count.enableAutoSizing = true;
+        count.fontSizeMin = COUNTDOWN_SIZE * 0.6f;
+        count.fontSizeMax = COUNTDOWN_SIZE;
+        LayoutElement size = count.gameObject.AddComponent<LayoutElement>();
+        size.preferredWidth = size.minWidth = COUNTDOWN_WIDTH;
+        return count;
     }
 
     /// <summary>
-    /// A local match's results: no vote, just A BACK TO LOBBY in the vote's corner (playtest, 2026-12-19). Built once; again,
+    /// A local match's results: no vote, just A BACK TO LOBBY in the vote's strip (playtest, 2026-12-19). Built once; again,
     /// the one there
     /// </summary>
     public static ResultsVoteView BuildReturn(Transform parent, TMP_Text[] scores)
@@ -125,7 +136,7 @@ public class ResultsVoteView : MonoBehaviour
         view.CoverCanvas();
         TMP_FontAsset font = scores.Length > 0 && scores[0] != null ? scores[0].font : null;
         ButtonArtSet art = ButtonArtSet.Results();
-        Prompt(view.Corner(font, false), "results.backtolobby", font, art != null ? art.confirmXbox : null, art != null ? art.confirmPlayStation : null, art != null ? art.confirmKeyboard : null);
+        Prompt(view.Strip(font), "results.backtolobby", font, art != null ? art.confirmXbox : null, art != null ? art.confirmPlayStation : null, art != null ? art.confirmKeyboard : null);
         return view;
     }
 
@@ -237,15 +248,6 @@ public class ResultsVoteView : MonoBehaviour
         text.color = Color.white;
         text.raycastTarget = false;
         return text;
-    }
-
-    // From the canvas's top-left corner, its own top-left there
-    static void Place(RectTransform rect, Vector2 position, Vector2 size)
-    {
-        rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
-        rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = position;
-        rect.sizeDelta = size;
     }
 
     static void Stretch(RectTransform rect)

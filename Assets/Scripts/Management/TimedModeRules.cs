@@ -37,8 +37,11 @@ public static class TimedModeRules
     public const float POTATO_DELAY = 3f;
     /// <summary>Seconds after a pass the new holder can't pass it straight back</summary>
     public const float NO_TAG_BACKS = 1.5f;
-    /// <summary>Points a second for every player still in</summary>
-    public const float SURVIVOR_POINTS_PER_SECOND = 10f;
+    /// <summary>
+    /// Hot Potato: points each player still in is paid when someone goes out. Hidden: they only rank by how long
+    /// each lasted (the order out), the results show the place
+    /// </summary>
+    public const int OUTLASTED_POINTS = 1;
 
     /// <summary>
     /// Hot Potato: who takes the potato when players a and b bump (either way round, boosting or not): the one of them

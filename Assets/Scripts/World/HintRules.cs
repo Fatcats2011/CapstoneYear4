@@ -7,7 +7,7 @@ public enum HintKind : byte { BoostToSteal, BoostToBlock, StolenPaysDouble, Hold
 /// First-time hints: one line each, in the player's own callout (StealCallout.HearHint), held a little longer than an event
 /// line. Every number and word choice is here, to tune in playtests:
 /// - Key: the line each hint reads (a strings.csv key).
-/// - ShowsIn: the tutorial teaches these itself, so it shows none.
+/// - ShowsIn: the tutorial teaches these itself, so it shows none; the results show none either.
 /// - Seen, Mark: the saved mask (settings.cfg), one bit per hint.
 /// - Alpha: how a hint fades in and out over HINT_SECONDS.
 /// </summary>
@@ -29,10 +29,10 @@ public static class HintRules
         }
     }
 
-    /// <summary>Whether hints are given in a game state: every one but the tutorial</summary>
+    /// <summary>Whether hints are given in a game state: every one but the tutorial and the results</summary>
     public static bool ShowsIn(GameState state)
     {
-        return state != GameState.Tutorial;
+        return state != GameState.Tutorial && state != GameState.Results;
     }
 
     public static bool Seen(int mask, HintKind kind)

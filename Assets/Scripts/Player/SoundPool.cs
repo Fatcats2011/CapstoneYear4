@@ -54,6 +54,7 @@ public class SoundPool : MonoBehaviour
             sourcePool[i] = sourceGO.GetComponent<AudioSource>();
             sourcePool[i].gameObject.SetActive(false);
         }
+        FeedbackSounds.LoadAll();
     }
 
     private void OnEnable()

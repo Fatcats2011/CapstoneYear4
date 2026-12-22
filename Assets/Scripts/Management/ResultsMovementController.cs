@@ -34,11 +34,22 @@ public class ResultsMovementController : MonoBehaviour
         }
     }
 
+    // With a results stage in the scene (ResultsStage) the stage opens and the reveal (ResultsReveal, started by
+    // ResultsMenu) places each ball and lights each step, one player at a time. Without one, the scene's P1 to P4
+    // spots as before
     private void SpawnPlayers()
     {
         SortPlayers();
         enableThisForResults.SetActive(true);
         disableThisForResults.SetActive(false);
+
+        ResultsStage stage = ResultsStage.InScene;
+        if (stage != null)
+        {
+            stage.Open();
+            return;
+        }
+
         for(int i=0;i<players.Count;i++)
         {
             // set position of the ball

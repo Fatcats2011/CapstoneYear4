@@ -72,6 +72,7 @@ public class HighlightDirector : MonoBehaviour
     bool active; // a main round is being recorded
     float sinceSample;
     bool clientPlayed; // a client has played the host's reel this round
+    HighlightReel clientReel; // the host's reel playing here (a client)
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
@@ -311,7 +312,7 @@ public class HighlightDirector : MonoBehaviour
         clientPlayed = true; // one reel a round, whatever else arrives
         try
         {
-            PlayReel(list, Recording, false);
+            clientReel = PlayReel(list, Recording, false);
         }
         catch (Exception e)
         {
@@ -452,7 +453,9 @@ public class HighlightDirector : MonoBehaviour
 
     /// <summary>
     /// A game state is applied. The round is recorded from Begin (when the waves start; MainLoop is only the opening
-    /// cutscene's), nothing else: not the tutorial or the golden round
+    /// cutscene's), nothing else: not the tutorial or the golden round. A client's reel still playing at the results
+    /// (no golden round: no scene load to end it) ends here, before the results' own listeners (GameManager raises
+    /// StateApplied before OnSwapResults), so the results' wipe never plays under it
     /// </summary>
     internal void OnStateApplied(GameState state)
     {
@@ -464,6 +467,13 @@ public class HighlightDirector : MonoBehaviour
         else
         {
             active = false;
+        }
+
+        if (state == GameState.Results)
+        {
+            if (!GameAuthority.IsAuthority && HighlightReel.Playing && clientReel != null)
+                clientReel.End();
+            clientReel = null;
         }
     }
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -24,7 +25,8 @@ public class ResultsAwardsView : MonoBehaviour
     // Sizes in the canvas's 1920 x 1080
     internal const float WIDTH = 300f;
     internal const float HEIGHT = 250f;
-    const float BOTTOM = 20f;          // the cards' gap from the bottom of the screen
+    internal const float PROMPT_STRIP = 44f; // the rematch prompts' line along the bottom edge (ResultsVoteView): the cards rest on it
+    const float BOTTOM = 20f + PROMPT_STRIP; // the cards' gap from the bottom of the screen
     const float EDGE = 12f;            // ...and at least this from its sides
     const float PAD = 12f;
     const float PICTURE = 76f;         // the player's picture, framed
@@ -39,6 +41,11 @@ public class ResultsAwardsView : MonoBehaviour
     internal const float CARD_GAP = 22f; // between two cards side by side
     static readonly Vector2 TITLE_SIZE = new Vector2(820f, 72f); // clear of the rematch prompts in the top-left corner
     static readonly Vector2 HEADLINE_SIZE = new Vector2(500f, 40f);
+    const float TOO_CLOSE_TOP = 150f;  // TOO CLOSE TO CALL: its top edge's gap from the top of the screen, under the title and headline
+    const float TOO_CLOSE_TOP_STAGE = 330f; // ...on the courtyard's stage: under its banner, which the title would cover (film 2026-12-20)
+    const float TOO_CLOSE_SIZE = 84f;
+    const float TOO_CLOSE_PULSE = 9.4f; // radians a second: about 1.5 pulses a second
+    static readonly Vector2 TOO_CLOSE_BOX = new Vector2(1200f, 100f);
 
     static readonly Color PANEL = new Color(0.07f, 0.05f, 0.11f, 0.86f);
     static readonly Color WINNER_PANEL = new Color(0.1f, 0.07f, 0.16f, 1f);
@@ -53,12 +60,22 @@ public class ResultsAwardsView : MonoBehaviour
         GOLD, new Color(0.82f, 0.85f, 0.9f), new Color(0.83f, 0.55f, 0.32f), new Color(0.5f, 0.52f, 0.6f),
     };
     const float GONE = 0.5f;    // the card of a player who left the vote
+    // A card up without its score (a finalist's, in the reveal's stand-off) is framed in this, not its place's medal: the
+    // gold or silver would name the winner before the Winner beat (film 2026-12-21)
+    static readonly Color UNPLACED = new Color(0.62f, 0.56f, 0.78f);
 
     Card[] cards;
     readonly List<MoneySource> shown = new List<MoneySource>();
     TMP_Text[] scores;
     TMP_Text title;     // the scene's big title, moved to the top (null without one)
     TMP_Text headline;  // the mode's name, small, under the title
+    TMP_Text tooClose;  // TOO CLOSE TO CALL, big, top centre, for a close finish's stand-off
+    bool tooCloseOn;
+    bool titleHidden;   // the stage's banner has the title and the mode's name (HideScreenTitle)
+    bool awardsHeld;
+    System.Func<int, float?> under; // where each card stands, as a share of the screen's width (PlaceUnder)
+    int[] counting = new int[0];    // the cards CountUp is counting
+    float countClock, countSeconds, countStall;
     GameMode mode = GameMode.Standard;
     int[] following;    // the seats Follow shows, while it listens
     bool listening;
@@ -70,6 +87,10 @@ public class ResultsAwardsView : MonoBehaviour
         public RectTransform Rect;
         public CanvasGroup Fade;
         public Image Frame;
+        public GameObject Edge;   // the gold edge a winner's card wears (off on the rest)
+        public Image Panel;
+        public bool Winner;       // first place, tied or not: gold edge and bigger, once its score shows
+        public Color Medal;       // its place's colour, framing its picture once its score shows
         public RawImage Picture;
         public System.Func<Texture> PictureOf; // asked each frame: a Steam picture can arrive late
         public TMP_Text Player, Money, Award, Line, Vote;
@@ -80,10 +101,18 @@ public class ResultsAwardsView : MonoBehaviour
         public TMP_Text[] Labels, Amounts;   // the breakdown's halves, in reading order (made once, reused)
         public string Breakdown = "";        // the breakdown as text, "" with nothing to show
         public float Extra;                  // how much taller than HEIGHT the breakdown makes the card
+        public bool Scored = true;           // whether its score shows: its breakdown waits for it (Prepare: not yet)
+        public bool HasBoard;                // whether awards came for it (Board, Seat: the last), kept for its score
+        public AwardBoard Board;
+        public int Seat;
         public Vector2 Home;      // where it rests, in the cards' space
         public float Delay;       // seconds after the first card before it slides in
-        public bool Named;        // whether ShowPlayer has filled its header
+        public bool Named;        // whether Prepare has filled its header
         public bool Left;
+        public string MoneyText = "";  // the score as it reads once shown
+        public bool AwardPending;      // an award is in, but held back
+        public bool AwardWaiting;      // ...and released, waiting for its turn
+        public float AwardAt;          // when it shows
     }
 
     /// <summary>Builds a card for each score (hidden until shown), in the scores' font</summary>
@@ -100,6 +129,9 @@ public class ResultsAwardsView : MonoBehaviour
         view.headline = Text(root.transform, "Mode", font, 34f, GOLD, TextAlignmentOptions.Center);
         view.headline.rectTransform.sizeDelta = HEADLINE_SIZE;
         view.headline.gameObject.SetActive(false);
+        view.tooClose = Text(root.transform, "Too Close", font, TOO_CLOSE_SIZE, GOLD, TextAlignmentOptions.Center);
+        view.tooClose.rectTransform.sizeDelta = TOO_CLOSE_BOX;
+        view.tooClose.gameObject.SetActive(false);
         for (int i = 0; i < scores.Length; i++)
         {
             if (scores[i] == null)
@@ -162,14 +194,19 @@ public class ResultsAwardsView : MonoBehaviour
         card.Fade = card.Root.AddComponent<CanvasGroup>();
         card.Fade.interactable = card.Fade.blocksRaycasts = false;
 
-        // The winner's gold edge, then the panel
-        if (place == 0)
-            Stretch(Box(card.Rect, "Gold Edge", CardPanel.Get(), GOLD, true), -4f);
-        // (solid on the winner's, or the gold behind would tint it)
-        Stretch(Box(card.Rect, "Panel", CardPanel.Get(), place == 0 ? WINNER_PANEL : PANEL, true), 0f);
+        // The gold edge (on a winner's card: any card can be one, in a tie for first), then the panel
+        Image edge = Box(card.Rect, "Gold Edge", CardPanel.Get(), GOLD, true);
+        Stretch(edge, -4f);
+        card.Edge = edge.gameObject;
+        card.Winner = place == 0;
+        card.Edge.SetActive(card.Winner);
+        // (solid on a winner's, or the gold behind would tint it)
+        card.Panel = Box(card.Rect, "Panel", CardPanel.Get(), place == 0 ? WINNER_PANEL : PANEL, true);
+        Stretch(card.Panel, 0f);
 
         // The header: the picture in its place's colour, then the name over the score
-        card.Frame = Box(card.Rect, "Picture Frame", CardPanel.Get(), MEDALS[Mathf.Clamp(place, 0, MEDALS.Length - 1)], true);
+        card.Medal = MEDALS[Mathf.Clamp(place, 0, MEDALS.Length - 1)];
+        card.Frame = Box(card.Rect, "Picture Frame", CardPanel.Get(), card.Medal, true);
         At(card.Frame.rectTransform, PAD, -PAD - (HEADER - PICTURE) / 2f, PICTURE, PICTURE);
         card.Picture = new GameObject("Picture", typeof(RectTransform)).AddComponent<RawImage>();
         card.Picture.transform.SetParent(card.Frame.transform, false);
@@ -238,14 +275,17 @@ public class ResultsAwardsView : MonoBehaviour
     internal string Money(int score) { return cards[score].Money.text; }
     internal Texture Picture(int score) { return cards[score].Picture.enabled ? cards[score].Picture.texture : null; }
     internal Color FrameColour(int score) { return cards[score].Frame.color; }
+    internal Color PanelColour(int score) { return cards[score].Panel.color; }
     internal string AwardName(int score) { return cards[score].Award.text; }
     internal string AwardLine(int score) { return cards[score].Line.text; }
     internal bool AwardShown(int score) { return cards[score].AwardBlock.activeSelf; }
     internal string VoteText(int score) { return cards[score].VoteTag.activeSelf ? cards[score].Vote.text : ""; }
     internal string BreakdownText(int score) { return cards[score].Breakdown; }
     internal float CardHeight(int score) { return cards[score].Rect.sizeDelta.y; }
+    internal int RowsShown(int score) { int shown = 0; foreach (TMP_Text label in cards[score].Labels) if (label.gameObject.activeSelf) shown++; return shown; }
     internal TMP_Text Title => title;
     internal string Headline => headline.gameObject.activeSelf ? headline.text : "";
+    internal TMP_Text TooCloseText => tooClose;
 
     /// <summary>
     /// The mode the cards are of: its name shows under the title, and the money breakdown only in a mode won on money
@@ -255,31 +295,178 @@ public class ResultsAwardsView : MonoBehaviour
     {
         mode = played;
         headline.text = Loc.Get(ResultsScoreRules.HeadlineKey(played));
-        headline.gameObject.SetActive(true);
+        headline.gameObject.SetActive(!titleHidden);
+    }
+
+    /// <summary>The scene's title and the mode's name aren't drawn: the stage's banner has them</summary>
+    public void HideScreenTitle()
+    {
+        titleHidden = true;
+        if (title != null)
+            title.enabled = false;
+        headline.gameObject.SetActive(false);
     }
 
     /// <summary>
     /// A score's player: the card comes up with their picture (asked each frame until there is one: null shows the
     /// frame alone) framed in their finishing place's colour (1 = first; ties share one), name and score. A seat of -1
-    /// is nobody: no card
+    /// is nobody: no card. Prepare and Reveal in one, the cards arriving one after another (the no-stage results)
     /// </summary>
     public void ShowPlayer(int score, int seat, int place, string player, string money, System.Func<Texture> picture = null)
     {
-        Card card = score >= 0 && score < cards.Length ? cards[score] : null;
+        Prepare(score, seat, place, player, money, picture);
+        Card card = CardAt(score);
+        if (card != null && card.Named)
+            Show(card, true, true);
+    }
+
+    /// <summary>
+    /// Fills a score's card (picture, name, place's colour, score) and shows nothing: Reveal brings it up (the place's
+    /// colour, as the gold edge, only once its score shows). A seat of
+    /// -1 is nobody: no card
+    /// </summary>
+    public void Prepare(int score, int seat, int place, string player, string money, System.Func<Texture> picture = null)
+    {
+        Card card = CardAt(score);
         if (card == null)
             return;
         if (seat < 0)
         {
+            card.Named = false;
             card.Root.SetActive(false);
             return;
         }
-        card.Frame.color = MEDALS[Mathf.Clamp(place - 1, 0, MEDALS.Length - 1)];
+        card.Medal = MEDALS[Mathf.Clamp(place - 1, 0, MEDALS.Length - 1)];
         card.PictureOf = picture;
         ShowPicture(card);
         card.Player.text = player;
         card.Money.text = money;
+        card.MoneyText = money;
         card.Named = true;
-        Raise(card);
+        card.Winner = place == 1; // every player tied for first is a winner
+        Score(card, false); // its frame, panel, edge, size and breakdown wait for its score
+    }
+
+    /// <summary>The prepared card pops up now; without its score the money slot stays empty (ShowScore fills it)</summary>
+    public void Reveal(int score, bool withScore)
+    {
+        Card card = CardAt(score);
+        if (card != null && card.Named)
+            Show(card, withScore, false);
+    }
+
+    /// <summary>A revealed card's score appears</summary>
+    public void ShowScore(int score)
+    {
+        Card card = CardAt(score);
+        if (card != null && card.Named)
+        {
+            card.Money.text = card.MoneyText;
+            Score(card, true);
+        }
+    }
+
+    // Whether a card's score shows, and with it its place's look (Crown) and where its money came from: the breakdown's
+    // amounts add up to its score and its rows set its height, so a card without its score shows neither (review
+    // 2026-12-21: the stand-off cards gave the winner away)
+    void Score(Card card, bool on)
+    {
+        card.Scored = on;
+        Crown(card, on);
+        LayBreakdown(card);
+    }
+
+    // A card wears its place only with its score: the medal frame, and on a winner's the gold edge, size and darker
+    // panel. Up without it (the reveal's stand-off) it looks like every other finalist's, or it would give the winner away
+    // before the Winner beat (film 2026-12-20, 2026-12-21). Every card tied for first is a winner's (spec: "every card
+    // showing first place")
+    static void Crown(Card card, bool on)
+    {
+        bool gold = on && card.Winner;
+        card.Edge.SetActive(gold);
+        card.Rect.localScale = Vector3.one * (gold ? WINNER_SCALE : 1f);
+        card.Frame.color = on ? card.Medal : UNPLACED;
+        card.Panel.color = gold ? WINNER_PANEL : PANEL;
+    }
+
+    /// <summary>Whether scores are counting up (CountUp, until FinishCount; tests)</summary>
+    internal bool Counting => counting.Length > 0;
+
+    /// <summary>Whether a score's card wears the winner's gold edge (tests)</summary>
+    internal bool Crowned(int score) { Card card = CardAt(score); return card != null && card.Edge != null && card.Edge.activeSelf; }
+
+    /// <summary>
+    /// These cards' scores count up together from 0 (over seconds), neck and neck: one number on all, climbing towards
+    /// the lowest of their scores and stalling at stallShare (0.9) of it. FinishCount ends it
+    /// </summary>
+    public void CountUp(int[] scores, float seconds, float stallShare)
+    {
+        counting = (int[])scores.Clone();
+        countClock = 0f;
+        countSeconds = Mathf.Max(0.01f, seconds);
+        countStall = Mathf.Clamp01(stallShare);
+        Count(0f);
+    }
+
+    /// <summary>Every counting score jumps to its real text</summary>
+    public void FinishCount()
+    {
+        foreach (int score in counting)
+        {
+            Card card = CardAt(score);
+            if (card != null && card.Named)
+                card.Money.text = card.MoneyText;
+        }
+        counting = new int[0];
+    }
+
+    /// <summary>
+    /// While true, Show keeps the award blocks off the cards; setting it false shows them, one after another
+    /// </summary>
+    public bool AwardsHeld
+    {
+        get { return awardsHeld; }
+        set
+        {
+            if (awardsHeld == value)
+                return;
+            awardsHeld = value;
+            if (!value)
+                ReleaseAwards();
+        }
+    }
+
+    /// <summary>
+    /// Each card stands at the x (0 = the screen's left edge, 1 = its right) the function gives for its score, kept on
+    /// the screen; a null leaves that card on its score's marker, as the cards were
+    /// </summary>
+    public void PlaceUnder(System.Func<int, float?> viewportX)
+    {
+        under = viewportX;
+    }
+
+    float TooCloseTop => under != null ? TOO_CLOSE_TOP_STAGE : TOO_CLOSE_TOP;
+
+    /// <summary>TOO CLOSE TO CALL, large, top centre, for a close finish's stand-off: it pulses, or under Reduce motion shows steady</summary>
+    public void TooClose(bool on)
+    {
+        tooCloseOn = on;
+        tooClose.gameObject.SetActive(on);
+        if (on)
+        {
+            tooClose.text = Loc.Get("results.tooclose");
+            Pulse();
+        }
+    }
+
+    Card CardAt(int score) { return score >= 0 && score < cards.Length ? cards[score] : null; }
+
+    // The card comes up, with or without its score; a card already up only changes its score
+    void Show(Card card, bool withScore, bool staggered)
+    {
+        card.Money.text = withScore ? card.MoneyText : "";
+        Score(card, withScore);
+        Raise(card, staggered);
     }
 
     /// <summary>
@@ -299,15 +486,18 @@ public class ResultsAwardsView : MonoBehaviour
                 card.Root.SetActive(false);
                 continue;
             }
+            // A prepared card comes up with its player (ShowPlayer, or the reveal's Reveal), never with the awards
             if (!card.Named)
             {
                 card.Player.text = "P" + (seat + 1);
                 card.Money.text = scores[i] != null ? scores[i].text : "";
+                Raise(card, true);
             }
-            Raise(card);
 
             Award award = board.AwardOf(seat);
-            card.AwardBlock.SetActive(award != Award.None);
+            card.AwardPending = awardsHeld && award != Award.None;
+            card.AwardWaiting = false;
+            card.AwardBlock.SetActive(!awardsHeld && award != Award.None);
             card.Award.text = AwardRules.Name(award);
             card.Line.text = AwardRules.Line(award, board.CountOf(seat));
             ShowBreakdown(card, board, seat);
@@ -318,9 +508,19 @@ public class ResultsAwardsView : MonoBehaviour
     // edge) and the award keeps its place against the bottom. Set from scratch each time, so a second Show never stacks
     void ShowBreakdown(Card card, AwardBoard board, int seat)
     {
-        BreakdownRules.Shown(board, seat, shown);
-        if (!ResultsScoreRules.MoneyWon(mode))
-            shown.Clear(); // where money came from says nothing in a mode that isn't won on it
+        card.Board = board;
+        card.Seat = seat;
+        card.HasBoard = true;
+        LayBreakdown(card);
+    }
+
+    // The card's rows and height as its awards and score stand now: none without awards, in a mode that isn't won on
+    // money (where money came from says nothing there), or before its score shows (Score)
+    void LayBreakdown(Card card)
+    {
+        shown.Clear();
+        if (card.HasBoard && card.Scored && ResultsScoreRules.MoneyWon(mode))
+            BreakdownRules.Shown(card.Board, card.Seat, shown);
         card.Extra = BreakdownRules.ExtraHeight(shown.Count);
         card.Rect.sizeDelta = new Vector2(WIDTH, HEIGHT + card.Extra);
         card.AwardRect.anchoredPosition = new Vector2(PAD, AwardTop(card.Extra));
@@ -333,7 +533,7 @@ public class ResultsAwardsView : MonoBehaviour
             if (!used)
                 continue;
             string label = Loc.Get(BreakdownRules.Key(shown[i]));
-            string amount = "$" + board.MoneyOf(seat, shown[i]);
+            string amount = "$" + card.Board.MoneyOf(card.Seat, shown[i]);
             card.Labels[i].text = label;
             card.Amounts[i].text = amount;
             if (i > 0)
@@ -396,10 +596,16 @@ public class ResultsAwardsView : MonoBehaviour
     public void Hide()
     {
         StopFollowing();
+        counting = new int[0];
+        tooCloseOn = false;
+        tooClose.gameObject.SetActive(false);
         foreach (Card card in cards)
         {
-            if (card != null)
-                card.Root.SetActive(false);
+            if (card == null)
+                continue;
+            card.Root.SetActive(false);
+            card.AwardPending = card.AwardWaiting = false;
+            card.HasBoard = false; // a second results waits for its own awards
         }
         if (title != null)
             title.enabled = false;
@@ -410,6 +616,7 @@ public class ResultsAwardsView : MonoBehaviour
     internal void Settle()
     {
         clock = 1000f;
+        ApplyAwards();
         ShowPictures();
         Place();
         Move();
@@ -433,23 +640,108 @@ public class ResultsAwardsView : MonoBehaviour
         StopFollowing();
     }
 
-    // A card comes up: the first time, it waits its turn (the last place first, the winner last)
-    void Raise(Card card)
+    // A card comes up: the first time, staggered it waits its turn (the last place first, the winner last), else it pops now
+    void Raise(Card card, bool staggered)
     {
         if (card.Root.activeSelf)
             return;
         card.Root.SetActive(true);
         int place = System.Array.IndexOf(cards, card);
-        card.Delay = clock + (cards.Length - 1 - place) * STAGGER;
+        card.Delay = clock + (staggered ? (cards.Length - 1 - place) * STAGGER : 0f);
         card.Fade.alpha = 0f;
     }
 
     void LateUpdate()
     {
-        clock += Time.unscaledDeltaTime;
+        Tick(Time.unscaledDeltaTime);
+    }
+
+    /// <summary>One frame of the view, given the seconds that passed (tests drive it)</summary>
+    internal void Tick(float seconds)
+    {
+        clock += seconds;
+        Count(seconds);
+        Pulse();
+        ApplyAwards();
         ShowPictures();
         Place();
         Move();
+    }
+
+    // The counting scores, side by side: one number on all, climbing towards the lowest and stalling short of it, so
+    // the leader never reads ahead before the winner beat
+    void Count(float seconds)
+    {
+        if (counting.Length == 0)
+            return;
+        int lowest = int.MaxValue;
+        foreach (int score in counting)
+        {
+            Card card = CardAt(score);
+            if (card == null || !card.Named)
+                return;
+            lowest = Mathf.Min(lowest, CountValue(card.MoneyText));
+        }
+        countClock += seconds;
+        float share = Mathf.Clamp01(countClock / countSeconds);
+        int shown = Mathf.Min(Mathf.FloorToInt(lowest * share), Mathf.FloorToInt(lowest * countStall));
+        foreach (int score in counting)
+            cards[score].Money.text = CountText(cards[score].MoneyText, shown);
+    }
+
+    // A score's number: a time's seconds (1:23), else its first run of digits ($975, 975 PTS)
+    static int CountValue(string text)
+    {
+        Match time = Regex.Match(text, "^([0-9]+):([0-9]{2})$");
+        if (time.Success)
+            return int.Parse(time.Groups[1].Value) * 60 + int.Parse(time.Groups[2].Value);
+        Match digits = Regex.Match(text, "[0-9]+");
+        return digits.Success && int.TryParse(digits.Value, out int value) ? value : 0;
+    }
+
+    // The same text with that number in its place
+    static string CountText(string text, int value)
+    {
+        if (Regex.IsMatch(text, "^[0-9]+:[0-9]{2}$"))
+            return DynamicNumberUI.TimerText(value);
+        return new Regex("[0-9]+").Replace(text, value.ToString(), 1);
+    }
+
+    void Pulse()
+    {
+        if (!tooCloseOn)
+            return;
+        Color colour = tooClose.color;
+        colour.a = Comfort.ReduceMotion ? 1f : 0.7f + 0.3f * Mathf.Sin(clock * TOO_CLOSE_PULSE);
+        tooClose.color = colour;
+    }
+
+    // Held awards, released: the first shows now, the rest one STAGGER after another (the last place first)
+    void ReleaseAwards()
+    {
+        int turn = 0;
+        for (int i = cards.Length - 1; i >= 0; i--)
+        {
+            Card card = cards[i];
+            if (card == null || !card.AwardPending)
+                continue;
+            card.AwardPending = false;
+            card.AwardWaiting = true;
+            card.AwardAt = clock + turn++ * STAGGER;
+        }
+        ApplyAwards();
+    }
+
+    void ApplyAwards()
+    {
+        foreach (Card card in cards)
+        {
+            if (card != null && card.AwardWaiting && clock >= card.AwardAt)
+            {
+                card.AwardWaiting = false;
+                card.AwardBlock.SetActive(true);
+            }
+        }
     }
 
     // Each card under its ghost: centred on its score, along the bottom of the screen, never off its sides. The scores
@@ -467,9 +759,15 @@ public class ResultsAwardsView : MonoBehaviour
             if (cards[i] == null)
                 continue;
             halves[i] = WIDTH * cards[i].Rect.localScale.x / 2f;
-            xs[i] = CanvasPoint(scores[i].rectTransform, MarkOf(scores[i]), whole).x;
+            float? stand = under != null ? under(i) : null;
+            xs[i] = stand.HasValue ? screen.xMin + stand.Value * screen.width : CanvasPoint(scores[i].rectTransform, MarkOf(scores[i]), whole).x;
+            if (under != null)
+                xs[i] = Mathf.Clamp(xs[i], screen.xMin + EDGE + halves[i], screen.xMax - EDGE - halves[i]); // each on its step, on the screen
         }
-        Pack(xs, halves, i => cards[i] != null, screen.xMin + EDGE, screen.xMax - EDGE);
+        if (under == null)
+            Pack(xs, halves, i => cards[i] != null, screen.xMin + EDGE, screen.xMax - EDGE);
+        else
+            Spread(xs, halves, i => cards[i] != null, screen.xMin + EDGE, screen.xMax - EDGE);
         for (int i = 0; i < cards.Length; i++)
         {
             if (cards[i] != null)
@@ -479,6 +777,10 @@ public class ResultsAwardsView : MonoBehaviour
         RectTransform line = headline.rectTransform;
         line.anchorMin = line.anchorMax = new Vector2(0.5f, 0.5f);
         line.localPosition = new Vector3(screen.center.x - origin.x, screen.yMax - TITLE_TOP - TITLE_SIZE.y - HEADLINE_SIZE.y / 2f + 6f - origin.y, 0f);
+
+        RectTransform close = tooClose.rectTransform;
+        close.sizeDelta = new Vector2(Mathf.Min(TOO_CLOSE_BOX.x, screen.width - 2f * EDGE), TOO_CLOSE_BOX.y);
+        close.localPosition = new Vector3(screen.center.x - origin.x, screen.yMax - TooCloseTop - TOO_CLOSE_BOX.y / 2f - origin.y, 0f);
 
         if (title != null && title.enabled)
         {
@@ -520,6 +822,45 @@ public class ResultsAwardsView : MonoBehaviour
         for (int k = anchor - 1; k >= 0; k--)
             xs[order[k]] = xs[order[k + 1]] - halves[order[k + 1]] - CARD_GAP - halves[order[k]];
 
+        float first = xs[order[0]] - halves[order[0]], last = xs[order[order.Count - 1]] + halves[order[order.Count - 1]];
+        float shift = last - first > right - left ? (left + right) / 2f - (first + last) / 2f
+            : first < left ? left - first : last > right ? right - last : 0f;
+        foreach (int i in order)
+            xs[i] += shift;
+    }
+
+    /// <summary>
+    /// Cards standing under their steps, moved apart only as far as needed to sit CARD_GAP apart (film 2026-12-20: the
+    /// third and fourth steps stand closer than two cards' width, and their cards ran into each other). Each overlapping
+    /// pair gives way half each; then the row moves to stay between left and right
+    /// </summary>
+    internal static void Spread(float[] xs, float[] halves, System.Func<int, bool> shown, float left, float right)
+    {
+        List<int> order = new List<int>();
+        for (int i = 0; i < xs.Length; i++)
+        {
+            if (shown(i))
+                order.Add(i);
+        }
+        if (order.Count < 2)
+            return;
+        order.Sort((a, b) => xs[a].CompareTo(xs[b]));
+        for (int pass = 0; pass < 32; pass++)
+        {
+            bool moved = false;
+            for (int k = 1; k < order.Count; k++)
+            {
+                int a = order[k - 1], b = order[k];
+                float overlap = xs[a] + halves[a] + CARD_GAP + halves[b] - xs[b];
+                if (overlap <= 0.01f)
+                    continue;
+                xs[a] -= overlap / 2f;
+                xs[b] += overlap / 2f;
+                moved = true;
+            }
+            if (!moved)
+                break;
+        }
         float first = xs[order[0]] - halves[order[0]], last = xs[order[order.Count - 1]] + halves[order[order.Count - 1]];
         float shift = last - first > right - left ? (left + right) / 2f - (first + last) / 2f
             : first < left ? left - first : last > right ? right - last : 0f;

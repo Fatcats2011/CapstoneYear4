@@ -79,6 +79,7 @@ namespace DoA.Tests
             deadline = Time.realtimeSinceStartup + 90;
             while (State() != GameState.Begin && State() != GameState.MainLoop && Time.realtimeSinceStartup < deadline)
                 yield return null;
+            Assert.IsTrue(State() == GameState.Begin || State() == GameState.MainLoop, "in the match");
 
             BallDriving thief = OrderSync.HandlerIn(0).GetComponent<BallDriving>();
             OrderHandler carrier = OrderSync.HandlerIn(1);

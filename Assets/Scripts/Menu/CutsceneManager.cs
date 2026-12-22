@@ -64,19 +64,28 @@ public class CutsceneManager : SingletonMonobehaviour<CutsceneManager>
     ///<summary>
     /// The state the playing cutscene hands over to ends it at once, without asking for it again. Online that's the
     /// host's: the host skipped, or its cutscene ended first. A load ends it too: the game is leaving this scene (online,
-    /// a session that ended mid-match takes this machine back to the menu). Other states don't: the opening plays on while
-    /// the game switches to MainLoop under it (SpawnManager)
+    /// a session that ended mid-match takes this machine back to the menu), and so do the results, which end the match
+    /// with no load when there is no golden round. Other states don't: the opening plays on while the game switches to
+    /// MainLoop under it (SpawnManager)
     ///</summary>
     void EndForState(GameState state)
     {
         if (cutsceneCoroutine == null)
             return;
-        if (state != GameState.Loading && state != NextStateOf(cutsceneBeingPlayed))
+        if (!EndsFor(state, cutsceneBeingPlayed))
             return;
 
         StopCoroutine(cutsceneCoroutine);
         cutsceneCoroutine = null;
         CloseView();
+    }
+
+    ///<summary>
+    /// Whether a state ends a playing cutscene: the state it hands over to, a load, or the results
+    ///</summary>
+    internal static bool EndsFor(GameState state, int cutscene)
+    {
+        return state == GameState.Loading || state == GameState.Results || state == NextStateOf(cutscene);
     }
 
     ///<summary>

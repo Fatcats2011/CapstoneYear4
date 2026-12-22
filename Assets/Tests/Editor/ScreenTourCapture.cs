@@ -383,6 +383,9 @@ namespace DoA.Tests
                 Directory.Delete(folder, true);
             Directory.CreateDirectory(folder);
             notes.Clear();
+            // Some players have names (LocalNames), never this PC's names.cfg
+            LocalNames.UseNoneSaved();
+            LocalNames.Parse("seat1=RYAN\nseat3=KAT");
             shot = 0;
             yield return Until(() => State() == GameState.Menu, 60f, "the title screen", (Gamepad)null, GamepadButton.South);
             Loc.SetLanguage(System.Environment.GetEnvironmentVariable("DOA_TOUR_LANG") ?? "en");
@@ -414,6 +417,20 @@ namespace DoA.Tests
             }
             yield return Wait(2.5f);
             yield return Shoot("lobby");
+            // Player 2 spelling their name, half done
+            foreach (MenuInteractions menus in Object.FindObjectsOfType<MenuInteractions>())
+            {
+                if (menus.Names == null || menus.Names.Seat != 1)
+                    continue;
+                menus.Names.Begin();
+                menus.Names.Change(-1);
+                menus.Names.Change(-1); // Y
+                menus.Names.Move(1);
+                menus.Names.Change(1);  // A
+                yield return Wait(0.3f);
+                yield return Shoot("lobby-spelling");
+                menus.Names.Finish();
+            }
             HouseRules.Current = new HouseRules(MatchLength.Short, false, false, false, GameMode.Standard, 3, 150, true);
             yield return Wait(0.5f);
             yield return Shoot("lobby-rules-changed");
@@ -482,6 +499,347 @@ namespace DoA.Tests
             yield return Wait(3f);
             yield return Shoot("lobby-after");
             File.WriteAllText(Path.Combine(folder, "tour.txt"), notes.ToString());
+        }
+
+        /// <summary>
+        /// The live loading screens (docs/superpowers/specs/2026-12-19-loading-screens-design.md), to Logs/screen-tour/loading-*.png:
+        /// the real loading canvas under the Scene Manager, put up by the Scene Manager itself (its wipe and its LoadingView),
+        /// filmed from the render texture its loading camera draws (Tutorial.renderTexture), in the lobby with real scooters:
+        /// two pads, the keyboard and a CPU driver. Every playable mode's page with modifiers on, the golden page, the
+        /// leaderboard-only page and the plain page, in en and de at 100% and 150% text, plus a pads-and-keyboard pair 8 s apart
+        /// and an online page. Any line that does not fit is noted in loading.txt
+        /// </summary>
+        [UnityTest, Explicit]
+        public IEnumerator ScreenTourCapture_FilmsLoading()
+        {
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = true;
+            folder = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Logs", "screen-tour");
+            Directory.CreateDirectory(folder);
+            foreach (string old in Directory.GetFiles(folder, "loading-*"))
+                File.Delete(old);
+            notes.Clear();
+            shot = 0;
+            const BindingFlags STATICS = BindingFlags.Static | BindingFlags.NonPublic;
+            FieldInfo namesField = typeof(LocalNames).GetField("names", STATICS), savesField = typeof(LocalNames).GetField("saves", STATICS);
+            object savedNames = namesField?.GetValue(null), savedSaves = savesField?.GetValue(null);
+            LocalNames.UseNoneSaved();
+            LocalNames.Parse("seat1=KAT");
+            InputSettings.EditorInputBehaviorInPlayMode focus = InputSystem.settings.editorInputBehaviorInPlayMode;
+            InputSettings.BackgroundBehavior background = InputSystem.settings.backgroundBehavior;
+            InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            keys = InputSystem.AddDevice<Keyboard>("DoA Tour Keyboard");
+
+            // The lobby: a pad (seat 1), the keyboard (seat 2), a pad (seat 3), a CPU driver (seat 4)
+            yield return Until(() => State() == GameState.Menu, 60f, "the title screen", (Gamepad)null, GamepadButton.South);
+            TestPlayers.Add();
+            yield return Until(() => Players() >= 1, 10f, "player 1 to join", (Gamepad)null, GamepadButton.South);
+            Gamepad host = TestPlayers.Pads[0];
+            yield return Wait(1f);
+            yield return Until(() => State() == GameState.PlayerSelect, 15f, "player select", host,
+                () => MainMenu.Instance.Selected == TitleEntry.Local ? GamepadButton.South : GamepadButton.DpadUp);
+            yield return Wait(2f);
+            for (float until = Time.realtimeSinceStartup + 15f; Players() < 2 && Time.realtimeSinceStartup < until;)
+            {
+                InputSystem.QueueStateEvent(keys, new KeyboardState(Key.Space));
+                yield return Wait(0.2f);
+                InputSystem.QueueStateEvent(keys, new KeyboardState());
+                yield return Wait(0.5f);
+            }
+            TestPlayers.Add();
+            yield return Until(() => Players() >= 3, 10f, "player 3 to join", (Gamepad)null, GamepadButton.South);
+            PlayerInstantiate.Instance.AddLocalBots(1);
+            yield return Wait(2f);
+            PlayerRoster roster = PlayerInstantiate.Instance.Roster;
+            foreach (PlayerSlot slot in roster.Players)
+                notes.AppendLine("seat " + slot.Index + (slot.IsBot ? " CPU" : "") + " scheme " + (slot.Input != null ? slot.Input.currentControlScheme : "-")
+                    + " ghost " + (HighlightReel.Avatar(slot) != null));
+
+            // Names: a short one, a 25-letter Steam name, one with accents on capitals, a CPU's own
+            const string LONG = "XxDeliveryGhostKing2011xX", ACCENTS = "ŐRÜLT ÁRVÍZTŰRŐ";
+            Dictionary<int, string> names = new Dictionary<int, string>();
+            foreach (PlayerSlot slot in roster.Players)
+                names[slot.Index] = Scoreboard.ShownName(slot.Index);
+            if (roster[1] != null) names[1] = LONG;
+            if (roster[2] != null) names[2] = ACCENTS;
+
+            // The Scene Manager's own loading screen, as a load puts it up
+            const BindingFlags ANY = BindingFlags.Instance | BindingFlags.NonPublic;
+            global::SceneManager scenes = global::SceneManager.Instance;
+            LoadingScreenView view = (LoadingScreenView)typeof(global::SceneManager).GetMethod("LoadingView", ANY).Invoke(scenes, null);
+            typeof(global::SceneManager).GetMethod("ShowLoadingScreen", ANY).Invoke(scenes, null);
+            Camera filming = Object.FindObjectsOfType<Camera>(true).FirstOrDefault(c => c.name == "Tutorial Rendering Camera");
+            yield return Wait(1f);
+            notes.AppendLine("loading camera " + (filming != null ? filming.name + " on " + filming.isActiveAndEnabled + " into " + (filming.targetTexture != null ? filming.targetTexture.name : "nothing") : "missing"));
+
+            // The control for the read-back: the canvas's old painted picture, which players have seen the right way up for a
+            // year, read back as is. It comes back upside down, as the new page does: the render texture is read back flipped
+            // (D3D), so every page below is turned the right way up before it is saved
+            view.Clear();
+            yield return Wait(0.5f);
+            if (filming != null && filming.targetTexture != null)
+            {
+                Texture2D raw = Read(filming.targetTexture);
+                File.WriteAllBytes(Path.Combine(folder, "loading-check-old-picture-as-read.png"), raw.EncodeToPNG());
+                Object.Destroy(raw);
+            }
+
+            try
+            {
+                // DOA_LOADING_TOUR=controls films only the controls pictures (FilmControls)
+                bool controlsOnly = System.Environment.GetEnvironmentVariable("DOA_LOADING_TOUR") == "controls";
+                if (!controlsOnly)
+                {
+                foreach (string language in new[] { "en", "de" })
+                    foreach (int size in new[] { 0, 2 })
+                    {
+                        Loc.SetLanguage(language);
+                        TextSize.Set(size);
+                        string tag = language + "-" + TextSize.Label(size).TrimEnd('%');
+                        foreach (GameMode mode in GameModes.Playable)
+                        {
+                            view.ShowPreMatch(LoadingContent.PreMatch(WithModifiers(mode)), roster, false, false);
+                            yield return FilmLoading(view, filming, "prematch-" + mode.ToString().ToLowerInvariant() + "-" + tag, names, true);
+                        }
+                        view.ShowGolden(LoadingContent.Golden(WithModifiers(GameMode.Standard)), Standings(roster, names, GameMode.Standard), roster, false);
+                        yield return FilmLoading(view, filming, "golden-" + tag, names, true);
+                        view.ShowGolden(LoadingContent.Golden(new HouseRules(MatchLength.Short, true, false)), Standings(roster, names, GameMode.Standard), roster, false);
+                        yield return FilmLoading(view, filming, "leaderboard-" + tag, names, false);
+                        view.ShowPlain();
+                        yield return FilmLoading(view, filming, "plain-" + tag, names, false);
+                    }
+
+                Loc.SetLanguage("en");
+                TextSize.Set(0);
+                // Standard with nothing changed: no badges; the most badges at once
+                view.ShowPreMatch(LoadingContent.PreMatch(HouseRules.Normal), roster, false, false);
+                yield return FilmLoading(view, filming, "prematch-standard-normal-en-100", names, true);
+                view.ShowPreMatch(LoadingContent.PreMatch(new HouseRules(MatchLength.Short, false, false, bots: true, mode: GameMode.Standard, waves: 5, speedPercent: 150,
+                    lowGravity: true, roundMinutes: 5, highGravity: true, bounce: BounceLevel.Low, hardBots: true)), roster, false, false);
+                yield return FilmLoading(view, filming, "prematch-standard-fullest-en-100", names, true);
+
+                // Pads and the keyboard on this machine: the controller picture, then the keyboard's 8 s later
+                view.ShowPreMatch(LoadingContent.PreMatch(WithModifiers(GameMode.Standard)), roster, false, false);
+                yield return FilmLoading(view, filming, "pair-0s-controller", names, true);
+                ToKeyboard(view); // the picture's own clock, 8 s on
+                yield return FilmLoading(view, filming, "pair-8s-keyboard", names, true, 0f);
+
+                // Online: the countdown bar, no ready buttons
+                view.ShowPreMatch(LoadingContent.PreMatch(WithModifiers(GameMode.KingsCrown)), roster, true, false);
+                yield return FilmLoading(view, filming, "online-kingscrown-en-100", names, false, 3f);
+
+                // Hungarian: accents on capitals in the page's own lines
+                Loc.SetLanguage("hu");
+                view.ShowPreMatch(LoadingContent.PreMatch(WithModifiers(GameMode.Infection)), roster, false, false);
+                yield return FilmLoading(view, filming, "prematch-infection-hu-100", names, true);
+                FontNote(view, "hu");
+                ToKeyboard(view);
+                yield return FilmLoading(view, filming, "keyboard-hu-100", names, true, 0.6f);
+
+                // Polish: its own marks (Ł, Ś, Ż) in the page's lines
+                Loc.SetLanguage("pl");
+                view.ShowPreMatch(LoadingContent.PreMatch(WithModifiers(GameMode.GoldRush)), roster, false, false);
+                yield return FilmLoading(view, filming, "prematch-goldrush-pl-100", names, true);
+                }
+
+                yield return FilmControls(view, filming, roster, names);
+
+                // The keyboard picture in German at 150%, then with the keyboard player's own keys: Boost on F, Drift on V
+                Loc.SetLanguage("de");
+                TextSize.Set(2);
+                view.ShowPreMatch(LoadingContent.PreMatch(WithModifiers(GameMode.Standard)), roster, false, false);
+                ToKeyboard(view);
+                yield return FilmLoading(view, filming, "keyboard-de-150", names, true, 0.6f);
+                Loc.SetLanguage("en");
+                TextSize.Set(0);
+                foreach (PlayerSlot slot in roster.Players)
+                    if (slot.Input != null && slot.Input.currentControlScheme == KeyboardControls.SCHEME)
+                        rebound = slot.Input.actions.FindActionMap(BindingStore.PLAYER_MAP);
+                notes.AppendLine("keyboard player's map " + (rebound != null));
+                if (rebound != null)
+                {
+                    foreach (RebindSlot slot in RebindRules.SlotsFor(rebound, BindingSet.Keyboard))
+                        reboundWas.Add((slot, rebound.FindAction(slot.Action).bindings[slot.BindingIndex].overridePath));
+                    RebindRules.Bind(rebound, BindingSet.Keyboard, "BOOST", "<Keyboard>/f");
+                    RebindRules.Bind(rebound, BindingSet.Keyboard, "DRIFT", "<Keyboard>/v");
+                }
+                view.ShowPreMatch(LoadingContent.PreMatch(WithModifiers(GameMode.Standard)), roster, false, false);
+                ToKeyboard(view);
+                yield return FilmLoading(view, filming, "keyboard-rebound-boost-f-drift-v", names, true, 0.6f);
+            }
+            finally
+            {
+                // Put back what the tour changed: the keyboard player's own keys as they were, the names, the loading screen
+                if (rebound != null)
+                    foreach ((RebindSlot slot, string path) was in reboundWas)
+                    {
+                        InputAction action = rebound.FindAction(was.slot.Action);
+                        if (string.IsNullOrEmpty(was.path))
+                            action.RemoveBindingOverride(was.slot.BindingIndex);
+                        else
+                            action.ApplyBindingOverride(was.slot.BindingIndex, was.path);
+                    }
+                rebound = null;
+                reboundWas.Clear();
+                namesField?.SetValue(null, savedNames);
+                savesField?.SetValue(null, savedSaves);
+                typeof(global::SceneManager).GetMethod("HideLoadingScreen", ANY)?.Invoke(scenes, null);
+                Loc.SetLanguage("en");
+                TextSize.Set(0);
+                File.WriteAllText(Path.Combine(folder, "loading.txt"), notes.ToString());
+                if (keys != null && keys.added)
+                    InputSystem.RemoveDevice(keys);
+                InputSystem.settings.editorInputBehaviorInPlayMode = focus;
+                InputSystem.settings.backgroundBehavior = background;
+            }
+        }
+
+        // The controls pictures (ControlsPicture): the Xbox-style pad in en at 100%, de at 150% and hu at 100%; the PlayStation
+        // pad in en, then with one player's own button (Boost on R1); the keyboard in en; and the three taking turns. The lobby's
+        // pads are the Input System's plain test pads (Xbox art), so the PlayStation shots are staged: the picture is shown for
+        // a PlayStation player directly (Picture.Show with ControlsDevice.PlayStation), as LoadingScreenView does for a DualShock
+        static IEnumerator FilmControls(LoadingScreenView view, Camera filming, PlayerRoster roster, Dictionary<int, string> names)
+        {
+            UnityEngine.InputSystem.InputActionMap padMap = null;
+            foreach (PlayerSlot slot in roster.Players)
+                if (padMap == null && !slot.IsBot && slot.Input != null && slot.Input.currentControlScheme != KeyboardControls.SCHEME)
+                    padMap = slot.Input.actions.FindActionMap(BindingStore.PLAYER_MAP);
+
+            foreach ((string language, int size) leg in new[] { ("en", 0), ("de", 2), ("hu", 0) })
+            {
+                Loc.SetLanguage(leg.language);
+                TextSize.Set(leg.size);
+                view.ShowPreMatch(LoadingContent.PreMatch(WithModifiers(GameMode.Standard)), roster, false, false);
+                yield return FilmLoading(view, filming, "controls-controller-" + leg.language + "-" + TextSize.Label(leg.size).TrimEnd('%'), names, true);
+            }
+            Loc.SetLanguage("en");
+            TextSize.Set(0);
+
+            view.ShowPreMatch(LoadingContent.PreMatch(WithModifiers(GameMode.Standard)), roster, false, false);
+            view.Picture.Show(new List<(int, ControlsDevice, UnityEngine.InputSystem.InputActionMap)> { (0, ControlsDevice.PlayStation, padMap) }, false);
+            yield return FilmLoading(view, filming, "controls-playstation-en-100", names, true);
+
+            UnityEngine.InputSystem.InputActionMap own = padMap != null ? padMap.Clone() : null; // a copy: the real player's buttons stay
+            bool bound = own != null && RebindRules.Bind(own, BindingSet.Controller, "BOOST", "<Gamepad>/rightShoulder");
+            notes.AppendLine("PlayStation rebind Boost on R1: " + bound);
+            view.Picture.Show(new List<(int, ControlsDevice, UnityEngine.InputSystem.InputActionMap)> { (0, ControlsDevice.PlayStation, own) }, false);
+            yield return FilmLoading(view, filming, "controls-playstation-rebound-boost-r1", names, true);
+
+            view.ShowPreMatch(LoadingContent.PreMatch(WithModifiers(GameMode.Standard)), roster, false, false);
+            ToKeyboard(view);
+            yield return FilmLoading(view, filming, "controls-keyboard-en-100", names, true, 0.6f);
+
+            // Three devices on this machine: the pad, then the PlayStation pad 8 s on, then the keyboard 8 s after that
+            view.ShowPreMatch(LoadingContent.PreMatch(WithModifiers(GameMode.Standard)), roster, false, false);
+            view.Picture.Show(new List<(int, ControlsDevice, UnityEngine.InputSystem.InputActionMap)>
+                { (0, ControlsDevice.Controller, padMap), (1, ControlsDevice.Keyboard, null), (2, ControlsDevice.PlayStation, padMap) }, false);
+            yield return FilmLoading(view, filming, "controls-cycle-0s-controller", names, true);
+            view.Picture.Step(ControlsPictureRules.SWITCH_SECONDS * 1.05f);
+            notes.AppendLine("picture stepped on to " + view.Picture.Showing);
+            yield return FilmLoading(view, filming, "controls-cycle-8s-playstation", names, true, 0.6f);
+            view.Picture.Step(ControlsPictureRules.SWITCH_SECONDS);
+            notes.AppendLine("picture stepped on to " + view.Picture.Showing);
+            yield return FilmLoading(view, filming, "controls-cycle-16s-keyboard", names, true, 0.6f);
+        }
+
+        static UnityEngine.InputSystem.InputActionMap rebound;
+        static readonly List<(RebindSlot slot, string path)> reboundWas = new List<(RebindSlot, string)>();
+
+        // On to the keyboard picture by the picture's own clock (no real seconds waited, so the shot is the same every run)
+        static void ToKeyboard(LoadingScreenView view)
+        {
+            if (view.Picture == null)
+                return;
+            for (int i = 0; i < 2 && view.Picture.Showing != ControlsDevice.Keyboard; i++)
+                view.Picture.Step(ControlsPictureRules.SWITCH_SECONDS * (i == 0 ? 1.05f : 1f));
+            notes.AppendLine("picture stepped on to " + view.Picture.Showing);
+        }
+
+        // Why the drawn accents (Ő, Ű: AccentOverlay) stand where they do: the font's own lines, and where the overlay put a mark
+        static void FontNote(LoadingScreenView view, string language)
+        {
+            foreach (TMPro.TMP_Text text in view.Texts)
+            {
+                if (text == null || !text.gameObject.activeInHierarchy || text.font == null)
+                    continue;
+                AccentOverlay overlay = text.GetComponent<AccentOverlay>();
+                if (overlay == null)
+                    continue;
+                UnityEngine.TextCore.FaceInfo face = text.font.faceInfo;
+                text.ForceMeshUpdate();
+                TMPro.TMP_CharacterInfo first = text.textInfo.characterInfo[0];
+                UnityEngine.UI.Image mark = overlay.GetComponentsInChildren<UnityEngine.UI.Image>(true).FirstOrDefault(i => i.gameObject.activeSelf);
+                notes.AppendLine("accents (" + language + ") on " + text.name + " \"" + text.text + "\": font " + text.font.name + " ascent " + face.ascentLine
+                    + " cap " + face.capLine + " point " + face.pointSize + "; letter baseline " + first.baseLine.ToString("0.#") + " ascender " + first.ascender.ToString("0.#")
+                    + " (cap height drawn " + (first.baseLine + face.capLine * first.scale).ToString("0.#") + ")"
+                    + (mark != null ? "; mark middle at " + mark.rectTransform.localPosition.y.ToString("0.#") + " size " + mark.rectTransform.sizeDelta.y.ToString("0.#") : ""));
+                return;
+            }
+            notes.AppendLine("accents (" + language + "): no text with drawn marks");
+        }
+
+        // A mode's rules with modifiers on, as a lobby might set them
+        static HouseRules WithModifiers(GameMode mode)
+        {
+            return new HouseRules(MatchLength.Short, true, true, bots: true, mode: mode, waves: 5, speedPercent: 150, lowGravity: true,
+                bounce: BounceLevel.Low, hardBots: true);
+        }
+
+        // Different scores with a tie for second (a tie shares its place, as ScoreManager places it)
+        static List<LeaderRow> Standings(PlayerRoster roster, Dictionary<int, string> names, GameMode mode)
+        {
+            int[] scores = { 1250, 3400, 1250, 860 };
+            int[] places = { 2, 1, 2, 4 };
+            List<(int, int, int, string)> players = new List<(int, int, int, string)>();
+            foreach (PlayerSlot slot in roster.Players)
+                players.Add((slot.Index, places[slot.Index], scores[slot.Index], names[slot.Index]));
+            return LoadingLeaderboardRules.Rows(players, mode);
+        }
+
+        // One loading page as its camera films it, after the page has arrived: the strip's names set, the ready buttons up and
+        // the first seat's tick (a local page). Lines that do not fit (LoadingTextFit) go in the notes
+        static IEnumerator FilmLoading(LoadingScreenView view, Camera filming, string name, Dictionary<int, string> names, bool prompt, float settle = 1.4f)
+        {
+            if (view.Players.Showing)
+            {
+                foreach (int seat in view.Players.Seats)
+                    if (names.TryGetValue(seat, out string shown))
+                        view.Players.NameOf(seat).text = shown;
+                if (prompt)
+                {
+                    view.Players.PromptReady();
+                    view.Players.MarkReady(view.Players.Seats[0]);
+                }
+            }
+            yield return Wait(settle);
+            yield return null;
+            yield return null;
+
+            notes.AppendLine("loading-" + name + " (text " + TextSize.Scale + ", " + Loc.Language + ", picture " + (view.PictureShowing ? view.Picture.Showing.ToString() : "-") + ")");
+            foreach (TMPro.TMP_Text text in view.Texts)
+            {
+                if (text == null || !text.gameObject.activeInHierarchy || string.IsNullOrEmpty(text.text))
+                    continue;
+                float floor = LoadingTextFit.FloorOf(text);
+                string problem = floor > 0f ? LoadingTextFit.Problem(text, floor) : null;
+                if (problem != null)
+                    notes.AppendLine("  DOES NOT FIT " + text.name + " \"" + text.text + "\": " + problem);
+            }
+            if (filming == null || filming.targetTexture == null)
+            {
+                notes.AppendLine("  no loading camera to film");
+                yield break;
+            }
+            Texture2D frame = Read(filming.targetTexture);
+            Color32[] pixels = frame.GetPixels32(), upright = new Color32[pixels.Length];
+            int width = frame.width, height = frame.height;
+            for (int y = 0; y < height; y++)
+                System.Array.Copy(pixels, y * width, upright, (height - 1 - y) * width, width);
+            frame.SetPixels32(upright);
+            File.WriteAllBytes(Path.Combine(folder, "loading-" + name + ".png"), frame.EncodeToPNG());
+            Object.Destroy(frame);
         }
 
         static IEnumerator Drive(Gamepad[] pads, float seconds, bool boost)

@@ -36,7 +36,28 @@ public class Kickable : MonoBehaviour
 
         rb = GetComponent<Rigidbody>();
 
-        rb.constraints = frozenAtStart ? RigidbodyConstraints.FreezePosition | RigidbodyConstraints.FreezeRotation : RigidbodyConstraints.None;
+        rb.constraints = RigidbodyConstraints.None;
+        Hold(frozenAtStart);
+    }
+
+    /// <summary>
+    /// Keeps it where it stands, or lets the physics have it. Held as kinematic: frozen by its constraints it never went to
+    /// sleep, and the 160 gravestones and umbrellas of the map took 2.7 ms of every physics step
+    /// </summary>
+    private void Hold(bool held)
+    {
+        rb.isKinematic = held;
+        if (!held)
+            rb.WakeUp();
+    }
+
+    /// <summary>
+    /// Whether a body gives way when it's hit: one the physics moves, or a prop that stands frozen until it's kicked.
+    /// Anything else (scenery, things moved by a script) is a wall
+    /// </summary>
+    public static bool IsLoose(Rigidbody body)
+    {
+        return body != null && (!body.isKinematic || body.GetComponent<Kickable>() != null);
     }
 
     private void OnTriggerEnter(Collider other)
@@ -54,7 +75,7 @@ public class Kickable : MonoBehaviour
     {
         if (kicked || respawnCoroutine != null)
             return;
-        rb.constraints = RigidbodyConstraints.None;
+        Hold(false);
 
         StopRespawn();
         StartRespawn(sphereBody);
@@ -83,7 +104,7 @@ public class Kickable : MonoBehaviour
 
         dissolve.DissolveIn(fadeTime);
 
-        rb.constraints = frozenAtStart ? RigidbodyConstraints.FreezePosition | RigidbodyConstraints.FreezeRotation : RigidbodyConstraints.None;
+        Hold(frozenAtStart);
         kicked = false;
         StopCheckVelocity();
 

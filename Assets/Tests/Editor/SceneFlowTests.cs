@@ -37,6 +37,10 @@ namespace DoA.Tests
         {
             GameAuthority.Role = NetworkRole.Offline;
             SceneFlow.Current = null;
+            HouseRules.Playing = HouseRules.Normal;
+            if (ResultsStage.InScene != null)
+                Reflect.Invoke(ResultsStage.InScene, "OnDisable");
+            ResultsMenu.instance = null;
             Time.timeScale = 1f;
             SceneManager.instance = null;
             GameManager.instance = null;
@@ -156,18 +160,91 @@ namespace DoA.Tests
             Assert.AreEqual(1, flow.MenuReturns);
         }
 
-        [Test]
-        public void EndOfTheLastWave_LoadsTheGoldenOrderSceneThroughTheSceneFlow()
+        // A results screen in the scene, as the city's Results Canvas has it (its wipe, canvas and camera), awake
+        ResultsMenu AResultsScreen()
+        {
+            ResultsMenu results = objects.Add<ResultsMenu>();
+            results.displayText = new TMPro.TMP_Text[0];
+            GameObject wiper = objects.NewGameObject("Transition");
+            wiper.AddComponent<Animator>();
+            wiper.SetActive(false);
+            GameObject elements = objects.NewGameObject("CanvasElements");
+            Canvas canvas = objects.Add<Canvas>();
+            canvas.enabled = false;
+            UnityEditor.SerializedObject fields = new UnityEditor.SerializedObject(results);
+            fields.FindProperty("wiper").objectReferenceValue = wiper;
+            fields.FindProperty("canvasElements").objectReferenceValue = elements;
+            fields.FindProperty("resultsCanvas").objectReferenceValue = canvas;
+            fields.FindProperty("quitInfo").objectReferenceValue = objects.NewGameObject("Quit");
+            fields.FindProperty("cam").objectReferenceValue = objects.Add<Camera>();
+            fields.ApplyModifiedPropertiesWithoutUndo();
+            Reflect.Invoke(results, "Awake");
+            return results;
+        }
+
+        // A results stage in the scene (its OnEnable doesn't run in Edit Mode)
+        void AStage()
+        {
+            Reflect.Invoke(objects.Add<ResultsStage>(), "OnEnable");
+        }
+
+        // The end of the last wave: the half-speed pause, then the next step run to its end (the wipe, when it is the results here)
+        FakeSceneFlow EndTheLastWave()
         {
             FakeSceneFlow flow = new FakeSceneFlow();
             SceneFlow.Current = flow;
+            GameManager.instance = objects.Add<GameManager>();
+            GameManager.instance.ApplyGameState(GameState.Begin); // the match plays in Begin: the wipe checks it is still on
             OrderManager orders = objects.Add<OrderManager>();
 
             IEnumerator linger = orders.PostGameClarity(false);
             linger.MoveNext(); // the half-speed pause
-            linger.MoveNext(); // then the golden-order scene
+            linger.MoveNext(); // then the golden-order scene, or the wipe to the results here
+            if (linger.Current is IEnumerator wipe)
+                while (wipe.MoveNext()) { }
+            while (linger.MoveNext()) { }
+            return flow;
+        }
+
+        [Test]
+        public void EndOfTheLastWave_GoldenOn_LoadsTheGoldenOrderSceneThroughTheSceneFlow()
+        {
+            HouseRules.Playing = new HouseRules(MatchLength.Short, true, true, false);
+            AResultsScreen();
+            AStage();
+
+            FakeSceneFlow flow = EndTheLastWave();
+
+            Assert.AreEqual(1, flow.FinalOrderLoads, "the golden round loads");
+            Assert.AreNotEqual(GameState.Results, GameManager.Instance.MainState);
+        }
+
+        [Test]
+        public void EndOfTheLastWave_GoldenOff_WithAStage_ShowsTheResultsHere_BehindTheWipe()
+        {
+            HouseRules.Playing = new HouseRules(MatchLength.Short, true, false, false);
+            ResultsMenu results = AResultsScreen();
+            AStage();
+
+            FakeSceneFlow flow = EndTheLastWave();
+
+            Assert.AreEqual(0, flow.FinalOrderLoads, "no load: the results are in this scene");
+            Assert.AreEqual(GameState.Results, GameManager.Instance.MainState, "the results");
+            Assert.AreNotEqual(GameState.Loading, GameManager.Instance.PreviousState, "no loading state on the way");
+            Assert.IsTrue(results.Wiped, "the wipe covered the screen first");
+        }
+
+        [Test]
+        public void NoStageInTheCity_LoadsTheGoldenScene()
+        {
+            // A game scene the setup was never run on: the results are the golden scene's, as before
+            HouseRules.Playing = new HouseRules(MatchLength.Short, true, false, false);
+            AResultsScreen();
+
+            FakeSceneFlow flow = EndTheLastWave();
 
             Assert.AreEqual(1, flow.FinalOrderLoads);
+            Assert.AreNotEqual(GameState.Results, GameManager.Instance.MainState);
         }
 
         [Test]

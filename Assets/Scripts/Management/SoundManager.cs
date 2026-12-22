@@ -92,6 +92,9 @@ public class SoundManager : SingletonMonobehaviour<SoundManager>
 
     private bool shouldPlayMain = true;
 
+    private const float MUSIC_FADE = 1f; // seconds the match's music takes to fade out at the results on a stage
+    private Coroutine fading;
+
     internal void OnEnable()
     {
         // events for music
@@ -101,7 +104,7 @@ public class SoundManager : SingletonMonobehaviour<SoundManager>
         GameManager.Instance.OnSwapPlayerSelect += PlayMenuTheme;
         GameManager.Instance.OnSwapStartingCutscene += PlayMainTheme;
         GameManager.Instance.OnSwapGoldenCutscene += PlayFinalTheme;
-        GameManager.Instance.OnSwapResults += PlayResultsTheme;
+        GameManager.Instance.OnSwapResults += ResultsMusic;
         // reset snapshot
         GameManager.Instance.OnSwapAnything += ResetSnapshotToGameplay;
     }
@@ -112,7 +115,7 @@ public class SoundManager : SingletonMonobehaviour<SoundManager>
         GameManager.Instance.OnSwapPlayerSelect -= PlayMenuTheme;
         GameManager.Instance.OnSwapStartingCutscene -= PlayMainTheme;
         GameManager.Instance.OnSwapGoldenCutscene -= PlayFinalTheme;
-        GameManager.Instance.OnSwapResults -= PlayResultsTheme;
+        GameManager.Instance.OnSwapResults -= ResultsMusic;
         // reset snapshot
         GameManager.Instance.OnSwapAnything -= ResetSnapshotToGameplay;
     }
@@ -205,10 +208,46 @@ public class SoundManager : SingletonMonobehaviour<SoundManager>
         SwitchMusic(finalOrderBGM, finalThemeIntroLength);
     }
 
-    private void PlayResultsTheme()
+    /// <summary>The results music (on a results stage, the reveal starts it as the winner goes up: ResultsReveal)</summary>
+    public void PlayResultsTheme()
     {
         shouldPlayMain = true;
         SwitchMusic(resultsBGM, 0.01f);
+    }
+
+    // At the results: their music at once. On a stage the results fade the match's music as the stage opens
+    // (FadeMatchMusic: ResultsMenu), which may be after a wipe
+    private void ResultsMusic()
+    {
+        if (ResultsStage.InScene == null)
+            PlayResultsTheme();
+    }
+
+    /// <summary>The match's music fades out for the reveal's drum roll (the reveal starts the results music later)</summary>
+    public void FadeMatchMusic()
+    {
+        StopFade();
+        fading = StartCoroutine(FadeOut(MUSIC_FADE));
+    }
+
+    // The music down to nothing over this many seconds; it plays on, silent, until the next tune
+    private IEnumerator FadeOut(float seconds)
+    {
+        float from = musicSource.volume;
+        for (float gone = 0f; gone < seconds; gone += Time.unscaledDeltaTime)
+        {
+            musicSource.volume = Mathf.Lerp(from, 0f, gone / seconds);
+            yield return null;
+        }
+        musicSource.volume = 0f;
+        fading = null;
+    }
+
+    private void StopFade()
+    {
+        if (fading != null)
+            StopCoroutine(fading);
+        fading = null;
     }
 
     // the below methods are similar but play SFXs. The audio source to be used is the only param
@@ -317,8 +356,12 @@ public class SoundManager : SingletonMonobehaviour<SoundManager>
     /// </summary>
     private void SwitchMusic(AudioObject inMusic, float inIntro)
     {
+        StopFade();
         if (inMusic.clip == musicSource.clip)
+        {
+            musicSource.volume = inMusic.volume; // back up, if it was faded out
             return;
+        }
 
         swappingTunes = true; // won't do anything in update
 

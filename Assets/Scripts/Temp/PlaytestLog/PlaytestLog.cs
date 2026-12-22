@@ -151,7 +151,7 @@ public class PlaytestLog : MonoBehaviour
         else if (state == GameState.Results && inMatch)
             Finish(true);
         else if (inMatch && (state == GameState.Menu || state == GameState.PlayerSelect))
-            Finish(false); // left before the results. Not Loading: the golden round and results are a scene load of their own
+            Finish(false); // left before the results. Not Loading: the golden round is a load, and with no golden round the results follow the match (Begin to Results)
     }
 
     // The host's rules in the menus: one row each time they change (and the first time they are seen)

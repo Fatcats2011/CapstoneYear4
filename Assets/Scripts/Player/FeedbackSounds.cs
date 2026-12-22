@@ -59,6 +59,13 @@ public static class FeedbackSounds
         clips.Clear();
     }
 
+    /// <summary>Loads them all now, so none is read from disk in the middle of a match</summary>
+    public static void LoadAll()
+    {
+        foreach (string name in new[] { STEAL, ROBBED, THUD, CURSED, WARNING, PAD })
+            Clip(name);
+    }
+
     /// <summary>A sound's clip, or null when the game has no such file</summary>
     public static AudioClip Clip(string name)
     {

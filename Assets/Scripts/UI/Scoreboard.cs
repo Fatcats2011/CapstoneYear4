@@ -216,6 +216,15 @@ public class Scoreboard : MonoBehaviour
             instance = null;
     }
 
+    /// <summary>Whether the results' wipe covers the screen (in the city, the match is still on under it: ResultsMenu)</summary>
+    internal static bool UnderTheWipe()
+    {
+        return ResultsMenu.Instance != null && ResultsMenu.Instance.Wiped;
+    }
+
+    /// <summary>Whether the board shows now (tests)</summary>
+    internal static bool Showing => instance != null && instance.canvas != null && instance.canvas.enabled;
+
     /// <summary>A board in the middle of the screen keeps out of the way of the countdown's 3, 2, 1, GO! (drawn there too)</summary>
     internal static bool UnderCountdown(BoardLayout layout, float now, float drivingFrom)
     {
@@ -570,7 +579,8 @@ public class Scoreboard : MonoBehaviour
         // Not over a cutscene: the opening one plays with the game already in MainLoop under it (SpawnManager)
         canvas.enabled = showing && rows.Count > 0 && !CameraBudget.CoveredNow()
             && !UnderCountdown(layout, Time.time, PlayerInstantiate.DrivingFrom)
-            && Time.timeScale > 0f; // paused: player 1's menu has its A SELECT there (playtest, 2026-12-19)
+            && Time.timeScale > 0f // paused: player 1's menu has its A SELECT there (playtest, 2026-12-19)
+            && !UnderTheWipe(); // the scores are the results' to show: none over the wipe to them
         if (!canvas.enabled)
             return;
 

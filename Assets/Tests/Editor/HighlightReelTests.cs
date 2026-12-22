@@ -1040,6 +1040,33 @@ namespace DoA.Tests
             GameAuthority.Role = NetworkRole.Offline;
         }
 
+        static bool reelAtTheResults; // whether a reel was on screen when the results' own listeners heard the state
+
+        static void NoteTheReel() { reelAtTheResults = HighlightReel.Playing; }
+
+        // With no golden round there's no scene load to end a client's reel: the host's results end it, before the results'
+        // own listeners (ResultsMenu's wipe) hear the state. GameManager's real order: StateApplied, then OnSwapResults
+        [UnityTest]
+        public IEnumerator Client_ResultsWhileTheReelPlays_EndsTheReel()
+        {
+            yield return InTheMenu();
+            yield return OnePlayer();
+            HighlightDirector director = ClientWithARecording();
+            inTheRound = true;
+            director.OnReelArrived(StartingIn(5));
+            Assert.IsTrue(HighlightReel.Playing, "the host's reel plays here");
+
+            reelAtTheResults = true;
+            GameManager.Instance.OnSwapResults += NoteTheReel;
+            GameManager.Instance.ApplyGameState(GameState.Results); // the host's state, as OnlineGame applies it
+            GameManager.Instance.OnSwapResults -= NoteTheReel;
+
+            Assert.IsFalse(reelAtTheResults, "the reel had ended before the results' listeners ran");
+            Assert.IsTrue(played.Done, "it ended");
+            Assert.IsFalse(HighlightReel.Playing);
+            GameAuthority.Role = NetworkRole.Offline;
+        }
+
         [UnityTest]
         public IEnumerator Client_ArrivedList_OutsideTheMainRound_IsIgnored()
         {

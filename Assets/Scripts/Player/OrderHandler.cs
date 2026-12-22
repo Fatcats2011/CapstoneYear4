@@ -368,7 +368,7 @@ public class OrderHandler : MonoBehaviour
 
         // A timed mode: the crown goes back to the road, the potato waits for the next lighting, and they count as gone
         if (GameAuthority.IsAuthority && ModeMatch.Current != null)
-            ModeMatch.Current.Leave(OrderSync.SeatOf(this), Time.time);
+            ModeMatch.Current.Leave(OrderSync.SeatOf(this), Time.time, ModeReferee.AddScore);
     }
 
     /// <summary>

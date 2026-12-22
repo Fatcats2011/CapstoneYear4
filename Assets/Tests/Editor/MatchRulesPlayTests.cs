@@ -11,7 +11,8 @@ namespace DoA.Tests
 {
     /// <summary>
     /// The match rules in a real local match: with the Golden Order off, the end of the last wave goes to the results with
-    /// no golden round; a short match's waves are shorter. Enters Play Mode and loads both match scenes (a minute or so).
+    /// no golden round, in the city where the match was (no load); a short match's waves are shorter. Enters Play Mode
+    /// and loads the match scenes (a minute or so).
     /// No lambda captures a local: after EnterPlayMode even assigning one throws
     /// </summary>
     public class MatchRulesPlayTests
@@ -42,6 +43,7 @@ namespace DoA.Tests
         [UnityTest]
         public IEnumerator NoGoldenOrder_TheLastWaveEndsInTheResults()
         {
+            ResultsStageSetup.EnsureBuilt();
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
             LogAssert.ignoreFailingMessages = true;
@@ -65,21 +67,32 @@ namespace DoA.Tests
             Assert.IsFalse(HouseRules.Playing.GoldenOrder, "the match plays by the rules picked");
             Assert.AreEqual(MatchLength.Short, HouseRules.Playing.Length);
 
+            string gameScene = ActiveScene();
+            Assert.IsNotNull(ResultsStage.InScene, "the city has its stage");
+            Assert.IsFalse(ResultsStage.InScene.IsOpen, "closed during the match");
+
             // Past the last wave
             GameManager.Instance.StateApplied += Saw;
             OrderManager orders = OrderManager.Instance;
             orders.wave = Mathf.Max(orders.maxEasy.Length, orders.maxMedium.Length, orders.maxHard.Length);
             orders.InitWave();
 
-            // No golden round: the loading screen doesn't wait for anyone's A
+            // No golden round: the results show where the match was, behind the wipe, with no load
             LogCollector log = new LogCollector();
             deadline = Time.realtimeSinceStartup + LOADING;
             while (State() != GameState.Results && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            Assert.AreEqual(GameState.Results, State(), "the results, without waiting for A; states seen: " + string.Join(", ", seen));
-            for (float until = Time.realtimeSinceStartup + 6f; Time.realtimeSinceStartup < until;)
-                yield return null; // past the camera's move and timeBeforeUI
+            Assert.AreEqual(GameState.Results, State(), "the results; states seen: " + string.Join(", ", seen));
+            Assert.AreEqual(gameScene, ActiveScene(), "still the game scene");
+            CollectionAssert.DoesNotContain(seen, GameState.Loading, "no load on the way");
             Assert.IsTrue(ResultsMenu.Instance.ResultsCameraOn, "the results camera");
+            Assert.IsTrue(ResultsStage.InScene != null && ResultsStage.InScene.IsOpen, "the city's stage opens");
+            ResultsReveal reveal = ResultsMenu.Instance.Reveal;
+            Assert.IsNotNull(reveal, "the reveal runs");
+            deadline = Time.realtimeSinceStartup + 20f;
+            while (!reveal.Done && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.IsTrue(reveal.Done, "the reveal ends");
             Assert.IsTrue(ResultsMenu.Instance.ScoresShown, "the scores came up");
             FinalOrder golden = Object.FindObjectOfType<FinalOrder>();
             Assert.IsTrue(golden == null || !golden.Live, "no golden order over the podium");
@@ -88,7 +101,6 @@ namespace DoA.Tests
                 Assert.IsFalse(IsNullReference(problem), problem);
             CollectionAssert.DoesNotContain(seen, GameState.GoldenCutscene, "no golden round");
             CollectionAssert.DoesNotContain(seen, GameState.FinalPackage);
-            Assert.IsNotNull(ResultsMenu.Instance, "the golden scene's results");
         }
 
         [UnityTest]

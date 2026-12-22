@@ -36,7 +36,7 @@ Up to 4 players, one controller each (Xbox, PlayStation and Switch Pro controlle
 - **Options → GENERAL → LANGUAGE** (under Resolution): left and right change it at once, everywhere, saved in `settings.cfg` (`language=fr`). A little flag beside the row and in the title screen's top-right corner shows the language spoken.
 - **The hand-lettered words** (OPTIONS, RESUME, PAUSED…) stay the drawn art in English; in another language the word is spelled in Jack's Candlestick, the font the art was drawn with, shrinking to fit a longer word.
 - **Accents the fonts lack** (Polish, Czech, Turkish, Romanian and Hungarian letters such as Č, Ł, Ő, Ş): the base letter with a mark drawn from the font's own accents placed on it. Capital ẞ is written SS.
-- **Stays English:** the two loading screens (instructions painted into the pictures), keyboard key names on the Controls panel (W, LEFT SHIFT), the Dispatch wordmark and ticket art, and player names.
+- **Stays English:** keyboard key names on the Controls panel and the loading screen's key caps (W, LEFT SHIFT), "PLAYER n" on the loading screen, the Dispatch wordmark and ticket art, and player names.
 - **The strings** are in `Assets/Resources/Localization/strings.csv` (key, a note for translators, one column per language, and `reviewed`: the languages a native speaker has checked). Edit `tools/strings_en.py` (keys and English) and `tools/strings_tr.py` (translations), then run `python tools/strings.py`. The translations were written by Claude: each needs a native speaker's check before release.
 
 ## Match rules
@@ -71,7 +71,7 @@ Up to 4 players, one controller each (Xbox, PlayStation and Switch Pro controlle
 - **Keyboard:** the first key of each control: Accelerate, Brake, Steer left / right, Boost, Drift, Swap Camera and the four camera keys.
 - **B** closes the panel; **Start** closes it too (not while it's waiting). Closing saves.
 - **Saved by seat** in `bindings.cfg`, next to `settings.cfg`: whoever plays as Player N next time gets Player N's controls, keyboard and controller each. A damaged line only loses that set.
-- The loading screen's controls picture is drawn art of the default controls: it doesn't change with a rebind.
+- The loading screen's controls picture follows a rebind. The pad pictures are the game's painted pad with the words, lines and button symbols drawn by the game: a PlayStation pad (or the PlayStation button prompts setting) shows the PlayStation picture, any other pad the Xbox-style one. A pad picture shows a player's own buttons when they are the only one on that kind of pad on this PC, and the default buttons when several share the PC. If a rebind leaves no clear line for a word, the word shows its button beside it instead. The keyboard picture is a grid of six cells, each the player's own key cap(s) and the word; the arrow keys are not shown. Several kinds of device on one PC take turns every 8 seconds; online each machine shows only its own players' devices, and if those are of several kinds they take turns every 4 seconds instead.
 
 ## Skipping a cutscene
 

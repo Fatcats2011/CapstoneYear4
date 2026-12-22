@@ -66,6 +66,15 @@ namespace DoA.Tests
                 yield return null;
         }
 
+        // ...and the reveal to its end (a minute at most)
+        static IEnumerator UntilRevealed()
+        {
+            ResultsReveal reveal = ResultsMenu.Instance != null ? ResultsMenu.Instance.Reveal : null;
+            float deadline = Time.realtimeSinceStartup + 60f;
+            while (reveal != null && !reveal.Done && Time.realtimeSinceStartup < deadline)
+                yield return null;
+        }
+
         [UnityTest]
         public IEnumerator KingsCrown_PlaysOnTheRoundTimer_WithNoOrders_AndTheCrownShows()
         {
@@ -91,11 +100,13 @@ namespace DoA.Tests
         [UnityTest]
         public IEnumerator Infection_CatchingTheLastThief_EndsTheRoundIntoTheResults()
         {
+            ResultsStageSetup.EnsureBuilt();
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
             LogAssert.ignoreFailingMessages = true;
             yield return IntoMatch(GameMode.Infection);
             Assert.AreEqual(GameState.Begin, State(), "in the match");
+            string gameScene = ActiveScene();
 
             ModeMatch match = ModeMatch.Current;
             int hunter = match.FirstHunter;
@@ -106,17 +117,20 @@ namespace DoA.Tests
 
             yield return UntilResults();
             Assert.AreEqual(GameState.Results, State(), "decided: the round ends early, no golden round");
+            Assert.AreEqual(gameScene, ActiveScene(), "the results in the city, no load");
             Assert.IsNull(ModeMatch.Current, "over by the podium");
         }
 
         [UnityTest]
         public IEnumerator HotPotato_TheHolderGoesOut_AndShowsAgainOnThePodium()
         {
+            ResultsStageSetup.EnsureBuilt();
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(MENU_SCENE);
             yield return new EnterPlayMode();
             LogAssert.ignoreFailingMessages = true;
             yield return IntoMatch(GameMode.HotPotato);
             Assert.AreEqual(GameState.Begin, State(), "in the match");
+            string gameScene = ActiveScene();
 
             ModeMatch match = ModeMatch.Current;
             float deadline = Time.realtimeSinceStartup + TimedModeRules.POTATO_DELAY + 3f;
@@ -135,7 +149,20 @@ namespace DoA.Tests
 
             yield return UntilResults();
             Assert.AreEqual(GameState.Results, State(), "one left: the round ends early");
+            Assert.AreEqual(gameScene, ActiveScene(), "the results in the city, no load");
             Assert.IsTrue(ghost.enabled, "everyone shows on the podium");
+
+            // Hot Potato has no score: each card shows its place
+            yield return UntilRevealed();
+            ResultsAwardsView cards = ResultsMenu.Instance.Cards;
+            for (int place = 0; place < 2; place++)
+            {
+                OrderHandler handler = ScoreManager.Instance.GetHandlerOfIndex(place);
+                string shown = cards.Money(place);
+                Assert.AreEqual(ResultsScoreRules.ScoreText(GameMode.HotPotato, 0, handler.Placement), shown, "card " + place + " shows its place");
+                StringAssert.DoesNotContain("$", shown);
+                Assert.IsTrue(shown.Length > 0 && char.IsDigit(shown[0]), "a place: " + shown);
+            }
         }
 
         static Renderer Ghost(int seat)

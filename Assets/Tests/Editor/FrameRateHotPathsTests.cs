@@ -66,6 +66,22 @@ namespace DoA.Tests
         }
 
         [Test]
+        public void CompassDistances_AreRewrittenAFewTimesASecond()
+        {
+            Assert.IsTrue(CompassIconUI.TextDue(10f, float.NegativeInfinity), "a new mark shows its distance at once");
+            Assert.IsFalse(CompassIconUI.TextDue(10.1f, 10f));
+            Assert.IsTrue(CompassIconUI.TextDue(10.21f, 10f));
+        }
+
+        [Test]
+        public void WorldIcons_HaveTheirOwnCamera_OnlyWithoutAHud()
+        {
+            Assert.IsFalse(WorldIcons.NeedsItsCamera(true, true), "the HUD's camera draws them");
+            Assert.IsTrue(WorldIcons.NeedsItsCamera(true, false), "no HUD (a menu over the view): its own camera does");
+            Assert.IsTrue(WorldIcons.NeedsItsCamera(false, true), "no view");
+        }
+
+        [Test]
         public void CompassDistanceText_IsWholeMetres_OrFeet()
         {
             // The world is in metres: it showed them labelled ft (playtest, 2026-10-24: a metric / imperial setting)
